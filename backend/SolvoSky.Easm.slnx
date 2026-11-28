@@ -1,0 +1,13 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/SolvoSky.Easm.Api/SolvoSky.Easm.Api.csproj" />
+    <Project Path="src/SolvoSky.Easm.Application/SolvoSky.Easm.Application.csproj" />
+    <Project Path="src/SolvoSky.Easm.Domain/SolvoSky.Easm.Domain.csproj" />
+    <Project Path="src/SolvoSky.Easm.Infrastructure/SolvoSky.Easm.Infrastructure.csproj" />
+    <Project Path="src/SolvoSky.Easm.Worker/SolvoSky.Easm.Worker.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/SolvoSky.Easm.IntegrationTests/SolvoSky.Easm.IntegrationTests.csproj" />
+    <Project Path="tests/SolvoSky.Easm.UnitTests/SolvoSky.Easm.UnitTests.csproj" />
+  </Folder>
+</Solution>
