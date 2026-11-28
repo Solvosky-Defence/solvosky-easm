@@ -9,10 +9,14 @@ services:
       POSTGRES_DB: ${POSTGRES_DB}
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      # Least-privilege roles created by postgres/init/01-roles.sh on first start.
+      EASM_OWNER_PASSWORD: ${EASM_OWNER_PASSWORD}
+      EASM_APP_PASSWORD: ${EASM_APP_PASSWORD}
     ports:
       - "127.0.0.1:${POSTGRES_PORT}:5432"
     volumes:
       - postgres-data:/var/lib/postgresql
+      - ./postgres/init:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 10s

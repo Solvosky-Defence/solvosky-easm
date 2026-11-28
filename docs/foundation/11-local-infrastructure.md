@@ -13,7 +13,7 @@ Identical local PostgreSQL and Redis on every developer machine, started with on
 ## Services
 | Service | Image | Host port (localhost only) | Data volume | Notes |
 |---|---|---|---|---|
-| postgres | `postgres:18` | 5432 | `postgres-data` → `/var/lib/postgresql` | Health check `pg_isready` |
+| postgres | `postgres:18` | 15432 (avoids clashes with a local PostgreSQL install) | `postgres-data` → `/var/lib/postgresql` | Health check `pg_isready` |
 | redis | `redis:8.10-alpine` | 6379 | `redis-data` | Password, AOF persistence, 256 MB max, LRU eviction |
 | pgadmin | `dpage/pgadmin4:9.19` | 5050 | `pgadmin-data` | Profile `tools` – starts only on demand |
 Later phases add: `api`, `worker`, scanner images, a mail catcher for invitation emails (e.g. Mailpit).

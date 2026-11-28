@@ -9,7 +9,7 @@ These documents define **how** the SolvoSky Defender EASM platform is built befo
 | 03 | [Configuration & Secrets](03-configuration-and-secrets.md) | appsettings, environments, user-secrets, options validation | No |
 | 04 | [Logging & Correlation](04-logging-and-correlation.md) | Serilog, request logging, correlation IDs, what never to log | No |
 | 05 | [Error Handling](05-error-handling.md) | Exceptions → ProblemDetails, error format, status codes | No |
-| 06 | [API Conventions](06-api-conventions.md) | Routes, versioning, JSON, IDs, dates, OpenAPI/Scalar | No |
+| 06 | [API Conventions](06-api-conventions.md) | Routes, versioning, JSON, IDs, dates, OpenAPI/Swagger UI | No |
 | 07 | [Validation](07-validation.md) | FluentValidation rules and error responses | No |
 | 08 | [CORS & Security Headers](08-cors-and-security-headers.md) | Allowed origins, cookies, headers, HTTPS | No |
 | 09 | [Rate Limiting](09-rate-limiting.md) | API limit policies, 429 responses | No |

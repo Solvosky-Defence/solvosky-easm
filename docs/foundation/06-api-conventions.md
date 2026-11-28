@@ -43,7 +43,7 @@ All list endpoints are paginated – see 14. Never return an unbounded array.
 
 ## OpenAPI and docs
 - `Microsoft.AspNetCore.OpenApi` generates `/openapi/v1.json`.
-- **Scalar** UI at `/scalar` in Development (and Staging if protected). Not exposed in Production.
+- **Swagger UI** at `/swagger` in Development only (reads `/openapi/v1.json`) – ADR 0004. Not exposed in Staging/Production.
 - Every endpoint declares its response types (`ProducesResponseType`) and has a summary.
 
 ## Idempotency and concurrency

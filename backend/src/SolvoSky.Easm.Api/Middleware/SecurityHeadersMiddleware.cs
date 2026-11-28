@@ -35,7 +35,7 @@ public sealed class SecurityHeadersMiddleware(RequestDelegate next, IHostEnviron
         headers["Cross-Origin-Resource-Policy"] = "same-origin";
 
         // The API returns JSON only. The interactive API docs (Development only) need scripts and styles.
-        var isDocsPage = isDevelopment && (path.StartsWithSegments("/scalar") || path.StartsWithSegments("/openapi"));
+        var isDocsPage = isDevelopment && (path.StartsWithSegments("/swagger") || path.StartsWithSegments("/openapi"));
         if (!isDocsPage && !headers.ContainsKey("Content-Security-Policy"))
         {
             headers["Content-Security-Policy"] = ApiContentSecurityPolicy;

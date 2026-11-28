@@ -20,7 +20,7 @@ The Vite dev server **proxies** `/api` and `/hubs` to the API (`https://localhos
 | `X-Content-Type-Options` | `nosniff` |
 | `X-Frame-Options` | `DENY` |
 | `Referrer-Policy` | `no-referrer` |
-| `Content-Security-Policy` | `default-src 'none'; frame-ancestors 'none'` (API returns JSON only; Scalar page gets its own relaxed policy in Development) |
+| `Content-Security-Policy` | `default-src 'none'; frame-ancestors 'none'` (API returns JSON only; Swagger UI page has no CSP from the API in Development only) |
 | `Permissions-Policy` | `camera=(), microphone=(), geolocation=()` |
 | `Cache-Control` | `no-store` on authenticated responses |
 The frontend host (production web server) sets its own CSP – defined in the deployment phase.
