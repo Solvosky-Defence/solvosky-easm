@@ -32,7 +32,7 @@ Environments: `Development`, `Staging`, `Production` (`ASPNETCORE_ENVIRONMENT` /
 ```powershell
 cd backend/src/SolvoSky.Easm.Api
 dotnet user-secrets init
-dotnet user-secrets set "ConnectionStrings:Postgres" "Host=localhost;Port=5432;Database=solvosky_easm;Username=easm_app;Password=<from infrastructure/.env>"
+dotnet user-secrets set "ConnectionStrings:Postgres" "Host=localhost;Port=15432;Database=solvosky_easm;Username=easm_app;Password=<from infrastructure/.env>"
 dotnet user-secrets set "ConnectionStrings:Redis" "localhost:6379,password=<from infrastructure/.env>"
 dotnet user-secrets list
 ```

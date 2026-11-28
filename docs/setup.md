@@ -11,26 +11,64 @@ How to run and test SolvoSky EASM on a developer machine (Windows + PowerShell 7
 | Docker Desktop (WSL 2) | current | `docker version` |
 | Git | current | `git --version` |
 
+## Quick start (recommended)
+```powershell
+cd D:\Development\Solvosky-EASM
+pwsh ./scripts/setup-local-env.ps1          # creates .env + user-secrets with random passwords (never printed)
+cd infrastructure; docker compose down -v; docker compose up -d; cd ..
+pwsh ./scripts/db-update.ps1                 # creates/updates the tables as easm_owner
+```
+Sections 2–3a below explain what these scripts do and how to do it by hand.
+
 ## 2. Start PostgreSQL and Redis
 ```powershell
 cd D:\Development\Solvosky-EASM\infrastructure
-copy .env.example .env        # first time only – then put strong random passwords in .env
+copy .env.example .env        # first time only
+notepad .env                  # replace every change-me (see below)
 docker compose up -d
 docker compose ps             # postgres and redis must show "healthy"
 ```
+Make each password with PowerShell 7 (letters and digits only, safe in connection strings):
+```powershell
+[Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(24))
+```
+| `.env` value | Used by |
+|---|---|
+| `POSTGRES_PASSWORD` | superuser `postgres` – administration only |
+| `EASM_OWNER_PASSWORD` | role `easm_owner` – runs migrations only |
+| `EASM_APP_PASSWORD` | role `easm_app` – API and Worker at runtime (data access only) |
+| `REDIS_PASSWORD` | Redis |
+
+The roles are created only when the database volume is **new**. After changing passwords or the init script, reset the local database (deletes local data):
+```powershell
+docker compose down -v
+docker compose up -d
+```
 
 ## 3. Set local secrets (never in appsettings or git)
-Use the passwords from `infrastructure/.env`:
+The API and Worker connect as **easm_app**:
 ```powershell
 cd D:\Development\Solvosky-EASM\backend\src\SolvoSky.Easm.Api
-dotnet user-secrets set "ConnectionStrings:Postgres" "Host=localhost;Port=5432;Database=solvosky_easm;Username=easm_app;Password=<POSTGRES_PASSWORD>"
+dotnet user-secrets set "ConnectionStrings:Postgres" "Host=localhost;Port=15432;Database=solvosky_easm;Username=easm_app;Password=<EASM_APP_PASSWORD>"
 dotnet user-secrets set "ConnectionStrings:Redis" "localhost:6379,password=<REDIS_PASSWORD>"
 
 cd ..\SolvoSky.Easm.Worker
-dotnet user-secrets set "ConnectionStrings:Postgres" "Host=localhost;Port=5432;Database=solvosky_easm;Username=easm_app;Password=<POSTGRES_PASSWORD>"
+dotnet user-secrets set "ConnectionStrings:Postgres" "Host=localhost;Port=15432;Database=solvosky_easm;Username=easm_app;Password=<EASM_APP_PASSWORD>"
 dotnet user-secrets set "ConnectionStrings:Redis" "localhost:6379,password=<REDIS_PASSWORD>"
 ```
 The API **refuses to start** without `ConnectionStrings:Postgres` – this is intentional (settings are validated at startup).
+
+## 3a. Create / update the database tables (migrations)
+Migrations run as **easm_owner** – never as the app user:
+```powershell
+cd D:\Development\Solvosky-EASM\backend
+dotnet tool restore
+dotnet ef database update --project src\SolvoSky.Easm.Infrastructure --startup-project src\SolvoSky.Easm.Api --connection "Host=localhost;Port=15432;Database=solvosky_easm;Username=easm_owner;Password=<EASM_OWNER_PASSWORD>"
+```
+When you change an entity, create a new migration first (then review the generated files):
+```powershell
+dotnet ef migrations add <Name> --project src\SolvoSky.Easm.Infrastructure --startup-project src\SolvoSky.Easm.Api --output-dir Persistence/Migrations
+```
 
 ## 4. Build and test the backend
 ```powershell
@@ -38,7 +76,7 @@ cd D:\Development\Solvosky-EASM\backend
 dotnet tool restore            # installs the repo-pinned dotnet-ef
 dotnet restore
 dotnet build -c Release        # must have 0 warnings (warnings are errors in Release)
-dotnet test
+dotnet test                    # Docker must be running (database tests use a throw-away PostgreSQL container)
 dotnet format                  # fix formatting before committing (CI checks it)
 ```
 
@@ -52,9 +90,8 @@ dotnet run --project src\SolvoSky.Easm.Api --launch-profile https
 | https://localhost:7289/health/live | Liveness |
 | https://localhost:7289/health/ready | Readiness – detailed JSON in Development |
 | https://localhost:7289/api/v1/system/info | Public API info |
-| https://localhost:7289/scalar | API documentation (Development only) |
+| https://localhost:7289/swagger | Swagger UI – test the API (Development only) |
 
-Or open `src/SolvoSky.Easm.Api/SolvoSky.Easm.Api.http` in Visual Studio / VS Code and send the requests.
 `AllowedHosts` is `localhost` – use `localhost`, not `127.0.0.1`.
 
 ## 6. Run the frontend

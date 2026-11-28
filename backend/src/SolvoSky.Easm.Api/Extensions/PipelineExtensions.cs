@@ -1,6 +1,5 @@
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 
-using Scalar.AspNetCore;
 
 using SolvoSky.Easm.Api.Common;
 using SolvoSky.Easm.Api.Health;
@@ -47,9 +46,17 @@ internal static class PipelineExtensions
     {
         if (app.Environment.IsDevelopment())
         {
-            // API documentation is never exposed in Staging/Production.
+            // API documentation and Swagger UI are never exposed in Staging/Production.
+            // OpenAPI document: /openapi/v1.json (Microsoft.AspNetCore.OpenApi). Swagger UI: /swagger.
             app.MapOpenApi();
-            app.MapScalarApiReference();
+            app.UseSwaggerUI(options =>
+            {
+                options.SwaggerEndpoint("/openapi/v1.json", "SolvoSky EASM API v1");
+                options.RoutePrefix = "swagger";
+                options.DocumentTitle = "SolvoSky EASM API";
+                options.DisplayRequestDuration();
+                options.EnableTryItOutByDefault();
+            });
         }
 
         app.MapHealthChecks("/health/live", new HealthCheckOptions

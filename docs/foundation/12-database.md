@@ -4,7 +4,7 @@
 PostgreSQL 18 · EF Core (Npgsql provider) · migrations as the only way to change the schema.
 
 ## Naming
-- Tables and columns in **snake_case** (EFCore.NamingConventions): `OrganizationId` → `organization_id`.
+- Tables and columns in **snake_case**: `OrganizationId` → `organization_id` (own convention `Persistence/SnakeCaseNaming.cs`; table names set explicitly in each configuration).
 - Tables plural: `organizations`, `findings`.
 - One PostgreSQL **schema per area** to keep the modular monolith tidy:
   `catalog` (platform-wide catalogues: module registry, identifier types, permissions, scanners, scan profiles, finding definitions, settings, feature flags – SRS 3.7, ADR 0002), `identity`, `tenancy` (organizations, plans, subscriptions, modules), `scope` (identifiers, exclusions), `scanning`, `results` (assets, findings, comments, history), `operations` (takedowns, PoA, reports, notifications, webhooks), `audit`.
@@ -44,10 +44,15 @@ Entities where history matters (organisations, users, identifiers, findings) use
 | `easm_owner` | Migrations only | Owns schemas, DDL |
 | `easm_app` | Api + Worker at runtime | DML on application tables, restricted on audit |
 | `easm_readonly` (later) | Reporting / support | SELECT |
-Created by an init script; local Docker uses the same roles as production.
+Created by `infrastructure/postgres/init/01-roles.sh` on the first start of the database volume (passwords from `.env`: `EASM_OWNER_PASSWORD`, `EASM_APP_PASSWORD`). The superuser `postgres` is for administration only. Default privileges give `easm_app` data access (SELECT/INSERT/UPDATE/DELETE) on everything `easm_owner` creates. Local Docker uses the same roles as production.
 
 ## Migrations
-- Live in Infrastructure (`Persistence/Migrations`), created with the repo-local `dotnet ef` (see 02).
+- Live in Infrastructure (`Persistence/Migrations`), created with the repo-local `dotnet ef` (see 02):
+  `dotnet ef migrations add <Name> --project src/SolvoSky.Easm.Infrastructure --startup-project src/SolvoSky.Easm.Api --output-dir Persistence/Migrations`
+- Applied with the **owner** connection (never the app connection):
+  `dotnet ef database update --project src/SolvoSky.Easm.Infrastructure --startup-project src/SolvoSky.Easm.Api --connection "<easm_owner connection string>"`
+- History table: `public.__ef_migrations_history`.
+- Seed data for catalogues uses `HasData` with deterministic IDs (`SeedId.For(name)`), so every environment gets identical IDs.
 - Name: `YYYYMMDD_Description` style via EF timestamp + clear name, e.g. `AddOrganizations`.
 - Never edit a migration that has been applied anywhere except your own machine; add a new one.
 - Every migration PR includes the generated SQL (`dotnet ef migrations script`) for review.
@@ -78,3 +83,4 @@ Created by an init script; local Docker uses the same roles as production.
 |---|---|---|
 | 0.1 | 2026-11-28 | Initial draft |
 | 0.2 | 2026-11-28 | Added `catalog` schema for data-driven catalogues (ADR 0002); webhooks in `operations` |
+| 0.3 | 2026-11-28 | Implemented (A13–A15): own snake_case convention, xmin concurrency, tenant + soft-delete filters, auditing interceptor, roles init script, migration commands, catalogue seed |

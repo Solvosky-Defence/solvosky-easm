@@ -95,7 +95,7 @@ Each phase lists tasks (one task ≈ one PR), the requirement IDs it covers, and
 | A5 | Configuration & options validation, user-secrets setup | Foundation 03 |
 | A6 | Serilog + request logging + correlation ID middleware (Api and Worker), log redaction rules | Foundation 04, SEC-LOG-01 |
 | A7 | Global error handling → Problem Details, application exception types | Foundation 05 |
-| A8 | API conventions: versioning, JSON settings, Guid v7, OpenAPI + Scalar (Development only) | Foundation 06 |
+| A8 | API conventions: versioning, JSON settings, Guid v7, OpenAPI + Swagger UI (Development only) | Foundation 06 |
 | A9 | Validation pipeline (FluentValidation filter + shared rules) | Foundation 07, SEC-IO-01 |
 | A10 | Security headers, HTTPS/HSTS, CORS policy, forwarded headers | Foundation 08 |
 | A11 | Rate limiting policies (configurable) | Foundation 09 |

@@ -16,12 +16,12 @@ The same build on every machine and in CI: same SDK, same package versions, same
 | Package | Used by | Purpose |
 |---|---|---|
 | Microsoft.AspNetCore.OpenApi | Api | OpenAPI document |
-| Scalar.AspNetCore | Api | API documentation UI (Development) |
+| Swashbuckle.AspNetCore.SwaggerUI | Api | Swagger UI for API testing (Development only) – ADR 0004 |
 | Asp.Versioning.Mvc + Asp.Versioning.Mvc.ApiExplorer | Api | API versioning |
 | Serilog.AspNetCore, Serilog.Sinks.File, Serilog.Formatting.Compact | Api, Worker | Logging |
 | FluentValidation, FluentValidation.DependencyInjectionExtensions | Application | Validation |
 | Npgsql.EntityFrameworkCore.PostgreSQL | Infrastructure | EF Core provider |
-| EFCore.NamingConventions | Infrastructure | snake_case table/column names |
+| (none – built-in convention `SnakeCaseNaming`) | Infrastructure | snake_case names without a third-party package |
 | Microsoft.EntityFrameworkCore.Design | Api (startup project) | Migrations tooling |
 | Microsoft.Extensions.Caching.Hybrid | Infrastructure | HybridCache |
 | Microsoft.Extensions.Caching.StackExchangeRedis | Infrastructure | Redis L2 cache |
