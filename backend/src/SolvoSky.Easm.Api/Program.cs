@@ -1,23 +1,51 @@
-var builder = WebApplication.CreateBuilder(args);
+using Serilog;
 
-// Add services to the container.
+using SolvoSky.Easm.Api.Common;
+using SolvoSky.Easm.Api.Extensions;
+using SolvoSky.Easm.Application;
+using SolvoSky.Easm.Infrastructure;
 
-builder.Services.AddControllers();
-// Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
-builder.Services.AddOpenApi();
+// Minimal console logger for startup failures; replaced by the configured logger once the host is built.
+Log.Logger = new LoggerConfiguration().WriteTo.Console().CreateLogger();
 
-var app = builder.Build();
-
-// Configure the HTTP request pipeline.
-if (app.Environment.IsDevelopment())
+try
 {
-    app.MapOpenApi();
+    var builder = WebApplication.CreateBuilder(args);
+
+    builder.WebHost.ConfigureKestrel(kestrel =>
+    {
+        kestrel.AddServerHeader = false;
+        kestrel.Limits.MaxRequestBodySize = ApiLimits.MaxRequestBodyBytes;
+    });
+
+    builder.AddApiLogging();
+
+    builder.Services
+        .AddApiSettings(builder.Environment)
+        .AddApplication()
+        .AddInfrastructure(builder.Configuration, builder.Environment.EnvironmentName)
+        .AddApiProblemDetails()
+        .AddApiControllers()
+        .AddApiVersioningAndDocs()
+        .AddApiSecurity()
+        .AddApiRateLimiting()
+        .AddApiHealthChecks(builder.Configuration);
+
+    var app = builder.Build();
+
+    app.UseApiPipeline();
+
+    await app.RunAsync();
+}
+catch (Exception ex) when (ex is not HostAbortedException)
+{
+    Log.Fatal(ex, "SolvoSky EASM API terminated unexpectedly");
+    throw;
+}
+finally
+{
+    await Log.CloseAndFlushAsync();
 }
 
-app.UseHttpsRedirection();
-
-app.UseAuthorization();
-
-app.MapControllers();
-
-app.Run();
+/// <summary>Entry point; public partial so integration tests can use WebApplicationFactory&lt;Program&gt;.</summary>
+public partial class Program;
