@@ -1,6 +1,8 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+
 using SolvoSky.Easm.Infrastructure.Persistence;
+
 using Testcontainers.PostgreSql;
 
 namespace SolvoSky.Easm.IntegrationTests.Infrastructure;

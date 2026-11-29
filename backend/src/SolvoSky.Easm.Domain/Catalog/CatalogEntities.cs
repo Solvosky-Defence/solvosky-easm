@@ -45,6 +45,8 @@ public sealed class ModuleDefinition : Entity
 /// <summary>A page of a module (SRS 5.2), e.g. SurfaceWatch → Open Ports.</summary>
 public sealed class SubModuleDefinition : Entity
 {
+    private readonly List<ColumnDefinition> _columns = [];
+
     private SubModuleDefinition()
     {
     }
@@ -60,6 +62,67 @@ public sealed class SubModuleDefinition : Entity
     public string RouteKey { get; private set; } = string.Empty;
 
     public CatalogStatus Status { get; private set; }
+
+    /// <summary>Result table columns of this page, in display order (SRS FR-DYN-15).</summary>
+    public IReadOnlyCollection<ColumnDefinition> Columns => _columns;
+}
+
+/// <summary>
+/// How a column's values are shown. Each kind has one fixed look in every module table
+/// (frontend <c>features/modules/cells.tsx</c>), e.g. <see cref="Id"/> = cyan monospace alert ID.
+/// </summary>
+public enum ColumnKind
+{
+    Id,
+    Mono,
+    MonoStrong,
+    Text,
+    Muted,
+    LongText,
+    Domain,
+    Severity,
+    Status,
+    Date,
+    Score,
+    Tags,
+    Masked,
+    Grade,
+    Days,
+    Blacklist,
+    Ssl,
+    Record,
+    Actions,
+}
+
+/// <summary>
+/// A column of a sub-module's results table (SRS FR-DYN-15). Labels, order and visibility are data,
+/// so the Super Admin can change tables without a release (editing in Phase C).
+/// </summary>
+public sealed class ColumnDefinition : Entity
+{
+    private ColumnDefinition()
+    {
+    }
+
+    public Guid SubModuleDefinitionId { get; private set; }
+
+    /// <summary>Field name in the result row; also the API sort/filter key (Phase F).</summary>
+    public string Key { get; private set; } = string.Empty;
+
+    public string Header { get; private set; } = string.Empty;
+
+    public ColumnKind Kind { get; private set; }
+
+    public int DisplayOrder { get; private set; }
+
+    /// <summary>Users may hide the column from the "Columns" menu.</summary>
+    public bool IsOptional { get; private set; }
+
+    /// <summary>The API accepts this key in <c>sort</c> (allow-list, Phase F).</summary>
+    public bool IsSortable { get; private set; }
+
+    /// <summary>Switched off columns are not returned to the frontend.</summary>
+    public bool IsVisible { get; private set; }
 }
 
 /// <summary>Watch List identifier type (SRS FR-WL-01, FR-DYN-04), e.g. <c>domain</c>, <c>bin-number</c>.</summary>

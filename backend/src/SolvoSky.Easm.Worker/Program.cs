@@ -1,5 +1,6 @@
 using Serilog;
 using Serilog.Formatting.Compact;
+
 using SolvoSky.Easm.Application;
 using SolvoSky.Easm.Infrastructure;
 

@@ -2,7 +2,16 @@ using SolvoSky.Easm.Application.Common.Caching;
 
 namespace SolvoSky.Easm.Application.Catalog;
 
-public sealed record SubModuleDto(string Code, string Name, string RouteKey, string Status, int DisplayOrder);
+/// <summary>A result table column (SRS FR-DYN-15). <c>Kind</c> is camelCase, e.g. <c>monoStrong</c>.</summary>
+public sealed record ColumnDto(string Key, string Header, string Kind, bool IsOptional, bool IsSortable);
+
+public sealed record SubModuleDto(
+    string Code,
+    string Name,
+    string RouteKey,
+    string Status,
+    int DisplayOrder,
+    IReadOnlyList<ColumnDto> Columns);
 
 public sealed record ModuleDto(
     string Code,

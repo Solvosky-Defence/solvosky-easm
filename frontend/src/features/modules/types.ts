@@ -1,0 +1,91 @@
+import type { Accent } from '../../config/module-icons'
+
+export type Severity = 'critical' | 'high' | 'medium' | 'low' | 'info'
+
+/** Triage states a user can set on a result (same set on every module table). */
+export const FINDING_STATUSES = ['Open', 'Fixed', 'Accept Risk', 'False Positive'] as const
+export type FindingStatus = (typeof FINDING_STATUSES)[number]
+
+/**
+ * How a cell is shown. Each kind has one fixed look so every module table is formatted the same way:
+ * - id: cyan monospace alert ID          - mono / monoStrong: IPs, ports, hashes
+ * - text / muted / longText: plain text   - domain: monospace host name
+ * - severity: coloured pill with a dot    - status: coloured triage select
+ * - date: monospace date                  - score: bar + "n/100"
+ * - tags: small chips                     - masked: masked secret (never the raw value)
+ * - grade: A/B/C/F letter                 - days: days left, coloured by urgency
+ * - blacklist: "✓ Clean" or "n detected"  - ssl: Secure / Insecure
+ * - record: DNS record value in a code box - actions: comments / history button
+ */
+export const CELL_KINDS = [
+  'id',
+  'mono',
+  'monoStrong',
+  'text',
+  'muted',
+  'longText',
+  'domain',
+  'severity',
+  'status',
+  'date',
+  'score',
+  'tags',
+  'masked',
+  'grade',
+  'days',
+  'blacklist',
+  'ssl',
+  'record',
+  'actions',
+] as const
+
+export type CellKind = (typeof CELL_KINDS)[number]
+
+export interface ColumnSpec {
+  /** Field name in the row (and, in Phase F, the API sort/filter key). */
+  key: string
+  header: string
+  kind: CellKind
+  /** Column can be hidden from the "Columns" menu. */
+  optional?: boolean
+}
+
+export interface KpiSpec {
+  label: string
+  hint?: string
+  accent: Accent
+  /** How the value is worked out from the rows (when the API has no summary yet). */
+  measure:
+    | { type: 'count' }
+    | { type: 'severity'; values: Severity[] }
+    | { type: 'status'; values: FindingStatus[] }
+    | { type: 'distinct'; key: string }
+    | { type: 'where'; key: string; equals: string }
+}
+
+export interface ChartSpec {
+  title: string
+  subtitle?: string
+  kind: 'donut' | 'bar'
+  /** Row field to group by ("severity", "status" or any column key). */
+  groupBy: string
+}
+
+export interface ModuleViewSpec {
+  /** Prefix for sample IDs, e.g. "SW-OP" → SW-OP-1001. */
+  idPrefix: string
+  kpis: KpiSpec[]
+  charts: ChartSpec[]
+  table: {
+    title: string
+    subtitle?: string
+    searchPlaceholder: string
+    columns: ColumnSpec[]
+  }
+}
+
+export type ResultRow = Record<string, string | number | string[]> & {
+  id: string
+  severity: Severity
+  status: FindingStatus
+}

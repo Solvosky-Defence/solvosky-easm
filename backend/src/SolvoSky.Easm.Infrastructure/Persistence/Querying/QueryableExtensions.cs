@@ -1,5 +1,7 @@
 using System.Linq.Expressions;
+
 using Microsoft.EntityFrameworkCore;
+
 using SolvoSky.Easm.Application.Common.Paging;
 
 namespace SolvoSky.Easm.Infrastructure.Persistence.Querying;

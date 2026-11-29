@@ -1,6 +1,8 @@
 using System.Net;
 using System.Text.Json;
+
 using Microsoft.EntityFrameworkCore;
+
 using SolvoSky.Easm.Domain.Catalog;
 using SolvoSky.Easm.IntegrationTests.Infrastructure;
 
@@ -65,6 +67,40 @@ public sealed class DatabaseTests(PostgresApiFactory factory) : IClassFixture<Po
         var surfaceWatch = modules.Single(m => m.GetProperty("code").GetString() == "surfacewatch");
         surfaceWatch.GetProperty("status").GetString().ShouldBe(nameof(CatalogStatus.Active));
         surfaceWatch.GetProperty("subModules").GetArrayLength().ShouldBe(5);
+    }
+
+    [Fact]
+    public async Task Migrations_SeedColumnDefinitionsForEverySubModule()
+    {
+        var (subModulesWithoutColumns, duplicateKeys) = await factory.WithDbAsync(async db => (
+            await db.SubModuleDefinitions.CountAsync(s => !s.Columns.Any()),
+            await db.ColumnDefinitions
+                .GroupBy(c => new { c.SubModuleDefinitionId, c.Key })
+                .CountAsync(g => g.Count() > 1)));
+
+        subModulesWithoutColumns.ShouldBe(0);
+        duplicateKeys.ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task CatalogModules_ReturnsColumnsInDisplayOrder()
+    {
+        using var client = factory.CreateClient();
+
+        using var json = JsonDocument.Parse(await client.GetStringAsync("/api/v1/catalog/modules"));
+        var openPorts = json.RootElement.EnumerateArray()
+            .Single(m => m.GetProperty("code").GetString() == "surfacewatch")
+            .GetProperty("subModules").EnumerateArray()
+            .Single(s => s.GetProperty("code").GetString() == "open-ports");
+
+        var columns = openPorts.GetProperty("columns").EnumerateArray().ToList();
+        columns.Select(c => c.GetProperty("key").GetString())
+            .ShouldBe(new[] { "id", "asset", "port", "service", "protocol", "detected", "status", "severity", "actions" });
+
+        var port = columns.Single(c => c.GetProperty("key").GetString() == "port");
+        port.GetProperty("kind").GetString().ShouldBe("monoStrong");
+        port.GetProperty("isSortable").GetBoolean().ShouldBeTrue();
+        columns.Single(c => c.GetProperty("key").GetString() == "actions").GetProperty("isSortable").GetBoolean().ShouldBeFalse();
     }
 
     [Fact]

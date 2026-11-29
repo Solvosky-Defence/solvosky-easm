@@ -1,0 +1,100 @@
+import { MessageSquare, X } from 'lucide-react'
+import { useEffect, useRef } from 'react'
+import { Cell } from './cells'
+import type { ColumnSpec, FindingStatus, ResultRow } from './types'
+
+/** Side panel with the details of one result. Comments, history and takedown actions arrive in Phase F. */
+export function FindingDrawer({
+  row,
+  columns,
+  onClose,
+  onStatusChange,
+  readOnly,
+}: {
+  row: ResultRow | null
+  columns: ColumnSpec[]
+  onClose: () => void
+  onStatusChange: (id: string, status: FindingStatus) => void
+  readOnly: boolean
+}) {
+  const closeRef = useRef<HTMLButtonElement>(null)
+
+  useEffect(() => {
+    if (!row) return undefined
+    closeRef.current?.focus()
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onClose()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [row, onClose])
+
+  if (!row) return null
+
+  return (
+    <div className="fixed inset-0 z-50 flex justify-end">
+      <button
+        type="button"
+        aria-label="Close details"
+        className="absolute inset-0 bg-black/60 backdrop-blur-[2px]"
+        onClick={onClose}
+      />
+      <aside
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="finding-drawer-title"
+        className="relative flex h-full w-full max-w-md flex-col border-l border-border bg-surface shadow-2xl"
+      >
+        <header className="flex items-start justify-between gap-3 border-b border-border px-5 py-4">
+          <div className="min-w-0">
+            <p className="font-mono text-[11px] text-cyan">{row.id}</p>
+            <h2 id="finding-drawer-title" className="truncate text-base font-bold">
+              Result details
+            </h2>
+          </div>
+          <button
+            ref={closeRef}
+            type="button"
+            onClick={onClose}
+            aria-label="Close"
+            className="grid size-8 place-items-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
+          >
+            <X className="size-4" aria-hidden="true" />
+          </button>
+        </header>
+
+        <dl className="flex-1 divide-y divide-border/60 overflow-y-auto px-5">
+          {columns
+            .filter((c) => c.kind !== 'actions' && c.key !== 'id')
+            .map((c) => (
+              <div
+                key={c.key}
+                className="grid grid-cols-[9rem_minmax(0,1fr)] items-center gap-3 py-2.5 text-xs"
+              >
+                <dt className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                  {c.header}
+                </dt>
+                <dd className="min-w-0">
+                  <Cell
+                    kind={c.kind}
+                    value={row[c.key]}
+                    row={row}
+                    readOnly={readOnly}
+                    onStatusChange={(status) => onStatusChange(row.id, status)}
+                    onOpen={() => undefined}
+                  />
+                </dd>
+              </div>
+            ))}
+        </dl>
+
+        <footer className="border-t border-border px-5 py-4">
+          <p className="flex items-center gap-2 text-xs text-muted-foreground">
+            <MessageSquare className="size-3.5" aria-hidden="true" />
+            Comments, history and takedown requests arrive in Phase F.
+          </p>
+        </footer>
+      </aside>
+    </div>
+  )
+}
