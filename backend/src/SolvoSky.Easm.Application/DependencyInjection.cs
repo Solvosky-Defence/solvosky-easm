@@ -1,5 +1,7 @@
 using FluentValidation;
+
 using Microsoft.Extensions.DependencyInjection;
+
 using SolvoSky.Easm.Application.Catalog;
 
 namespace SolvoSky.Easm.Application;

@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
+
 using SolvoSky.Easm.Domain.Catalog;
 
 namespace SolvoSky.Easm.Infrastructure.Persistence.Seed;
@@ -119,6 +120,208 @@ internal static class CatalogSeed
             CreatedAt = SeededAt,
             UpdatedAt = SeededAt,
         })).ToArray();
+
+    // ── Result table columns per sub-module (SRS FR-DYN-15) ─────────────────────────────
+    // Key = row field and API sort/filter key. Same layout as frontend features/modules/view-specs.ts.
+
+    private sealed record Col(string Key, string Header, ColumnKind Kind, bool Optional = false);
+
+    private static Col AlertId => new("id", "Alert ID", ColumnKind.Id);
+
+    private static Col StatusCol => new("status", "Status", ColumnKind.Status);
+
+    private static Col ActionsCol => new("actions", "Actions", ColumnKind.Actions);
+
+    private static Col SeverityCol(string header = "Severity") => new("severity", header, ColumnKind.Severity);
+
+    private static Col Detected(string header = "Date detected") => new("detected", header, ColumnKind.Date, Optional: true);
+
+    private static Col[] Brand(string nameHeader, string platformHeader, params Col[] extra) =>
+    [
+        AlertId,
+        new("name", nameHeader, ColumnKind.Text),
+        new("platform", platformHeader, ColumnKind.Muted),
+        .. extra,
+        SeverityCol("Risk"),
+        StatusCol,
+        Detected("Detected"),
+        ActionsCol,
+    ];
+
+    private static Col[] MailRecord(string record) =>
+    [
+        AlertId,
+        new("domain", "Domain", ColumnKind.Domain),
+        SeverityCol(),
+        StatusCol,
+        new("record", $"{record} record", ColumnKind.Record),
+        ActionsCol,
+    ];
+
+    private static Col[] Leak(string subjectHeader) =>
+    [
+        new("id", "Leak ID", ColumnKind.Id),
+        new("subject", subjectHeader, ColumnKind.Masked),
+        new("secret", "Password / secret", ColumnKind.Masked),
+        new("exposedData", "Exposed data", ColumnKind.Tags),
+        Detected(),
+        StatusCol,
+        SeverityCol("Risk level"),
+        ActionsCol,
+    ];
+
+    private static readonly Dictionary<string, Col[]> ColumnData = new()
+    {
+        ["assetscope/subdomain-mapper"] =
+        [
+            AlertId, new("subdomain", "Subdomain", ColumnKind.Domain), new("ip", "IP", ColumnKind.Mono),
+            new("state", "State", ColumnKind.Muted, Optional: true), StatusCol, SeverityCol(), Detected(), ActionsCol,
+        ],
+        ["assetscope/whois-watchguard"] =
+        [
+            AlertId, new("domain", "Domain", ColumnKind.Domain), new("registrar", "Registrar", ColumnKind.Text, Optional: true),
+            new("remainingDays", "Remaining days", ColumnKind.Days), new("privacy", "WHOIS privacy", ColumnKind.Muted, Optional: true),
+            StatusCol, Detected("Created at"), ActionsCol,
+        ],
+        ["surfacewatch/open-ports"] =
+        [
+            AlertId, new("asset", "Asset / IP", ColumnKind.Mono), new("port", "Port", ColumnKind.MonoStrong),
+            new("service", "Service", ColumnKind.Text), new("protocol", "Protocol", ColumnKind.Muted, Optional: true),
+            Detected(), StatusCol, SeverityCol("Risk level"), ActionsCol,
+        ],
+        ["surfacewatch/subdomain-takeover"] =
+        [
+            AlertId, new("subdomain", "Subdomain", ColumnKind.Domain), new("cname", "CNAME target", ColumnKind.Mono),
+            new("provider", "Provider", ColumnKind.Text), new("state", "State", ColumnKind.Muted, Optional: true),
+            StatusCol, SeverityCol(), Detected(), ActionsCol,
+        ],
+        ["surfacewatch/header-health"] =
+        [
+            AlertId, new("domain", "Domain", ColumnKind.Domain), new("header", "Header key", ColumnKind.Mono),
+            new("impact", "Impact", ColumnKind.LongText), StatusCol, SeverityCol(), Detected("Detected at"), ActionsCol,
+        ],
+        ["surfacewatch/certpulse"] =
+        [
+            AlertId, new("domain", "Domain", ColumnKind.Domain), new("issuer", "Issuer", ColumnKind.Text),
+            new("expiration", "Expiration", ColumnKind.Date), new("daysLeft", "Days left", ColumnKind.Days),
+            new("grade", "Grade", ColumnKind.Grade), StatusCol, ActionsCol,
+        ],
+        ["surfacewatch/waflyzer"] =
+        [
+            AlertId, new("asset", "Asset / IP", ColumnKind.Mono), new("waf", "WAF", ColumnKind.Text),
+            new("vendor", "Vendor", ColumnKind.Muted), new("issue", "Issue", ColumnKind.LongText),
+            StatusCol, SeverityCol(), Detected("Created at"), ActionsCol,
+        ],
+        ["mailshield/spf"] = MailRecord("SPF"),
+        ["mailshield/dkim"] = MailRecord("DKIM"),
+        ["mailshield/dmarc"] = MailRecord("DMARC"),
+        ["mailshield/dmarc-reports"] = MailRecord("DMARC"),
+        ["mailshield/mail-server-health"] =
+        [
+            AlertId, new("domain", "Domain", ColumnKind.Domain), new("server", "Mail server", ColumnKind.Mono),
+            new("issueType", "Issue", ColumnKind.Text), StatusCol, SeverityCol(), Detected(), ActionsCol,
+        ],
+        ["infrasight/tech-stack"] =
+        [
+            AlertId, new("domain", "Domain", ColumnKind.Domain), new("technology", "Technologies", ColumnKind.Tags),
+            new("category", "Category", ColumnKind.Muted), SeverityCol("Risk"), StatusCol, ActionsCol,
+        ],
+        ["infrasight/historic-ip"] =
+        [
+            AlertId, new("domain", "Domain name", ColumnKind.Domain), new("ip", "IP address", ColumnKind.Mono),
+            new("location", "Current location", ColumnKind.Text), new("detected", "Last changed", ColumnKind.Date), ActionsCol,
+        ],
+        ["vulnintel/vulnerabilities"] =
+        [
+            AlertId, new("ip", "IP address", ColumnKind.Mono), new("cve", "CVE ID", ColumnKind.MonoStrong),
+            new("description", "Description", ColumnKind.LongText), new("epss", "EPSS", ColumnKind.Mono, Optional: true),
+            new("cvss", "CVSS", ColumnKind.MonoStrong), SeverityCol(), StatusCol, Detected("Detected at"), ActionsCol,
+        ],
+        ["vulnintel/library-scanner"] =
+        [
+            AlertId, new("domain", "Domain name", ColumnKind.Domain), new("library", "Library", ColumnKind.Text),
+            new("version", "Version", ColumnKind.Mono), SeverityCol(), StatusCol, Detected("Detected at"), ActionsCol,
+        ],
+        ["vulnintel/admin-portal"] =
+        [
+            AlertId, new("domain", "Domain name", ColumnKind.Domain), new("path", "Path", ColumnKind.Mono),
+            SeverityCol(), StatusCol, Detected("Detected at"), ActionsCol,
+        ],
+        ["reputrac/ip-reputation"] =
+        [
+            AlertId, new("ip", "IP address", ColumnKind.Mono), new("score", "Blacklisted score", ColumnKind.Score),
+            StatusCol, SeverityCol("Risk"), new("country", "Country", ColumnKind.Text, Optional: true), ActionsCol,
+        ],
+        ["reputrac/domain-reputation"] =
+        [
+            AlertId, new("domain", "Domain", ColumnKind.Domain), new("score", "Trust score", ColumnKind.Score),
+            StatusCol, new("blacklists", "Blacklists", ColumnKind.Blacklist), new("ssl", "SSL status", ColumnKind.Ssl), ActionsCol,
+        ],
+        ["brandguard/social-presence"] = Brand("Profile name", "Platform"),
+        ["brandguard/rogue-app-detection"] = Brand("Application", "Platform", new Col("indicators", "Threat indicators", ColumnKind.Tags, Optional: true)),
+        ["brandguard/domain-impersonation"] =
+        [
+            new("domain", "Domain", ColumnKind.Domain), new("ip", "IP", ColumnKind.Mono),
+            new("location", "Location", ColumnKind.Text, Optional: true), new("favicon", "Favicon check", ColumnKind.Muted, Optional: true),
+            new("mx", "MX record", ColumnKind.Muted), SeverityCol("Risk"), StatusCol, Detected("Detected date"), ActionsCol,
+        ],
+        ["brandguard/fake-website-detection"] = Brand("Website", "Site type"),
+        ["brandguard/code-exposure"] = Brand("Repository", "Leak type"),
+        ["brandguard/brand-visibility"] = Brand("Headline", "Source", new Col("sentiment", "Sentiment", ColumnKind.Muted)),
+        ["brandguard/brandmention-radar"] = Brand("Source URL", "Channel", new Col("sentiment", "Sentiment", ColumnKind.Muted)),
+        ["threatintel/threat-feed"] =
+        [
+            AlertId, new("indicator", "Indicator", ColumnKind.Mono), new("iocType", "Type", ColumnKind.Muted),
+            new("feed", "Feed", ColumnKind.Text), SeverityCol(), StatusCol, Detected("First seen"), ActionsCol,
+        ],
+        ["darkweb/card-leak"] =
+        [
+            new("id", "Leak ID", ColumnKind.Id), new("card", "Card number", ColumnKind.Masked), new("cvv", "CVV", ColumnKind.Masked),
+            new("details", "Details", ColumnKind.Muted), new("institution", "Financial institution", ColumnKind.Text),
+            StatusCol, SeverityCol("Risk level"), ActionsCol,
+        ],
+        ["darkweb/customer-leaks"] = Leak("Customer identifier"),
+        ["darkweb/employee-leaks"] = Leak("Employee account"),
+        ["darkweb/third-party-leaks"] = Leak("Vendor / supplier"),
+    };
+
+    /// <summary>Kinds that cannot be sorted on (no stable order or not a stored value).</summary>
+    private static readonly ColumnKind[] NotSortable =
+        [ColumnKind.Actions, ColumnKind.Tags, ColumnKind.Masked, ColumnKind.Record, ColumnKind.LongText];
+
+    /// <summary>Every column seed row; sub-modules without an entry get no columns (generic table).</summary>
+    public static object[] Columns()
+    {
+        var subModulePaths = ModuleData
+            .SelectMany(m => m.SubModules.Select(s => $"{m.Code}/{s.Code}"))
+            .ToHashSet(StringComparer.Ordinal);
+
+        var unknown = ColumnData.Keys.Where(k => !subModulePaths.Contains(k)).ToList();
+        if (unknown.Count > 0)
+        {
+            throw new InvalidOperationException($"Column seed refers to unknown sub-modules: {string.Join(", ", unknown)}");
+        }
+
+        return ColumnData.SelectMany(entry =>
+        {
+            var parts = entry.Key.Split('/');
+            var subModuleId = SeedId.For($"submodule:{parts[0]}:{parts[1]}");
+            return entry.Value.Select((c, index) => (object)new
+            {
+                Id = SeedId.For($"column:{entry.Key}:{c.Key}"),
+                SubModuleDefinitionId = subModuleId,
+                c.Key,
+                c.Header,
+                c.Kind,
+                DisplayOrder = (index + 1) * 10,
+                IsOptional = c.Optional,
+                IsSortable = !NotSortable.Contains(c.Kind),
+                IsVisible = true,
+                CreatedAt = SeededAt,
+                UpdatedAt = SeededAt,
+            });
+        }).ToArray();
+    }
 
     public static object[] IdentifierTypes() =>
         new (string Code, string Name, string Rule)[]

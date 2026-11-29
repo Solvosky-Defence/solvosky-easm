@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Caching.Hybrid;
+
 using SolvoSky.Easm.Application.Common.Caching;
 
 namespace SolvoSky.Easm.Infrastructure.Caching;

@@ -1,4 +1,7 @@
+using System.Text.Json;
+
 using Microsoft.EntityFrameworkCore;
+
 using SolvoSky.Easm.Application.Catalog;
 using SolvoSky.Easm.Domain.Catalog;
 using SolvoSky.Easm.Infrastructure.Persistence;
@@ -26,7 +29,19 @@ internal sealed class ModuleRegistryReader(EasmDbContext db) : IModuleRegistryRe
                 SubModules = m.SubModules
                     .Where(s => s.Status != CatalogStatus.Hidden)
                     .OrderBy(s => s.DisplayOrder)
-                    .Select(s => new { s.Code, s.Name, s.RouteKey, s.Status, s.DisplayOrder })
+                    .Select(s => new
+                    {
+                        s.Code,
+                        s.Name,
+                        s.RouteKey,
+                        s.Status,
+                        s.DisplayOrder,
+                        Columns = s.Columns
+                            .Where(c => c.IsVisible)
+                            .OrderBy(c => c.DisplayOrder)
+                            .Select(c => new { c.Key, c.Header, c.Kind, c.IsOptional, c.IsSortable })
+                            .ToList(),
+                    })
                     .ToList(),
             })
             .ToListAsync(cancellationToken);
@@ -40,7 +55,18 @@ internal sealed class ModuleRegistryReader(EasmDbContext db) : IModuleRegistryRe
                 m.RouteKey,
                 m.Status.ToString(),
                 m.DisplayOrder,
-                m.SubModules.Select(s => new SubModuleDto(s.Code, s.Name, s.RouteKey, s.Status.ToString(), s.DisplayOrder)).ToList()))
+                m.SubModules.Select(s => new SubModuleDto(
+                    s.Code,
+                    s.Name,
+                    s.RouteKey,
+                    s.Status.ToString(),
+                    s.DisplayOrder,
+                    s.Columns.Select(c => new ColumnDto(
+                        c.Key,
+                        c.Header,
+                        JsonNamingPolicy.CamelCase.ConvertName(c.Kind.ToString()),
+                        c.IsOptional,
+                        c.IsSortable)).ToList())).ToList()))
             .ToList();
     }
 }

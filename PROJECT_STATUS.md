@@ -35,13 +35,28 @@ https://github.com/Solvosky-Defence/solvosky-easm
   - A15: `catalog` schema – modules (10), sub-modules (31), identifier types (9), permissions (23), platform settings, feature flags – seeded; `GET /api/v1/catalog/modules` (cached)
   - A19 (part): Testcontainers PostgreSQL integration tests (migrations, naming, seed, endpoint)
 
-## Next tasks (Phase A)
-1. **Run locally:** `dotnet restore`, `dotnet build -c Release`, `dotnet test`, `dotnet format` – fix any issues, then commit on a feature branch and open a PR (CI must pass)
-2. Enable branch protection on `main` and `develop` (required checks: CI jobs)
-3. A13 – Verify Docker; DB init script with `easm_owner` / `easm_app` roles
-4. A14/A15 – EF Core + PostgreSQL, base entity, tenant interfaces, catalogue tables + seed
-5. A17 – keyset paging helper once findings/assets tables exist (Phase F)
-6. A18 – Frontend foundation; A19 – Testcontainers PostgreSQL for integration tests
+- **A18 frontend foundation – code written** (2026-11-28/29), first build/lint/test run pending:
+  - React Router (lazy routes) for /login, /app (workspace), /admin (Super Admin Panel); TanStack Query; Axios API client with correlation IDs and one error type (ApiError)
+  - SolvoSky Defender brand (black + red, Inter, real logo) with Threat360 page layout; dark default, light/system theme
+  - Workspace sidebar from GET /api/v1/catalog/modules (dynamic), collapsible, one module open at a time
+  - Module pages: summary cards, charts (dependency-free SVG), results table with fixed formatting per column kind, details drawer; development-only "Sample data" design preview (never in production builds)
+  - Reusable server-side DataTable (sort, paging, column visibility) with table state in the URL (validated)
+  - Vitest tests: API errors, table params, dates, DataTable (incl. untrusted text rendered as text)
+
+- **A15 completion – column definitions** (2026-11-29), migration pending:
+  - `catalog.column_definitions` (key, header, kind, order, optional, sortable, visible) seeded for all 31 sub-modules
+  - Columns returned inside `GET /api/v1/catalog/modules` (cached); frontend uses them and falls back to its built-in layout
+  - Integration tests: every sub-module has columns, no duplicate keys, Open Ports columns in order
+
+## Next tasks (close Phase A → M1)
+1. Generate + apply migration `CatalogColumnDefinitions`; `dotnet build -c Release`, `dotnet test`, `dotnet format`
+2. Frontend: `npm run lint`, `npm run build`, `npm test`
+3. Unzip `solvosky-github-folder.zip` into the repo root (`.github/`), add `npm test` to the CI frontend job
+4. Commit on `feature/a-frontend-foundation`, push, open PR into `develop`; CI must pass
+5. Branch protection on `main` and `develop` (PR required, CI checks required)
+6. Verify exit criteria: `/health/ready` (PostgreSQL + Redis), frontend loads the module menu through the Vite proxy
+7. Confirm Phase B decisions: S1 Row-Level Security, S2 JWT signing, S3 token lifetimes, S7 breached-password check, SRS §11 #2 and #11; add Mailpit to docker-compose
+8. Then Phase B: B1 threat model → B14/B2 identity + first Super Admin → B3/B4 login + tokens → B5 MFA → B8 organisations → B9 permissions + `/me` → B11 audit log → B6/B7 invitations + reset → B12 isolation tests → B13 frontend auth
 
 ## Pinned versions
 - .NET SDK 10.0.404 (`global.json`, rollForward latestFeature)

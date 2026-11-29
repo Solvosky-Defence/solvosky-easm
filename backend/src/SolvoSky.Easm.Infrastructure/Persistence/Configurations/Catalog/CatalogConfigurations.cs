@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
+
 using SolvoSky.Easm.Domain.Catalog;
 using SolvoSky.Easm.Infrastructure.Persistence.Seed;
 
@@ -45,7 +46,29 @@ internal sealed class SubModuleDefinitionConfiguration : IEntityTypeConfiguratio
 
         builder.HasIndex(s => new { s.ModuleDefinitionId, s.Code }).IsUnique().HasDatabaseName("ux_sub_module_definitions_module_code");
 
+        builder.HasMany(s => s.Columns)
+            .WithOne()
+            .HasForeignKey(c => c.SubModuleDefinitionId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.Navigation(s => s.Columns).UsePropertyAccessMode(PropertyAccessMode.Field);
+
         builder.HasData(CatalogSeed.SubModules());
+    }
+}
+
+internal sealed class ColumnDefinitionConfiguration : IEntityTypeConfiguration<ColumnDefinition>
+{
+    public void Configure(EntityTypeBuilder<ColumnDefinition> builder)
+    {
+        builder.ToTable("column_definitions", Schemas.Catalog);
+
+        builder.Property(c => c.Key).HasMaxLength(64).IsRequired();
+        builder.Property(c => c.Header).HasMaxLength(100).IsRequired();
+        builder.Property(c => c.Kind).HasConversion<string>().HasMaxLength(32).IsRequired();
+
+        builder.HasIndex(c => new { c.SubModuleDefinitionId, c.Key }).IsUnique().HasDatabaseName("ux_column_definitions_sub_module_key");
+
+        builder.HasData(CatalogSeed.Columns());
     }
 }
 

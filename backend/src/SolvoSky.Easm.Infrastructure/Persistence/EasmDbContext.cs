@@ -1,5 +1,7 @@
 using System.Linq.Expressions;
+
 using Microsoft.EntityFrameworkCore;
+
 using SolvoSky.Easm.Application.Common.Security;
 using SolvoSky.Easm.Domain.Catalog;
 using SolvoSky.Easm.Domain.Common;
@@ -20,6 +22,8 @@ public sealed class EasmDbContext(DbContextOptions<EasmDbContext> options, ICurr
     public DbSet<ModuleDefinition> ModuleDefinitions => Set<ModuleDefinition>();
 
     public DbSet<SubModuleDefinition> SubModuleDefinitions => Set<SubModuleDefinition>();
+
+    public DbSet<ColumnDefinition> ColumnDefinitions => Set<ColumnDefinition>();
 
     public DbSet<IdentifierTypeDefinition> IdentifierTypes => Set<IdentifierTypeDefinition>();
 
