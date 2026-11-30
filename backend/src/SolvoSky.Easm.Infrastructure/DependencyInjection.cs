@@ -12,13 +12,17 @@ using SolvoSky.Easm.Application.Common.Caching;
 using SolvoSky.Easm.Application.Common.Security;
 using SolvoSky.Easm.Application.Common.Time;
 using SolvoSky.Easm.Application.Identity;
+using SolvoSky.Easm.Application.Notifications;
+using SolvoSky.Easm.Application.Workspace;
 using SolvoSky.Easm.Infrastructure.Admin;
 using SolvoSky.Easm.Infrastructure.Caching;
 using SolvoSky.Easm.Infrastructure.Catalog;
 using SolvoSky.Easm.Infrastructure.Identity;
+using SolvoSky.Easm.Infrastructure.Notifications;
 using SolvoSky.Easm.Infrastructure.Persistence;
 using SolvoSky.Easm.Infrastructure.Security;
 using SolvoSky.Easm.Infrastructure.Time;
+using SolvoSky.Easm.Infrastructure.Workspace;
 
 namespace SolvoSky.Easm.Infrastructure;
 
@@ -44,6 +48,7 @@ public static class DependencyInjection
         services.AddScoped<IModuleRegistryReader, ModuleRegistryReader>();
 
         AddIdentity(services, configuration);
+        AddEmail(services);
 
         return services;
     }
@@ -55,6 +60,8 @@ public static class DependencyInjection
         services.AddScoped<AdminReferenceData>();
         services.AddScoped<IAdminStore, AdminStore>();
         services.AddScoped<IAdminQueries, AdminQueries>();
+        services.AddScoped<IPermissionReader, PermissionReader>();
+        services.AddScoped<IWorkspaceQueries, WorkspaceQueries>();
 
         // Key ring in the database so every API instance shares it (SEC-DATA-04).
         // Production: also encrypt keys at rest with a certificate or KMS (Phase K).
@@ -84,6 +91,18 @@ public static class DependencyInjection
             client.Timeout = TimeSpan.FromSeconds(3);
             client.DefaultRequestHeaders.UserAgent.ParseAdd("SolvoSkyEASM/1.0");
         });
+    }
+
+    /// <summary>
+    /// E-mail outbox and SMTP sender. Settings (section Email) are bound and validated by the host; without them
+    /// e-mail is off and invitations keep the manual flow. The background processor is added by the API only.
+    /// </summary>
+    private static void AddEmail(IServiceCollection services)
+    {
+        services.AddOptions<EmailOptions>();
+        services.AddScoped<IEmailOutbox, EfEmailOutbox>();
+        services.TryAddScoped<IEmailSender, SmtpEmailSender>();
+        services.AddScoped<EmailOutboxWorker>();
     }
 
     private static void AddDatabase(IServiceCollection services)

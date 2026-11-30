@@ -1,5 +1,5 @@
 import { toApiError } from '../../lib/api/errors'
-import type { PlanTier, SubscriptionTerm } from './api'
+import type { AdminUser, PlanTier, SubscriptionTerm } from './api'
 
 // Formatting and quick client-side checks for the CPanel. The API validates everything again.
 
@@ -199,4 +199,28 @@ export function identifierPlaceholder(rule: string): string {
     default:
       return ''
   }
+}
+
+const EMAIL_STATUS_LABELS: Record<NonNullable<AdminUser['invitationEmailStatus']>, string> = {
+  Pending: 'e-mail queued',
+  Sending: 'e-mail sending',
+  Retrying: 'e-mail retrying',
+  Sent: 'e-mail sent',
+  Failed: 'e-mail failed – resend',
+  Cancelled: 'e-mail cancelled',
+}
+
+/** "Invited <when> · 2× · e-mail sent" – the e-mail part only appears when e-mail delivery is on. */
+export function invitationLine(u: AdminUser): string {
+  const invited = u.invitationSentAt ? `Invited ${formatDateTime(u.invitationSentAt)}` : 'Invited'
+  const parts = [invited, `${u.invitationCount}×`]
+  if (u.invitationEmailStatus) {
+    const label = EMAIL_STATUS_LABELS[u.invitationEmailStatus]
+    parts.push(
+      u.invitationEmailStatus === 'Failed' && u.invitationEmailError
+        ? `${label} (${u.invitationEmailError})`
+        : label,
+    )
+  }
+  return parts.join(' · ')
 }

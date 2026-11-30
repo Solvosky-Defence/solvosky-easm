@@ -14,7 +14,9 @@ using Microsoft.OpenApi;
 using SolvoSky.Easm.Api.Common;
 using SolvoSky.Easm.Api.Configuration;
 using SolvoSky.Easm.Api.ErrorHandling;
+using SolvoSky.Easm.Api.Notifications;
 using SolvoSky.Easm.Api.Validation;
+using SolvoSky.Easm.Infrastructure.Notifications;
 
 namespace SolvoSky.Easm.Api.Extensions;
 
@@ -51,6 +53,24 @@ internal static class ServiceCollectionExtensions
             .BindConfiguration(RateLimitingSettings.SectionName)
             .Validate(RateLimitingSettings.IsValid, "RateLimiting contains a limit or window outside the allowed range.")
             .ValidateOnStart();
+
+        // E-mail (docs/email.md): off unless Email:Enabled. SMTP credentials come from user-secrets / the secret store.
+        services.AddOptions<EmailOptions>()
+            .BindConfiguration(EmailOptions.SectionName)
+            .Validate(o => EmailOptions.Validate(o, environment.IsDevelopment()) is null, "Email settings are invalid – see docs/email.md.")
+            .ValidateOnStart();
+
+        return services;
+    }
+
+    /// <summary>Starts the e-mail outbox processor when e-mail is on (automated tests run it step by step instead).</summary>
+    public static IServiceCollection AddEmailDelivery(this IServiceCollection services, IConfiguration configuration)
+    {
+        var email = configuration.GetSection(EmailOptions.SectionName).Get<EmailOptions>() ?? new EmailOptions();
+        if (email.Enabled && email.BackgroundProcessing)
+        {
+            services.AddHostedService<EmailOutboxProcessor>();
+        }
 
         return services;
     }

@@ -29,6 +29,8 @@ import type {
   RowActivity,
 } from '../../features/modules/types'
 import { moduleRisk, riskStyles } from '../../features/modules/risk'
+import { hasModule } from '../../features/workspace/access'
+import { useMe } from '../../features/workspace/api'
 import { moduleView } from '../../features/modules/view-specs'
 import { cn } from '../../lib/cn'
 import { PageHeader } from '../PageHeader'
@@ -43,9 +45,11 @@ const PREVIEW_AVAILABLE = import.meta.env.DEV
 export function ModulePage() {
   const { moduleKey, subKey } = useParams()
   const { data: modules, isPending, error, refetch } = useModuleRegistry()
+  const me = useMe()
 
-  if (isPending) return <LoadingState />
+  if (isPending || me.isPending) return <LoadingState />
   if (error) return <ErrorState error={error} onRetry={() => void refetch()} />
+  if (me.error) return <ErrorState error={me.error} onRetry={() => void me.refetch()} />
 
   const { module, subModule } = findModulePage(modules, moduleKey, subKey)
   if (!module || (subKey && !subModule)) {
@@ -54,6 +58,18 @@ export function ModulePage() {
         title="Page not found"
         description="This module page does not exist or is not available."
       />
+    )
+  }
+
+  // Typed URL to a module outside the subscription: the API refuses its data too (403 module_disabled).
+  if (!hasModule(me.data, module.code)) {
+    return (
+      <div className="panel">
+        <EmptyState
+          title="Not part of your subscription"
+          description={`${module.name} is not included in your organisation's plan. Ask your SolvoSky contact to add it.`}
+        />
+      </div>
     )
   }
 

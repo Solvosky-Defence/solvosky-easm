@@ -4,6 +4,7 @@ using SolvoSky.Easm.Application.Common.Paging;
 using SolvoSky.Easm.Application.Common.Validation;
 using SolvoSky.Easm.Domain.Audit;
 using SolvoSky.Easm.Domain.Identity;
+using SolvoSky.Easm.Domain.Notifications;
 using SolvoSky.Easm.Domain.Operations;
 using SolvoSky.Easm.Domain.Scanning;
 using SolvoSky.Easm.Domain.Scope;
@@ -181,7 +182,9 @@ public sealed record AdminUserDto(
     int InvitationCount,
     DateTimeOffset? LastSignInAt,
     bool MfaEnabled,
-    DateTimeOffset CreatedAt);
+    DateTimeOffset CreatedAt,
+    EmailStatus? InvitationEmailStatus = null,
+    string? InvitationEmailError = null);
 
 public sealed record IdentifierDto(
     Guid Id,
@@ -226,7 +229,11 @@ public sealed record AdminOverviewDto(
     IReadOnlyList<ActivityDto> RecentActivity);
 
 /// <summary>Returned once when a user is invited or re-invited. The temporary password is never stored readable.</summary>
-public sealed record InvitationResult(Guid UserId, string? Reference, string Email, string TemporaryPassword, DateTimeOffset ExpiresAt);
+/// <summary>
+/// Result of an invitation. <see cref="EmailQueued"/> = true: the temporary password is e-mailed only and both
+/// password fields are null. False (e-mail off): the password is returned once for the Super Admin to hand over.
+/// </summary>
+public sealed record InvitationResult(Guid UserId, string? Reference, string Email, string? TemporaryPassword, DateTimeOffset? ExpiresAt, bool EmailQueued);
 
 // ── List queries (bound from the query string) ───────────────────────────────────────────────────────
 

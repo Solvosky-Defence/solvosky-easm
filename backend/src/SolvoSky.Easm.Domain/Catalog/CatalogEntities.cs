@@ -1,4 +1,5 @@
 using SolvoSky.Easm.Domain.Common;
+using SolvoSky.Easm.Domain.Identity;
 
 namespace SolvoSky.Easm.Domain.Catalog;
 
@@ -158,6 +159,21 @@ public sealed class PermissionDefinition : Entity
     public string Category { get; private set; } = string.Empty;
 
     public string? Description { get; private set; }
+}
+
+/// <summary>
+/// One permission granted to a role (SRS FR-ROLE-07): the role matrix is data, not code, so custom roles
+/// (FR-ROLE-08) only add rows. Code checks permission codes, never role names.
+/// </summary>
+public sealed class RolePermission : Entity
+{
+    private RolePermission()
+    {
+    }
+
+    public UserRole Role { get; private set; }
+
+    public string PermissionCode { get; private set; } = string.Empty;
 }
 
 public enum SettingValueType

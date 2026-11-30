@@ -154,6 +154,23 @@ public sealed class User : Entity
     }
 
     /// <summary>
+    /// Withdraws the current temporary password at once (credential resend by e-mail): the old password stops working
+    /// before the new e-mail is delivered, and any unfinished activation step dies with the security stamp.
+    /// </summary>
+    public void RevokeInvitation()
+    {
+        if (Status is UserStatus.Active or UserStatus.Disabled)
+        {
+            throw new InvalidOperationException("Only users who have not completed activation have an invitation.");
+        }
+
+        InvitationPasswordHash = null;
+        InvitationExpiresAt = null;
+        Status = UserStatus.PendingInvitation;
+        RotateSecurityStamp();
+    }
+
+    /// <summary>
     /// True while a temporary password exists and has not expired. It stays usable during activation until the person
     /// has chosen their own password, so an interrupted first sign-in (closed tab, reload) does not lock them out.
     /// </summary>

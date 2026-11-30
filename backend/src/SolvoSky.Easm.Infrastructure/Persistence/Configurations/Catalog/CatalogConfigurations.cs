@@ -105,6 +105,28 @@ internal sealed class PermissionDefinitionConfiguration : IEntityTypeConfigurati
     }
 }
 
+internal sealed class RolePermissionConfiguration : IEntityTypeConfiguration<RolePermission>
+{
+    public void Configure(EntityTypeBuilder<RolePermission> builder)
+    {
+        builder.ToTable("role_permissions", Schemas.Catalog);
+
+        builder.Property(r => r.Role).HasConversion<string>().HasMaxLength(20).IsRequired();
+        builder.Property(r => r.PermissionCode).HasMaxLength(100).IsRequired();
+
+        builder.HasIndex(r => new { r.Role, r.PermissionCode }).IsUnique().HasDatabaseName("ux_role_permissions_role_permission");
+
+        // Only codes from the permission catalogue can be granted.
+        builder.HasOne<PermissionDefinition>()
+            .WithMany()
+            .HasForeignKey(r => r.PermissionCode)
+            .HasPrincipalKey(p => p.Code)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasData(CatalogSeed.RolePermissions());
+    }
+}
+
 internal sealed class PlatformSettingConfiguration : IEntityTypeConfiguration<PlatformSetting>
 {
     public void Configure(EntityTypeBuilder<PlatformSetting> builder)

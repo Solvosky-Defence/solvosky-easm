@@ -36,6 +36,12 @@ public sealed class ForbiddenException : AppException
         : base("forbidden", "Access denied", message)
     {
     }
+
+    /// <summary>A specific reason the client can act on, e.g. <c>module_disabled</c> or <c>organization_required</c>.</summary>
+    public ForbiddenException(string code, string message)
+        : base(code, "Access denied", message)
+    {
+    }
 }
 
 /// <summary>409 – duplicate or concurrency conflict.</summary>

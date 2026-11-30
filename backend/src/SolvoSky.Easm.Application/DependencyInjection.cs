@@ -6,6 +6,7 @@ using SolvoSky.Easm.Application.Admin;
 using SolvoSky.Easm.Application.Authentication;
 using SolvoSky.Easm.Application.Catalog;
 using SolvoSky.Easm.Application.Identity;
+using SolvoSky.Easm.Application.Workspace;
 
 namespace SolvoSky.Easm.Application;
 
@@ -77,6 +78,25 @@ public static class DependencyInjection
 
         services.AddScoped<FileTakedownHandler>();
         services.AddScoped<UpdateTakedownHandler>();
+
+        return services;
+    }
+
+    /// <summary>
+    /// Organisation workspace use cases (SRS 5): /me, module access and the Watch List. Registered only by the API,
+    /// because they need the signed-in user and the organisation from the token.
+    /// </summary>
+    public static IServiceCollection AddWorkspace(this IServiceCollection services)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+
+        services.AddScoped<WorkspaceContext>();
+        services.AddScoped<ModuleAccess>();
+        services.AddScoped<GetMeHandler>();
+        services.AddScoped<GetWorkspaceModulesHandler>();
+        services.AddScoped<GetWorkspaceModuleHandler>();
+        services.AddScoped<ListWatchListHandler>();
+        services.AddScoped<GetWatchListItemHandler>();
 
         return services;
     }
