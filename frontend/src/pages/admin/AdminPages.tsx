@@ -2,33 +2,9 @@ import { useParams } from 'react-router'
 import { EmptyState } from '../../components/feedback/States'
 import { PageHeader, PlannedPanel } from '../PageHeader'
 
-const adminPages: Record<string, { title: string; phase: string; summary: string }> = {
-  organizations: {
-    title: 'Organizations',
-    phase: 'Phase C',
-    summary: 'Create organisations, allowances, modules and subscriptions; open a workspace.',
-  },
-  users: {
-    title: 'Users',
-    phase: 'Phase C',
-    summary: 'All users across organisations, invitations, roles and suspension.',
-  },
-  identifiers: {
-    title: 'Identifiers',
-    phase: 'Phase C',
-    summary: 'Add identifiers and verify or reject them with evidence.',
-  },
-  subscriptions: {
-    title: 'Subscriptions',
-    phase: 'Phase C',
-    summary: 'Plans, durations, renewals, pause/resume and history.',
-  },
-  takedowns: {
-    title: 'Takedowns',
-    phase: 'Phase H',
-    summary: 'Takedown requests and Power of Attorney reviews from all organisations.',
-  },
-  activity: { title: 'Activity', phase: 'Phase C', summary: 'Platform-wide audit log.' },
+// CPanel sections that are not built yet. Built modules have their own pages (OverviewPage, OrganizationsPage,
+// OrganizationDetailPage, ModulePages).
+const plannedPages: Record<string, { title: string; phase: string; summary: string }> = {
   scans: {
     title: 'Scans & costs',
     phase: 'Phase E',
@@ -41,23 +17,9 @@ const adminPages: Record<string, { title: string; phase: string; summary: string
   },
 }
 
-export function AdminOverviewPage() {
-  return (
-    <>
-      <PageHeader
-        title="Overview"
-        description="Platform administration across all organisations."
-      />
-      <PlannedPanel phase="Phase C">
-        KPI cards, organisations snapshot and live recent activity (SRS 4.1).
-      </PlannedPanel>
-    </>
-  )
-}
-
 export function AdminSectionPage() {
   const { section } = useParams()
-  const page = section ? adminPages[section] : undefined
+  const page = section ? plannedPages[section] : undefined
 
   if (!page) {
     return <EmptyState title="Page not found" />

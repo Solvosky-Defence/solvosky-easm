@@ -25,6 +25,7 @@ try
     builder.Services
         .AddApiSettings(builder.Environment)
         .AddApplication()
+        .AddAdminPanel()
         .AddApiAuthentication() // before Infrastructure: replaces its anonymous ICurrentUser/ICurrentOrganization
         .AddInfrastructure(builder.Configuration, builder.Environment.EnvironmentName)
         .AddApiProblemDetails()

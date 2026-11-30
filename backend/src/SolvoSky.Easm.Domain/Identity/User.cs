@@ -36,6 +36,7 @@ public enum UserStatus
 public sealed class User : Entity
 {
     public const int DisplayNameMaxLength = 100;
+    public const int ReferenceMaxLength = 20;
 
     private User()
     {
@@ -50,6 +51,9 @@ public sealed class User : Entity
         Status = UserStatus.PendingInvitation;
         SecurityStamp = NewSecurityStamp();
     }
+
+    /// <summary>Human-friendly reference shown in the CPanel, e.g. UR-2026-01 (organisation users).</summary>
+    public string? Reference { get; private set; }
 
     /// <summary>Normalised (lower-case) email; unique on the platform.</summary>
     public string Email { get; private set; } = string.Empty;
@@ -158,6 +162,54 @@ public sealed class User : Entity
         && InvitationPasswordHash is not null
         && InvitationExpiresAt is { } expires
         && now < expires;
+
+    public void AssignReference(string reference)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(reference);
+        if (Reference is not null)
+        {
+            throw new InvalidOperationException("The reference is already set.");
+        }
+
+        Reference = reference.Length <= ReferenceMaxLength ? reference : throw new ArgumentException("Reference too long.", nameof(reference));
+    }
+
+    public void Rename(string displayName) => DisplayName = NormaliseDisplayName(displayName);
+
+    /// <summary>Changes between Org Admin and Analyst. Sessions are invalidated so the new rights apply at once.</summary>
+    public void ChangeRole(UserRole role)
+    {
+        if (IsSuperAdmin || role == UserRole.SuperAdmin)
+        {
+            throw new InvalidOperationException("Super Admin roles are not changed here.");
+        }
+
+        if (Role == role)
+        {
+            return;
+        }
+
+        Role = role;
+        RotateSecurityStamp();
+    }
+
+    /// <summary>
+    /// Lifts a suspension (Disabled). Accounts that had completed activation become Active again; others need a new
+    /// invitation, because the old temporary password was cleared when they were disabled.
+    /// </summary>
+    public void Reactivate()
+    {
+        if (Status != UserStatus.Disabled)
+        {
+            return;
+        }
+
+        Status = PasswordHash is not null ? UserStatus.Active : UserStatus.PendingInvitation;
+        DisabledAt = null;
+        FailedSignInCount = 0;
+        SignInBlockedUntil = null;
+        RotateSecurityStamp();
+    }
 
     /// <summary>Blocks sign-in and invalidates every session (SEC-AUTH-08).</summary>
     public void Disable(DateTimeOffset now)

@@ -61,6 +61,14 @@ https://github.com/Solvosky-Defence/solvosky-easm
   - 2026-11-30 additions: temporary password stays valid until the own password is set (interrupted activation can restart; old step tokens die with the security stamp); `Auth:RequireMfa` switch – `false` only in `appsettings.Development.json`, API refuses to start with it off outside Development; accounts activated without MFA must enrol at next sign-in once it is on; brand sign-in pages (animated attack-surface illustration, live example-findings feed, white card, invisible-unless-needed Turnstile, reduced-motion respected)
   - Verified 2026-11-30: Release build, `dotnet format`, no pending EF model changes, 157 unit + 31 integration tests pass; frontend lint (no new warnings), Prettier, typecheck, build, 20 Vitest tests pass
 
+- **Phase C (CPanel) – backend + frontend written** (2026-11-30, `feature/c-cpanel`, needs migration `CPanelAdmin` + build/test on the dev machine):
+  - Domain: organisation subscription (plan, term, start/end in IST, amount, status Trial/Active/Paused/Expired/Cancelled), allowances, modules, scanning switch, soft delete; append-only `SubscriptionEvent` history; `Identifier` (catalogue type + rule, Pending/Verified/Rejected, soft delete); `ModuleScanSetting`; `Takedown`; append-only `AuditEntry`; user reference numbers
+  - API `/api/v1/admin/*` (Super Admin policy only): overview, activity, organisations (list/create/get/update/delete/suspend/reactivate), subscription (manage/renew/pause/resume/history), scanning + per-module scan mode / scan requests, identifiers (add bulk/review/remove/types), users (invite with one-time temporary password, edit, suspend/reactivate, credential resend), takedowns (list/file/status)
+  - Rules enforced server-side: unique names, catalogue modules and identifier rules, seat and identifier allowances (never below usage), trial amount 0, renewals must extend, scans only when active, audit entry for every change (never secrets)
+  - Frontend CPanel pages call the API with server-side paging/search/filters; preview store removed
+  - Security hardening: append-only triggers + REVOKE on `audit.entries` / `tenancy.subscription_events` (migration `AppendOnlyAuditTables`); 409 `concurrency_conflict` / `duplicate` without database details; soft delete via flag (no EF cascade on tracked users); threat model `docs/security/THREAT-MODEL-CPANEL.md`
+  - Tests: `AdminApiTests` (integration, real PostgreSQL), `AdminDomainTests`, `AdminValidatorTests`, `AdminHandlerTests` (unit, in-memory store); frontend `format.test.ts`, `use-table-state.test.ts`, `AdminTable.test.tsx`, `InvitationDialog.test.tsx`, `RequireSession.test.tsx`. How to run: `docs/testing.md`
+
 ## Next tasks (close Phase A → M1)
 1. Generate + apply migration `CatalogColumnDefinitions`; `dotnet build -c Release`, `dotnet test`, `dotnet format`
 2. Frontend: `npm run lint`, `npm run build`, `npm test`

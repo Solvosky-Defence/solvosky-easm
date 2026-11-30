@@ -4,7 +4,9 @@ using Microsoft.EntityFrameworkCore.Diagnostics;
 
 using SolvoSky.Easm.Application.Common.Security;
 using SolvoSky.Easm.Application.Common.Time;
+using SolvoSky.Easm.Domain.Audit;
 using SolvoSky.Easm.Domain.Common;
+using SolvoSky.Easm.Domain.Tenancy;
 
 namespace SolvoSky.Easm.Infrastructure.Persistence;
 
@@ -44,6 +46,12 @@ internal sealed class AuditingInterceptor(ICurrentUser currentUser, ICurrentOrga
 
         foreach (var entry in context.ChangeTracker.Entries<Entity>().ToList())
         {
+            // Append-only records: the audit log and the subscription history are never changed or deleted.
+            if (entry.Entity is AuditEntry or SubscriptionEvent && entry.State is EntityState.Modified or EntityState.Deleted)
+            {
+                throw new InvalidOperationException($"{entry.Entity.GetType().Name} records are append-only.");
+            }
+
             switch (entry.State)
             {
                 case EntityState.Added:
@@ -56,6 +64,11 @@ internal sealed class AuditingInterceptor(ICurrentUser currentUser, ICurrentOrga
                 case EntityState.Modified:
                     entry.Property(e => e.CreatedAt).IsModified = false;
                     entry.Property(e => e.CreatedBy).IsModified = false;
+                    if (entry.Entity is ISoftDeletable { IsDeleted: true, DeletedAt: null })
+                    {
+                        entry.Property(nameof(ISoftDeletable.DeletedAt)).CurrentValue = now; // soft delete via the flag
+                    }
+
                     SetUpdated(entry, now, userId);
                     GuardTenantOnUpdate(entry);
                     break;

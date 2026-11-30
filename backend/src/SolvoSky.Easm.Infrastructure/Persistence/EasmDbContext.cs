@@ -4,9 +4,13 @@ using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 
 using SolvoSky.Easm.Application.Common.Security;
+using SolvoSky.Easm.Domain.Audit;
 using SolvoSky.Easm.Domain.Catalog;
 using SolvoSky.Easm.Domain.Common;
 using SolvoSky.Easm.Domain.Identity;
+using SolvoSky.Easm.Domain.Operations;
+using SolvoSky.Easm.Domain.Scanning;
+using SolvoSky.Easm.Domain.Scope;
 using SolvoSky.Easm.Domain.Tenancy;
 
 namespace SolvoSky.Easm.Infrastructure.Persistence;
@@ -38,6 +42,16 @@ public sealed class EasmDbContext(DbContextOptions<EasmDbContext> options, ICurr
 
     public DbSet<Organization> Organizations => Set<Organization>();
 
+    public DbSet<SubscriptionEvent> SubscriptionEvents => Set<SubscriptionEvent>();
+
+    public DbSet<Identifier> Identifiers => Set<Identifier>();
+
+    public DbSet<ModuleScanSetting> ModuleScanSettings => Set<ModuleScanSetting>();
+
+    public DbSet<Takedown> Takedowns => Set<Takedown>();
+
+    public DbSet<AuditEntry> AuditEntries => Set<AuditEntry>();
+
     public DbSet<User> Users => Set<User>();
 
     public DbSet<UserSession> UserSessions => Set<UserSession>();
@@ -52,6 +66,11 @@ public sealed class EasmDbContext(DbContextOptions<EasmDbContext> options, ICurr
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(EasmDbContext).Assembly);
+
+        // Human-friendly references (ORG-2026-01, UR-2026-01, TKD-2026-001): one gap-tolerant sequence each.
+        modelBuilder.HasSequence<long>(ReferenceSequences.Organization, Schemas.Tenancy);
+        modelBuilder.HasSequence<long>(ReferenceSequences.User, Schemas.Identity);
+        modelBuilder.HasSequence<long>(ReferenceSequences.Takedown, Schemas.Operations);
 
         ConfigureBaseEntities(modelBuilder);
         ApplyGlobalQueryFilters(modelBuilder);
@@ -111,4 +130,11 @@ public sealed class EasmDbContext(DbContextOptions<EasmDbContext> options, ICurr
             modelBuilder.Entity(clrType).HasQueryFilter(Expression.Lambda(body!, entity));
         }
     }
+}
+/// <summary>Names of the reference-number sequences (see <see cref="EasmDbContext"/>).</summary>
+internal static class ReferenceSequences
+{
+    public const string Organization = "organization_reference_seq";
+    public const string User = "user_reference_seq";
+    public const string Takedown = "takedown_reference_seq";
 }

@@ -15,11 +15,26 @@ export function AuthLayout() {
         aria-hidden="true"
       />
       {/* Moving grid and a slow scan beam (stop when the user prefers reduced motion) */}
-      <div className="auth-anim auth-grid pointer-events-none absolute inset-0 opacity-[0.07]" aria-hidden="true" />
-      <div className="auth-anim auth-scanline pointer-events-none absolute inset-x-0 top-0 h-40" aria-hidden="true" />
-      <div className="pointer-events-none absolute -left-40 -top-28 h-48 w-[26rem] -rotate-[35deg] bg-gradient-to-r from-brand to-[#8f0d13] opacity-90" aria-hidden="true" />
-      <div className="pointer-events-none absolute -left-32 top-10 h-2 w-[20rem] -rotate-[35deg] bg-brand/60" aria-hidden="true" />
-      <div className="pointer-events-none absolute -bottom-24 -right-24 h-56 w-[30rem] -rotate-[35deg] bg-gradient-to-r from-[#8f0d13] to-brand opacity-90" aria-hidden="true" />
+      <div
+        className="auth-anim auth-grid pointer-events-none absolute inset-0 opacity-[0.07]"
+        aria-hidden="true"
+      />
+      <div
+        className="auth-anim auth-scanline pointer-events-none absolute inset-x-0 top-0 h-40"
+        aria-hidden="true"
+      />
+      <div
+        className="pointer-events-none absolute -left-40 -top-28 h-48 w-[26rem] -rotate-[35deg] bg-gradient-to-r from-brand to-[#8f0d13] opacity-90"
+        aria-hidden="true"
+      />
+      <div
+        className="pointer-events-none absolute -left-32 top-10 h-2 w-[20rem] -rotate-[35deg] bg-brand/60"
+        aria-hidden="true"
+      />
+      <div
+        className="pointer-events-none absolute -bottom-24 -right-24 h-56 w-[30rem] -rotate-[35deg] bg-gradient-to-r from-[#8f0d13] to-brand opacity-90"
+        aria-hidden="true"
+      />
 
       <div className="relative mx-auto grid min-h-screen max-w-[1440px] items-center gap-6 px-4 py-10 lg:grid-cols-[1.1fr_1fr] lg:px-10">
         <div className="relative hidden h-[min(90vh,820px)] pl-6 lg:block xl:pl-10">
@@ -44,7 +59,12 @@ export function AuthLayout() {
 function BrandHeader() {
   return (
     <div className="mb-8 flex items-center justify-center gap-3 sm:gap-4">
-      <img src="/brand/solvosky-light-icon.png" alt="" draggable={false} className="h-12 w-auto sm:h-[60px]" />
+      <img
+        src="/brand/solvosky-light-icon.png"
+        alt=""
+        draggable={false}
+        className="h-12 w-auto sm:h-[60px]"
+      />
       <p className="text-[30px] font-black leading-none tracking-tight text-[#0a0a0b] sm:text-[40px]">
         SOLVO<span className="text-brand">SKY</span>
       </p>

@@ -2,6 +2,9 @@ using FluentValidation;
 
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+
+using Npgsql;
 
 using SolvoSky.Easm.Application.Authentication;
 using SolvoSky.Easm.Application.Common.Exceptions;
@@ -77,6 +80,23 @@ public sealed class GlobalExceptionHandler(
         ForbiddenException e => new ErrorInfo(StatusCodes.Status403Forbidden, e.Title, e.Message, e.Code, null),
         ConflictException e => new ErrorInfo(StatusCodes.Status409Conflict, e.Title, e.Message, e.Code, null),
         BusinessRuleException e => new ErrorInfo(StatusCodes.Status422UnprocessableEntity, e.Title, e.Message, e.Code, null),
+
+        // Someone else changed the row since it was read (xmin concurrency token).
+        DbUpdateConcurrencyException => new ErrorInfo(
+            StatusCodes.Status409Conflict,
+            "Conflict",
+            "The record was changed by someone else. Reload and try again.",
+            ProblemCodes.ConcurrencyConflict,
+            null),
+
+        // A unique index caught a duplicate that slipped past the handler's check (two requests at once).
+        // Constraint and table names are never returned to the client.
+        DbUpdateException { InnerException: PostgresException { SqlState: PostgresErrorCodes.UniqueViolation } } => new ErrorInfo(
+            StatusCodes.Status409Conflict,
+            "Conflict",
+            "This record already exists.",
+            ProblemCodes.Duplicate,
+            null),
         BadHttpRequestException e => new ErrorInfo(
             e.StatusCode,
             "Bad request",

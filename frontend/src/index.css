@@ -188,7 +188,12 @@
 }
 
 .auth-scanline {
-  background: linear-gradient(to bottom, transparent, color-mix(in oklab, var(--brand) 10%, transparent), transparent);
+  background: linear-gradient(
+    to bottom,
+    transparent,
+    color-mix(in oklab, var(--brand) 10%, transparent),
+    transparent
+  );
   animation: auth-scan 10s linear infinite;
 }
 
