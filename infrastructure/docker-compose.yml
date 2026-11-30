@@ -2,7 +2,7 @@ name: solvosky-easm
 
 services:
   postgres:
-    image: postgres:18
+    image: postgres:19
     container_name: easm-postgres
     restart: unless-stopped
     environment:
