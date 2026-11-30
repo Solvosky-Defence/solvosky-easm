@@ -1,6 +1,0 @@
-@SolvoSky.Easm.Api_HostAddress = http://localhost:5111
-
-GET {{SolvoSky.Easm.Api_HostAddress}}/weatherforecast/
-Accept: application/json
-
-###

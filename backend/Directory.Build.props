@@ -1,8 +1,19 @@
 <Project>
+  <!-- Shared build settings for every backend project (docs/foundation/02-build-and-packages.md). -->
   <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <AnalysisLevel>latest</AnalysisLevel>
     <TreatWarningsAsErrors Condition="'$(Configuration)' == 'Release'">true</TreatWarningsAsErrors>
+    <Deterministic>true</Deterministic>
+
+    <!-- NuGet audit: known high/critical vulnerabilities become warnings (= errors in Release / CI). -->
+    <NuGetAudit>true</NuGetAudit>
+    <NuGetAuditMode>all</NuGetAuditMode>
+    <NuGetAuditLevel>high</NuGetAuditLevel>
+
     <Company>SolvoSky</Company>
     <Product>SolvoSky EASM</Product>
   </PropertyGroup>

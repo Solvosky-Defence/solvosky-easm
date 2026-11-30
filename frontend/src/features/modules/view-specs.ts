@@ -1,0 +1,967 @@
+import type { ColumnDefinition } from '../catalog/api'
+import { CELL_KINDS } from './types'
+import type { CellKind, ColumnSpec, KpiSpec, ModuleViewSpec } from './types'
+
+/*
+  Page layout for every module sub-page: summary cards, charts and the results table with its columns.
+  Layout follows the Threat360 reference; wording follows our SRS.
+
+  Phase F: the API returns column metadata per sub-module (SRS FR-DYN-15). These specs stay as the
+  default layout and the API overrides labels / visibility, so pages never break if metadata is missing.
+*/
+
+const col = (key: string, header: string, kind: CellKind, optional = false): ColumnSpec => ({
+  key,
+  header,
+  kind,
+  optional,
+})
+
+const alertId = col('id', 'Alert ID', 'id')
+const status = col('status', 'Status', 'status')
+const severity = (header = 'Severity') => col('severity', header, 'severity')
+const detected = (header = 'Date detected') => col('detected', header, 'date', true)
+const actions = col('actions', 'Actions', 'actions')
+
+const total = (label: string, hint?: string): KpiSpec => ({
+  label,
+  hint,
+  accent: 'primary',
+  measure: { type: 'count' },
+})
+const critical = (label: string, hint?: string): KpiSpec => ({
+  label,
+  hint,
+  accent: 'critical',
+  measure: { type: 'severity', values: ['critical'] },
+})
+const criticalHigh = (label: string, hint?: string): KpiSpec => ({
+  label,
+  hint,
+  accent: 'high',
+  measure: { type: 'severity', values: ['critical', 'high'] },
+})
+const fixed = (label = 'Fixed', hint = 'Resolved by your team'): KpiSpec => ({
+  label,
+  hint,
+  accent: 'emerald',
+  measure: { type: 'status', values: ['Fixed'] },
+})
+const distinct = (label: string, key: string, hint?: string): KpiSpec => ({
+  label,
+  hint,
+  accent: 'cyan',
+  measure: { type: 'distinct', key },
+})
+const where = (
+  label: string,
+  key: string,
+  equals: string,
+  accent: KpiSpec['accent'],
+  hint?: string,
+): KpiSpec => ({ label, hint, accent, measure: { type: 'where', key, equals } })
+
+const timeline = (title: string, subtitle: string) => ({
+  title,
+  subtitle,
+  kind: 'line' as const,
+  groupBy: 'detected',
+})
+
+const bySeverity = (subtitle: string) => ({
+  title: 'Risk Distribution',
+  subtitle,
+  kind: 'donut' as const,
+  groupBy: 'severity',
+})
+
+export const moduleViews: Record<string, ModuleViewSpec> = {
+  // ───────────────────────────── AssetScope ─────────────────────────────
+  'assetscope/subdomain-mapper': {
+    idPrefix: 'AS-SD',
+    kpis: [
+      total('Total subdomains', 'Discovered for your domains'),
+      criticalHigh('Vulnerable', 'High or critical exposure'),
+      where('New assets', 'state', 'New', 'cyan', 'Found in the last scan'),
+      where('Active', 'state', 'Active', 'emerald', 'Resolving and reachable'),
+    ],
+    charts: [
+      {
+        title: 'Status Distribution',
+        subtitle: 'Triage state across all findings',
+        kind: 'donut',
+        groupBy: 'status',
+      },
+      timeline('Activity Timeline', 'Subdomains discovered per day'),
+    ],
+    table: {
+      title: 'Subdomain Inventory',
+      subtitle: 'All subdomains discovered for your verified domains',
+      searchPlaceholder: 'Search subdomains…',
+      columns: [
+        alertId,
+        { ...col('subdomain', 'Subdomain', 'domain'), subKey: 'note' },
+        col('ip', 'IP', 'mono'),
+        col('state', 'State', 'muted', true),
+        status,
+        severity(),
+        detected(),
+        actions,
+      ],
+    },
+  },
+  'assetscope/whois-watchguard': {
+    idPrefix: 'AS-WH',
+    kpis: [
+      total('Monitored domains', 'Registration records tracked'),
+      where('Expiring < 30 days', 'expiryBand', 'Critical (<30d)', 'critical', 'Renew now'),
+      where('Privacy disabled', 'privacy', 'Disabled', 'high', 'Registrant details public'),
+      distinct('Registrars', 'registrar', 'Different registrars in use'),
+    ],
+    charts: [
+      {
+        title: 'Expiry Status',
+        subtitle: 'Renewal windows across monitored domains',
+        kind: 'donut',
+        groupBy: 'expiryBand',
+      },
+      {
+        title: 'Registrar Distribution',
+        subtitle: 'Domains per registrar',
+        kind: 'bar',
+        groupBy: 'registrar',
+      },
+    ],
+    table: {
+      title: 'Domain Registry Inventory',
+      subtitle: 'Ownership changes, expiry dates and WHOIS privacy status',
+      searchPlaceholder: 'Search domain…',
+      columns: [
+        alertId,
+        col('domain', 'Domain', 'domain'),
+        col('registrar', 'Registrar', 'text', true),
+        col('remainingDays', 'Remaining days', 'days'),
+        col('privacy', 'WHOIS privacy', 'muted', true),
+        status,
+        detected('Created at'),
+        actions,
+      ],
+    },
+  },
+
+  // ───────────────────────────── SurfaceWatch ─────────────────────────────
+  'surfacewatch/open-ports': {
+    idPrefix: 'SW-OP',
+    kpis: [
+      total('Open ports', 'Exposed TCP/UDP services'),
+      criticalHigh('Risky ports', 'Should not be public'),
+      distinct('Services', 'service', 'Different services found'),
+      where('Unknown services', 'service', 'unknown', 'amber', 'Service not identified'),
+    ],
+    charts: [
+      {
+        title: 'Service Distribution',
+        subtitle: 'Exposed services on the attack surface',
+        kind: 'bar',
+        groupBy: 'service',
+      },
+      bySeverity('Open ports by severity'),
+    ],
+    table: {
+      title: 'Open Port Inventory',
+      subtitle: 'Exposed TCP/UDP services on monitored assets',
+      searchPlaceholder: 'Search ports…',
+      columns: [
+        alertId,
+        col('asset', 'Asset / IP', 'mono'),
+        col('port', 'Port', 'monoStrong'),
+        col('service', 'Service', 'text'),
+        col('protocol', 'Protocol', 'muted', true),
+        detected(),
+        status,
+        severity('Risk level'),
+        actions,
+      ],
+    },
+  },
+  'surfacewatch/subdomain-takeover': {
+    idPrefix: 'SW-TK',
+    kpis: [
+      criticalHigh('Vulnerable subdomains', 'Takeover possible'),
+      where('Dangling CNAMEs', 'state', 'Dangling', 'high', 'Point to unclaimed resources'),
+      fixed('Fixed', 'Records removed or claimed'),
+      total('Total monitored', 'CNAME records checked'),
+    ],
+    charts: [
+      {
+        title: 'Top Providers',
+        subtitle: 'Where dangling records point',
+        kind: 'bar',
+        groupBy: 'provider',
+      },
+      timeline('Risk Trend', 'Takeover candidates detected per day'),
+    ],
+    table: {
+      title: 'Risk Inventory',
+      subtitle: 'Dangling CNAME records and takeover candidates',
+      searchPlaceholder: 'Search subdomains…',
+      columns: [
+        alertId,
+        col('subdomain', 'Subdomain', 'domain'),
+        col('cname', 'CNAME target', 'mono'),
+        col('provider', 'Provider', 'text'),
+        col('state', 'State', 'muted', true),
+        status,
+        severity(),
+        detected(),
+        actions,
+      ],
+    },
+  },
+  'surfacewatch/header-health': {
+    idPrefix: 'SW-HH',
+    kpis: [
+      distinct('Analyzed sites', 'domain', 'Websites checked'),
+      total('Missing headers', 'Security headers not set'),
+      critical('Critical gaps', 'CSP / HSTS missing'),
+      fixed(),
+    ],
+    charts: [
+      {
+        title: 'Missing Header Analysis',
+        subtitle: 'Which headers are absent most often',
+        kind: 'bar',
+        groupBy: 'header',
+      },
+      bySeverity('Header findings by severity'),
+    ],
+    table: {
+      title: 'Detailed Header Analysis',
+      subtitle: 'HTTP security headers, impact and the value that should be published',
+      searchPlaceholder: 'Search headers…',
+      columns: [
+        alertId,
+        col('domain', 'Domain', 'domain'),
+        col('header', 'Header key', 'mono'),
+        col('impact', 'Impact', 'longText'),
+        status,
+        severity(),
+        detected('Detected at'),
+        actions,
+      ],
+    },
+  },
+  'surfacewatch/certpulse': {
+    idPrefix: 'SW-CP',
+    kpis: [
+      total('Active certs', 'TLS certificates found'),
+      where('Valid', 'certState', 'Valid', 'emerald', 'More than 30 days left'),
+      where('Expiring', 'certState', 'Expiring', 'amber', 'Less than 30 days left'),
+      where('Expired', 'certState', 'Expired', 'critical', 'Browsers show warnings'),
+    ],
+    charts: [
+      {
+        title: 'Grade Distribution',
+        subtitle: 'TLS configuration grade',
+        kind: 'donut',
+        groupBy: 'grade',
+      },
+      {
+        title: 'Certificates by Issuer',
+        subtitle: 'Certificate authority spread',
+        kind: 'bar',
+        groupBy: 'issuer',
+      },
+    ],
+    table: {
+      title: 'Certificate Details',
+      subtitle: 'Validity, expiry countdown and configuration grade',
+      searchPlaceholder: 'Search certificates…',
+      columns: [
+        alertId,
+        col('domain', 'Domain', 'domain'),
+        col('issuer', 'Issuer', 'text'),
+        col('expiration', 'Expiration', 'date'),
+        col('daysLeft', 'Days left', 'days'),
+        col('grade', 'Grade', 'grade'),
+        status,
+        actions,
+      ],
+    },
+  },
+  'surfacewatch/waflyzer': {
+    idPrefix: 'SW-WF',
+    kpis: [
+      distinct('Total assets', 'asset', 'Web assets checked'),
+      where('WAF detected', 'waf', 'Detected', 'emerald', 'Protected at the edge'),
+      where('Not configured', 'waf', 'Not detected', 'critical', 'No WAF in front'),
+      { label: 'Open issues', accent: 'high', measure: { type: 'status', values: ['Open'] } },
+    ],
+    charts: [
+      bySeverity('WAF findings by severity'),
+      {
+        title: 'Status Overview',
+        subtitle: 'Triage state of WAF findings',
+        kind: 'bar',
+        groupBy: 'status',
+      },
+    ],
+    table: {
+      title: 'WAF Findings',
+      subtitle: 'Edge protection status per monitored asset',
+      searchPlaceholder: 'Search WAF findings…',
+      columns: [
+        alertId,
+        col('asset', 'Asset / IP', 'mono'),
+        col('waf', 'WAF', 'text'),
+        col('vendor', 'Vendor', 'muted'),
+        col('issue', 'Issue', 'longText'),
+        status,
+        severity(),
+        detected('Created at'),
+        actions,
+      ],
+    },
+  },
+
+  // ───────────────────────────── MailShield ─────────────────────────────
+  ...mailRecordViews(),
+  'mailshield/mail-server-health': {
+    idPrefix: 'MS-MX',
+    kpis: [
+      distinct('Mail servers', 'server', 'MX hosts checked'),
+      total('Findings', 'Configuration issues'),
+      where('Open relay', 'issueType', 'Open relay', 'critical', 'Anyone can send through it'),
+      where('Weak TLS', 'issueType', 'Weak TLS', 'high', 'Old protocols or ciphers'),
+    ],
+    charts: [
+      {
+        title: 'Issues by type',
+        subtitle: 'Mail server findings',
+        kind: 'bar',
+        groupBy: 'issueType',
+      },
+      bySeverity('Mail server findings by severity'),
+    ],
+    table: {
+      title: 'Mail Server Health',
+      subtitle: 'MX hosts, TLS support and relay configuration',
+      searchPlaceholder: 'Search servers…',
+      columns: [
+        alertId,
+        col('domain', 'Domain', 'domain'),
+        col('server', 'Mail server', 'mono'),
+        col('issueType', 'Issue', 'text'),
+        status,
+        severity(),
+        detected(),
+        actions,
+      ],
+    },
+  },
+
+  // ───────────────────────────── InfraSight ─────────────────────────────
+  'infrasight/tech-stack': {
+    idPrefix: 'IS-TS',
+    kpis: [
+      distinct('Technologies detected', 'technology'),
+      where('Outdated', 'versionState', 'Outdated', 'amber', 'Newer version available'),
+      where('Vulnerable stacks', 'versionState', 'Vulnerable', 'critical', 'Known CVEs'),
+      distinct('Assets fingerprinted', 'domain'),
+    ],
+    charts: [
+      {
+        title: 'Category Distribution',
+        subtitle: 'Detected stacks per category',
+        kind: 'bar',
+        groupBy: 'category',
+      },
+      {
+        title: 'Stack Version Health',
+        subtitle: 'Assets by version status',
+        kind: 'donut',
+        groupBy: 'versionState',
+      },
+    ],
+    table: {
+      title: 'Identified Technologies',
+      subtitle: 'Frameworks and server software powering the digital footprint',
+      searchPlaceholder: 'Search technologies…',
+      columns: [
+        alertId,
+        col('domain', 'Domain', 'domain'),
+        col('technology', 'Technologies', 'tags'),
+        col('category', 'Category', 'muted'),
+        severity('Risk'),
+        status,
+        actions,
+      ],
+    },
+  },
+  'infrasight/historic-ip': {
+    idPrefix: 'IS-HI',
+    kpis: [
+      distinct('Domains tracked', 'domain'),
+      total('IP changes', 'Recorded moves'),
+      distinct('Locations', 'location', 'Hosting countries'),
+      criticalHigh('Risky moves', 'Unexpected hosting changes'),
+    ],
+    charts: [
+      {
+        title: 'Hosting locations',
+        subtitle: 'Current IP location',
+        kind: 'bar',
+        groupBy: 'location',
+      },
+    ],
+    table: {
+      title: 'Detailed Asset History',
+      subtitle: 'IP address changes for monitored domains',
+      searchPlaceholder: 'Search IPs…',
+      columns: [
+        alertId,
+        col('domain', 'Domain name', 'domain'),
+        col('ip', 'IP address', 'mono'),
+        col('location', 'Current location', 'text'),
+        col('detected', 'Last changed', 'date'),
+        actions,
+      ],
+    },
+  },
+
+  // ───────────────────────────── VulnIntel ─────────────────────────────
+  'vulnintel/vulnerabilities': {
+    idPrefix: 'VI-CV',
+    kpis: [
+      critical('Critical severity', 'Patch immediately'),
+      {
+        label: 'Total active',
+        hint: 'Awaiting remediation',
+        accent: 'high',
+        measure: { type: 'status', values: ['Open'] },
+      },
+      where('Exploits public', 'exploit', 'Yes', 'violet', 'Known exploit available'),
+      where('Patches available', 'patch', 'Yes', 'emerald', 'Vendor fix released'),
+    ],
+    charts: [
+      bySeverity('Detected CVEs by severity'),
+      {
+        title: 'Vulnerability Age',
+        subtitle: 'How long CVEs have stayed open',
+        kind: 'bar',
+        groupBy: 'age',
+      },
+    ],
+    table: {
+      title: 'Detected CVEs',
+      subtitle: 'Known vulnerabilities (CVEs) affecting the monitored infrastructure',
+      searchPlaceholder: 'Search CVE, IP, asset or component…',
+      columns: [
+        alertId,
+        col('ip', 'IP address', 'mono'),
+        col('cve', 'CVE ID', 'monoStrong'),
+        col('description', 'Description', 'longText'),
+        col('epss', 'EPSS', 'mono', true),
+        col('cvss', 'CVSS', 'monoStrong'),
+        severity(),
+        status,
+        detected('Detected at'),
+        actions,
+      ],
+    },
+  },
+  'vulnintel/library-scanner': {
+    idPrefix: 'VI-LB',
+    kpis: [
+      total('Vulnerable libraries'),
+      critical('Critical'),
+      { label: 'High', accent: 'high', measure: { type: 'severity', values: ['high'] } },
+      distinct('Domains affected', 'domain'),
+    ],
+    charts: [],
+    table: {
+      title: 'Library Scanner',
+      subtitle: 'Outdated or vulnerable front-end libraries on monitored domains',
+      searchPlaceholder: 'Search domain, library or version…',
+      columns: [
+        alertId,
+        col('domain', 'Domain name', 'domain'),
+        col('library', 'Library', 'text'),
+        col('version', 'Version', 'mono'),
+        severity(),
+        status,
+        detected('Detected at'),
+        actions,
+      ],
+    },
+  },
+  'vulnintel/admin-portal': {
+    idPrefix: 'VI-AP',
+    kpis: [
+      total('Exposed portals'),
+      critical('Critical'),
+      { label: 'High', accent: 'high', measure: { type: 'severity', values: ['high'] } },
+      distinct('Domains affected', 'domain'),
+    ],
+    charts: [],
+    table: {
+      title: 'Admin Portal Exposure',
+      subtitle: 'Administrative paths reachable from the internet',
+      searchPlaceholder: 'Search domain or path…',
+      columns: [
+        alertId,
+        col('domain', 'Domain name', 'domain'),
+        col('path', 'Path', 'mono'),
+        severity(),
+        status,
+        detected('Detected at'),
+        actions,
+      ],
+    },
+  },
+
+  // ───────────────────────────── RepuTrac ─────────────────────────────
+  'reputrac/ip-reputation': {
+    idPrefix: 'RT-IP',
+    kpis: [
+      total('Monitored IPs'),
+      criticalHigh('Blacklisted', 'Listed on one or more lists'),
+      distinct('Countries', 'country'),
+      fixed('Clean', 'Delisted or clean'),
+    ],
+    charts: [],
+    table: {
+      title: 'IP Reputation Status',
+      subtitle: 'Blacklist score per public IP',
+      searchPlaceholder: 'Search IPs…',
+      columns: [
+        alertId,
+        col('ip', 'IP address', 'mono'),
+        col('score', 'Blacklisted score', 'score'),
+        status,
+        severity('Risk'),
+        col('country', 'Country', 'text', true),
+        actions,
+      ],
+    },
+  },
+  'reputrac/domain-reputation': {
+    idPrefix: 'RT-DM',
+    kpis: [
+      total('Monitored domains'),
+      criticalHigh('Low trust', 'Trust score under 50'),
+      where('Insecure SSL', 'ssl', 'Insecure', 'high'),
+      fixed('Clean', 'No blacklist hits'),
+    ],
+    charts: [],
+    table: {
+      title: 'Domain Reputation Overview',
+      subtitle: 'Trust score, blacklist hits and SSL state',
+      searchPlaceholder: 'Search domains…',
+      columns: [
+        alertId,
+        col('domain', 'Domain', 'domain'),
+        col('score', 'Trust score', 'score'),
+        status,
+        col('blacklists', 'Blacklists', 'blacklist'),
+        col('ssl', 'SSL status', 'ssl'),
+        actions,
+      ],
+    },
+  },
+
+  // ───────────────────────────── BrandGuard ─────────────────────────────
+  'brandguard/social-presence': brandView(
+    'BG-SP',
+    'Detected Profiles',
+    'Impersonating or unofficial social media profiles',
+    'Profile name',
+    'Platform',
+    [
+      criticalHigh('High risk profiles'),
+      total('Monitored profiles'),
+      criticalHigh('Takedowns possible', 'Platform abuse requests'),
+      fixed('Fixed', 'Profiles removed or resolved'),
+    ],
+  ),
+  'brandguard/rogue-app-detection': brandView(
+    'BG-RA',
+    'Suspicious Applications',
+    'Cloned or fake apps found on app stores and mirrors',
+    'Application',
+    'Platform',
+    [
+      total('Detected clones', 'Across app stores & mirrors'),
+      critical('High similarity', '≥ 85% match to the official app'),
+      criticalHigh('Takedowns possible', 'Requests to stores'),
+      distinct('Stores monitored', 'platform'),
+    ],
+    [col('indicators', 'Threat indicators', 'tags', true)],
+  ),
+  'brandguard/domain-impersonation': {
+    idPrefix: 'BG-DI',
+    kpis: [
+      total('Detected domains'),
+      criticalHigh('Active threats'),
+      where('MX configured', 'mx', 'Yes', 'high', 'Can send spoofed mail'),
+      fixed('Taken down'),
+    ],
+    charts: [
+      { title: 'Status distribution', subtitle: 'Triage state', kind: 'donut', groupBy: 'status' },
+      timeline('Threat Detection Timeline', 'Look-alike domains detected per day'),
+    ],
+    table: {
+      takedown: true,
+      title: 'Suspicious Domains',
+      subtitle: 'Look-alike and typo-squatted domains',
+      searchPlaceholder: 'Search domains…',
+      columns: [
+        col('domain', 'Domain', 'domain'),
+        col('ip', 'IP', 'mono'),
+        col('location', 'Location', 'text', true),
+        col('favicon', 'Favicon check', 'muted', true),
+        col('mx', 'MX record', 'muted'),
+        severity('Risk'),
+        status,
+        detected('Detected date'),
+        actions,
+      ],
+    },
+  },
+  'brandguard/fake-website-detection': brandView(
+    'BG-FW',
+    'Fraudulent Websites',
+    'Phishing and fake websites using your brand',
+    'Website',
+    'Site type',
+    [
+      total('Fake sites'),
+      critical('Credential harvesting'),
+      { label: 'High risk', accent: 'high', measure: { type: 'severity', values: ['high'] } },
+      distinct('Hosts involved', 'platform'),
+    ],
+  ),
+  'brandguard/code-exposure': brandView(
+    'BG-CE',
+    'Detected Repository Leaks',
+    'Public code repositories exposing secrets or internal code',
+    'Repository',
+    'Leak type',
+    [
+      total('Repositories flagged', 'GitHub / GitLab public search'),
+      critical('Critical leaks'),
+      criticalHigh('Exposed secrets'),
+      fixed('Remediated', 'Update status to track'),
+    ],
+    [],
+    false,
+  ),
+  'brandguard/brand-visibility': brandView(
+    'BG-BV',
+    'Recent News Mentions',
+    'News coverage of your organisation',
+    'Headline',
+    'Source',
+    [
+      total('Total mentions'),
+      where('Positive', 'sentiment', 'Positive', 'emerald'),
+      where('Negative coverage', 'sentiment', 'Negative', 'critical'),
+      distinct('Sources', 'platform'),
+    ],
+    [col('sentiment', 'Sentiment', 'muted')],
+    false,
+  ),
+  'brandguard/brandmention-radar': brandView(
+    'BG-BM',
+    'Brand Mentions Log',
+    'Mentions of your brand across forums, paste sites and channels',
+    'Source URL',
+    'Channel',
+    [
+      total('Total mentions'),
+      criticalHigh('High priority'),
+      distinct('Sources', 'platform'),
+      where('Negative', 'sentiment', 'Negative', 'amber'),
+    ],
+    [col('sentiment', 'Sentiment', 'muted')],
+    false,
+  ),
+
+  // ───────────────────────────── Threat Intelligence ─────────────────────────────
+  'threatintel/threat-feed': {
+    idPrefix: 'TI-FD',
+    kpis: [
+      total('Indicators'),
+      critical('Critical'),
+      { label: 'High', accent: 'high', measure: { type: 'severity', values: ['high'] } },
+      distinct('Feeds', 'feed'),
+    ],
+    charts: [
+      { title: 'Indicators by type', subtitle: 'IOC categories', kind: 'bar', groupBy: 'iocType' },
+      bySeverity('Indicators by severity'),
+    ],
+    table: {
+      title: 'Threat Feed',
+      subtitle: 'Indicators of compromise related to your organisation',
+      searchPlaceholder: 'Search indicator…',
+      columns: [
+        alertId,
+        col('indicator', 'Indicator', 'mono'),
+        col('iocType', 'Type', 'muted'),
+        col('feed', 'Feed', 'text'),
+        severity(),
+        status,
+        detected('First seen'),
+        actions,
+      ],
+    },
+  },
+
+  // ───────────────────────────── Dark Web ─────────────────────────────
+  'darkweb/card-leak': {
+    idPrefix: 'DW-CL',
+    kpis: [
+      total('Leaked cards', 'Masked records'),
+      critical('Critical', 'Immediate blocking'),
+      distinct('Unique BINs', 'bin', 'Issuing ranges'),
+      distinct('Institutions', 'institution', 'Affected banks'),
+    ],
+    charts: [
+      {
+        title: 'Leaks by Card Brand',
+        subtitle: 'Distribution across card networks',
+        kind: 'bar',
+        groupBy: 'brand',
+      },
+      bySeverity('Card leak records by severity'),
+    ],
+    table: {
+      title: 'Card Leak',
+      subtitle: 'Masked debit and credit card records found in dark web dumps',
+      searchPlaceholder: 'Search BIN, issuer or leak ID…',
+      columns: [
+        col('id', 'Leak ID', 'id'),
+        col('card', 'Card number', 'masked'),
+        col('cvv', 'CVV', 'masked'),
+        col('details', 'Details', 'muted'),
+        col('institution', 'Financial institution', 'text'),
+        status,
+        severity('Risk level'),
+        actions,
+      ],
+    },
+  },
+  ...leakViews(),
+}
+
+function mailRecordViews(): Record<string, ModuleViewSpec> {
+  const make = (key: string, record: string, prefix: string): [string, ModuleViewSpec] => [
+    `mailshield/${key}`,
+    {
+      idPrefix: prefix,
+      kpis: [
+        distinct('Monitored domains', 'domain', 'Email sending domains'),
+        where(`Valid ${record}`, 'recordState', 'Valid', 'emerald', 'Strict enforcement'),
+        where('Issues', 'recordState', 'Issues', 'amber', 'Needs tuning'),
+        where('Missing / invalid', 'recordState', 'Invalid', 'critical', 'Spoofing risk'),
+      ],
+      charts: [
+        {
+          title: `${record} Health`,
+          subtitle: 'Record state across sending domains',
+          kind: 'donut',
+          groupBy: 'recordState',
+        },
+        bySeverity(`${record} findings by severity`),
+      ],
+      table: {
+        title: `${record} Record Status`,
+        subtitle: 'Current published value, triage status and the value that should be published',
+        searchPlaceholder: 'Search records…',
+        columns: [
+          alertId,
+          col('domain', 'Domain', 'domain'),
+          severity(),
+          status,
+          col('record', `${record} record`, 'record'),
+          actions,
+        ],
+      },
+    },
+  ]
+  return Object.fromEntries([
+    make('spf', 'SPF', 'MS-SPF'),
+    make('dkim', 'DKIM', 'MS-DKIM'),
+    make('dmarc', 'DMARC', 'MS-DMARC'),
+    make('dmarc-reports', 'DMARC', 'MS-DR'),
+  ])
+}
+
+function brandView(
+  idPrefix: string,
+  title: string,
+  subtitle: string,
+  nameHeader: string,
+  platformHeader: string,
+  kpis: KpiSpec[],
+  extraColumns: ColumnSpec[] = [],
+  takedown = true,
+): ModuleViewSpec {
+  return {
+    idPrefix,
+    kpis,
+    charts: [
+      bySeverity('Brand threats by severity'),
+      {
+        title: `Threats by ${platformHeader.toLowerCase()}`,
+        subtitle: 'Where the abusing assets were found',
+        kind: 'bar',
+        groupBy: 'platform',
+      },
+    ],
+    table: {
+      takedown,
+      title,
+      subtitle,
+      searchPlaceholder: 'Search…',
+      columns: [
+        alertId,
+        { ...col('name', nameHeader, 'text'), subKey: 'url' },
+        col('platform', platformHeader, 'muted'),
+        ...extraColumns,
+        severity('Risk'),
+        status,
+        detected('Detected'),
+        actions,
+      ],
+    },
+  }
+}
+
+function leakViews(): Record<string, ModuleViewSpec> {
+  const make = (
+    key: string,
+    title: string,
+    subtitle: string,
+    subjectHeader: string,
+    prefix: string,
+  ): [string, ModuleViewSpec] => [
+    `darkweb/${key}`,
+    {
+      idPrefix: prefix,
+      kpis: [
+        total('Leaked records', 'Masked exposures'),
+        critical('Critical', 'Immediate action'),
+        distinct('Categories', 'category', 'Exposure types'),
+        distinct('Leak sources', 'source', 'Underground sources'),
+      ],
+      charts: [
+        {
+          title: 'Leaks by Category',
+          subtitle: 'Distribution across exposure types',
+          kind: 'bar',
+          groupBy: 'category',
+        },
+        bySeverity('Leak records by severity'),
+      ],
+      table: {
+        title,
+        subtitle,
+        searchPlaceholder: 'Search identifier, source or leak ID…',
+        columns: [
+          col('id', 'Leak ID', 'id'),
+          col('subject', subjectHeader, 'masked'),
+          col('secret', 'Password / secret', 'masked'),
+          col('exposedData', 'Exposed data', 'tags'),
+          detected(),
+          status,
+          severity('Risk level'),
+          actions,
+        ],
+      },
+    },
+  ]
+  return Object.fromEntries([
+    make(
+      'customer-leaks',
+      'Customer Leaks',
+      'Masked customer identities found in dark web dumps and stealer logs',
+      'Customer identifier',
+      'DW-CU',
+    ),
+    make(
+      'employee-leaks',
+      'Employee Leaks',
+      'Corporate accounts and credentials exposed on underground sources',
+      'Employee account',
+      'DW-EM',
+    ),
+    make(
+      'third-party-leaks',
+      'Third-Party Leaks',
+      'Supplier and vendor breaches exposing your data',
+      'Vendor / supplier',
+      'DW-TP',
+    ),
+  ])
+}
+
+/** Fallback for sub-modules without a dedicated layout: generic findings table. */
+export const defaultModuleView: ModuleViewSpec = {
+  idPrefix: 'FN',
+  kpis: [
+    total('Alerts'),
+    critical('Critical'),
+    { label: 'High', accent: 'high', measure: { type: 'severity', values: ['high'] } },
+    fixed(),
+  ],
+  charts: [bySeverity('Findings by severity')],
+  table: {
+    title: 'Findings',
+    subtitle: 'Results for this module',
+    searchPlaceholder: 'Search…',
+    columns: [
+      alertId,
+      col('asset', 'Asset', 'mono'),
+      col('title', 'Finding', 'longText'),
+      severity(),
+      status,
+      detected(),
+      actions,
+    ],
+  },
+}
+
+/**
+ * Layout for a sub-page. Table columns come from the API catalogue when present (labels, order and
+ * visibility are managed by the Super Admin); the built-in layout is the fallback.
+ */
+export function moduleView(
+  moduleKey: string,
+  subKey: string | undefined,
+  apiColumns: ColumnDefinition[] | undefined,
+): ModuleViewSpec {
+  const base = (subKey ? moduleViews[`${moduleKey}/${subKey}`] : undefined) ?? defaultModuleView
+  if (!apiColumns || apiColumns.length === 0) return base
+
+  return {
+    ...base,
+    table: {
+      ...base.table,
+      columns: apiColumns.map((c) => ({
+        key: c.key,
+        header: c.header,
+        // Unknown kinds (newer API than frontend) fall back to plain text – never to raw HTML.
+        kind: isCellKind(c.kind) ? c.kind : 'text',
+        optional: c.isOptional,
+        sortable: c.isSortable,
+        // Presentation-only extras (second line under the value) stay with the built-in layout.
+        subKey: base.table.columns.find((b) => b.key === c.key)?.subKey,
+      })),
+    },
+  }
+}
+
+function isCellKind(kind: string): kind is CellKind {
+  return (CELL_KINDS as readonly string[]).includes(kind)
+}

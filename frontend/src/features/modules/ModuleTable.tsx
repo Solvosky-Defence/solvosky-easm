@@ -1,0 +1,428 @@
+import {
+  ArrowDown,
+  ArrowUp,
+  ChevronLeft,
+  ChevronRight,
+  ChevronsUpDown,
+  Eye,
+  Filter,
+  Search,
+} from 'lucide-react'
+import { useMemo, useState } from 'react'
+import type { ReactNode } from 'react'
+import { EmptyState } from '../../components/feedback/States'
+import { IconPopover } from '../../components/ui/Popover'
+import { PAGE_SIZES } from '../../lib/table-params'
+import { cn } from '../../lib/cn'
+import { Cell } from './cells'
+import { FINDING_STATUSES } from './types'
+import type { ColumnSpec, FindingStatus, ModuleViewSpec, ResultRow, Severity } from './types'
+
+export const MODULE_PAGE_SIZE = 10
+
+const SEVERITIES: Severity[] = ['critical', 'high', 'medium', 'low', 'info']
+
+type SortState = { key: string; dir: 'asc' | 'desc' } | null
+
+/**
+ * Results table used by every module page (Threat360 layout): title, search, visible-columns menu,
+ * Status / Risk filters, sortable headers, coloured status select per row, Takedown and Comments
+ * actions, and a "Page x of y · Total n entries" footer.
+ *
+ * Phase F: search, sort, filters and paging move to the API (server-side), using the same controls.
+ */
+export function ModuleTable({
+  spec,
+  rows,
+  readOnly,
+  emptyTitle,
+  commentCounts = {},
+  onStatusChange,
+  onOpen,
+  onComments,
+  onTakedown,
+  onReveal,
+  onViewText,
+}: {
+  spec: ModuleViewSpec['table']
+  rows: ResultRow[]
+  readOnly: boolean
+  emptyTitle: string
+  commentCounts?: Record<string, number>
+  onStatusChange: (id: string, status: FindingStatus) => void
+  onOpen: (row: ResultRow) => void
+  onComments: (row: ResultRow) => void
+  onTakedown?: (row: ResultRow) => void
+  onReveal?: (row: ResultRow, field: string) => void
+  onViewText?: (title: string, text: string) => void
+}) {
+  const [query, setQuery] = useState('')
+  const [hidden, setHidden] = useState<Set<string>>(() => new Set())
+  const [statusFilter, setStatusFilter] = useState('')
+  const [severityFilter, setSeverityFilter] = useState('')
+  const [sort, setSort] = useState<SortState>(null)
+  const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(MODULE_PAGE_SIZE)
+
+  const columns = spec.columns.filter((c) => !hidden.has(c.key))
+  const hasStatus = spec.columns.some((c) => c.kind === 'status')
+  const hasSeverity = spec.columns.some((c) => c.kind === 'severity')
+  const severityHeader = spec.columns.find((c) => c.kind === 'severity')?.header ?? 'Severity'
+
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase()
+    const result = rows.filter(
+      (row) =>
+        (!statusFilter || row.status === statusFilter) &&
+        (!severityFilter || row.severity === severityFilter) &&
+        (!q ||
+          Object.values(row).some((value) =>
+            (Array.isArray(value) ? value.join(' ') : String(value)).toLowerCase().includes(q),
+          )),
+    )
+    if (!sort) return result
+    const column = spec.columns.find((c) => c.key === sort.key)
+    const factor = sort.dir === 'asc' ? 1 : -1
+    return [...result].sort((a, b) => factor * compare(a, b, sort.key, column))
+  }, [rows, query, statusFilter, severityFilter, sort, spec.columns])
+
+  const total = filtered.length
+  const pages = Math.max(1, Math.ceil(total / pageSize))
+  const current = Math.min(page, pages)
+  const start = (current - 1) * pageSize
+  const pageRows = filtered.slice(start, start + pageSize)
+  const activeFilters = (statusFilter ? 1 : 0) + (severityFilter ? 1 : 0)
+  const filtering = query.trim() !== '' || activeFilters > 0
+
+  function toggleSort(key: string) {
+    setSort((s) =>
+      s?.key !== key ? { key, dir: 'asc' } : s.dir === 'asc' ? { key, dir: 'desc' } : null,
+    )
+    setPage(1)
+  }
+
+  return (
+    <section className="panel flex flex-col overflow-hidden">
+      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border/70 px-4 py-3">
+        <div className="min-w-0">
+          <h3 className="truncate text-sm font-semibold">{spec.title}</h3>
+          {spec.subtitle && (
+            <p className="truncate text-xs text-muted-foreground">{spec.subtitle}</p>
+          )}
+        </div>
+        <div className="flex items-center gap-2">
+          <label className="relative w-60">
+            <span className="sr-only">Search records</span>
+            <Search
+              className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground"
+              aria-hidden="true"
+            />
+            <input
+              type="search"
+              value={query}
+              maxLength={200}
+              onChange={(event) => {
+                setQuery(event.target.value)
+                setPage(1)
+              }}
+              placeholder={spec.searchPlaceholder || 'Search records…'}
+              className="h-8 w-full rounded-full border border-input bg-surface pl-8 pr-3 text-xs placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-4 focus:ring-primary/10"
+            />
+          </label>
+
+          <IconPopover
+            label="Toggle columns"
+            size="sm"
+            icon={<Eye className="size-3.5" aria-hidden="true" />}
+          >
+            <p className="px-2 pb-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+              Columns
+            </p>
+            {spec.columns
+              .filter((c) => c.optional)
+              .map((c) => (
+                <label
+                  key={c.key}
+                  className="flex items-center gap-2 rounded-md px-2 py-1.5 text-[12px] hover:bg-accent"
+                >
+                  <input
+                    type="checkbox"
+                    className="accent-primary"
+                    checked={!hidden.has(c.key)}
+                    onChange={() =>
+                      setHidden((h) => {
+                        const next = new Set(h)
+                        if (next.has(c.key)) next.delete(c.key)
+                        else next.add(c.key)
+                        return next
+                      })
+                    }
+                  />
+                  {c.header}
+                </label>
+              ))}
+            {!spec.columns.some((c) => c.optional) && (
+              <p className="px-2 py-1.5 text-[12px] text-muted-foreground">
+                All columns are required
+              </p>
+            )}
+          </IconPopover>
+
+          {(hasStatus || hasSeverity) && (
+            <IconPopover
+              label="Filter table"
+              size="sm"
+              badge={activeFilters || undefined}
+              icon={<Filter className="size-3.5" aria-hidden="true" />}
+            >
+              <div className="space-y-2 p-1">
+                <div className="flex items-center justify-between">
+                  <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                    Filters
+                  </p>
+                  <button
+                    type="button"
+                    className="text-[11px] font-semibold text-primary hover:underline"
+                    onClick={() => {
+                      setStatusFilter('')
+                      setSeverityFilter('')
+                      setPage(1)
+                    }}
+                  >
+                    Reset
+                  </button>
+                </div>
+                {hasStatus && (
+                  <label className="block space-y-1 text-[12px] font-medium">
+                    Status
+                    <select
+                      aria-label="Filter by status"
+                      value={statusFilter}
+                      onChange={(e) => {
+                        setStatusFilter(e.target.value)
+                        setPage(1)
+                      }}
+                      className="h-8 w-full rounded-lg border border-input bg-surface px-2 text-[12px]"
+                    >
+                      <option value="">All</option>
+                      {FINDING_STATUSES.map((s) => (
+                        <option key={s} value={s}>
+                          {s}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+                {hasSeverity && (
+                  <label className="block space-y-1 text-[12px] font-medium">
+                    {severityHeader}
+                    <select
+                      aria-label={`Filter by ${severityHeader.toLowerCase()}`}
+                      value={severityFilter}
+                      onChange={(e) => {
+                        setSeverityFilter(e.target.value)
+                        setPage(1)
+                      }}
+                      className="h-8 w-full rounded-lg border border-input bg-surface px-2 text-[12px] capitalize"
+                    >
+                      <option value="">All</option>
+                      {SEVERITIES.map((s) => (
+                        <option key={s} value={s}>
+                          {s}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+              </div>
+            </IconPopover>
+          )}
+        </div>
+      </header>
+
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[900px] text-xs">
+          <caption className="sr-only">{spec.title}</caption>
+          <thead className="border-b border-border bg-surface-2 text-[10px] uppercase tracking-wider text-muted-foreground">
+            <tr>
+              {columns.map((c) => {
+                const sortable = c.kind !== 'actions' && c.sortable !== false
+                const active = sort?.key === c.key
+                return (
+                  <th
+                    key={c.key}
+                    scope="col"
+                    aria-sort={
+                      active ? (sort.dir === 'asc' ? 'ascending' : 'descending') : undefined
+                    }
+                    className={cn(
+                      'px-3 py-2 text-left font-semibold',
+                      c.kind === 'actions' && 'text-right',
+                    )}
+                  >
+                    {sortable ? (
+                      <button
+                        type="button"
+                        onClick={() => toggleSort(c.key)}
+                        className={cn(
+                          'inline-flex items-center gap-1 uppercase tracking-wider hover:text-foreground',
+                          active && 'text-foreground',
+                        )}
+                      >
+                        {c.header}
+                        {active ? (
+                          sort.dir === 'asc' ? (
+                            <ArrowUp className="size-3" aria-hidden="true" />
+                          ) : (
+                            <ArrowDown className="size-3" aria-hidden="true" />
+                          )
+                        ) : (
+                          <ChevronsUpDown className="size-3 opacity-50" aria-hidden="true" />
+                        )}
+                      </button>
+                    ) : (
+                      c.header
+                    )}
+                  </th>
+                )
+              })}
+            </tr>
+          </thead>
+          <tbody>
+            {pageRows.map((row) => (
+              <tr
+                key={row.id}
+                className="border-b border-border/50 transition-colors last:border-b-0 hover:bg-accent/40"
+              >
+                {columns.map((c) => (
+                  <td
+                    key={c.key}
+                    className={cn('px-3 py-2.5 align-middle', c.kind === 'actions' && 'text-right')}
+                  >
+                    <Cell
+                      kind={c.kind}
+                      field={c.key}
+                      header={c.header}
+                      value={row[c.key]}
+                      subText={c.subKey ? stringValue(row[c.subKey]) : undefined}
+                      row={row}
+                      readOnly={readOnly}
+                      takedown={spec.takedown}
+                      commentCount={commentCounts[row.id]}
+                      actions={{
+                        onStatusChange: (status) => onStatusChange(row.id, status),
+                        onOpen: () => onOpen(row),
+                        onComments: () => onComments(row),
+                        onTakedown: onTakedown ? () => onTakedown(row) : undefined,
+                        onReveal: onReveal ? (field) => onReveal(row, field) : undefined,
+                        onViewText,
+                      }}
+                    />
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      {total === 0 && (
+        <EmptyState
+          title={filtering ? 'No matching records' : emptyTitle}
+          description={filtering ? 'Try a different search or reset the filters.' : undefined}
+        />
+      )}
+
+      <footer className="grid grid-cols-1 items-center gap-3 border-t border-border bg-surface-2/50 px-4 py-2.5 text-[12px] text-muted-foreground sm:grid-cols-3">
+        <div className="flex gap-2">
+          <PageButton
+            label="Previous page"
+            disabled={current <= 1}
+            onClick={() => setPage(current - 1)}
+          >
+            <ChevronLeft className="size-4" aria-hidden="true" />
+          </PageButton>
+          <PageButton
+            label="Next page"
+            disabled={current >= pages}
+            onClick={() => setPage(current + 1)}
+          >
+            <ChevronRight className="size-4" aria-hidden="true" />
+          </PageButton>
+        </div>
+        <p className="text-center font-medium text-foreground" aria-live="polite">
+          Page {current} of {pages} · Total {total.toLocaleString('en-IN')}{' '}
+          {total === 1 ? 'entry' : 'entries'}
+        </p>
+        <label className="flex items-center gap-2 sm:justify-end">
+          Rows per page
+          <select
+            aria-label="Rows per page"
+            value={pageSize}
+            onChange={(e) => {
+              setPageSize(Number(e.target.value))
+              setPage(1)
+            }}
+            className="h-8 rounded-lg border border-input bg-surface px-2 text-foreground"
+          >
+            {PAGE_SIZES.map((n) => (
+              <option key={n} value={n}>
+                {n}
+              </option>
+            ))}
+          </select>
+        </label>
+      </footer>
+    </section>
+  )
+}
+
+function PageButton({
+  label,
+  disabled,
+  onClick,
+  children,
+}: {
+  label: string
+  disabled: boolean
+  onClick: () => void
+  children: ReactNode
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      disabled={disabled}
+      onClick={onClick}
+      className="grid size-8 place-items-center rounded-full border border-border bg-surface text-muted-foreground transition-colors hover:border-primary/40 hover:text-primary disabled:cursor-not-allowed disabled:opacity-40"
+    >
+      {children}
+    </button>
+  )
+}
+
+function stringValue(value: unknown): string | undefined {
+  if (value === undefined || value === null || value === '') return undefined
+  return Array.isArray(value) ? value.join(', ') : String(value)
+}
+
+const severityRank: Record<string, number> = { critical: 0, high: 1, medium: 2, low: 3, info: 4 }
+const statusRank: Record<string, number> = {
+  Open: 0,
+  'Accept Risk': 1,
+  'False Positive': 2,
+  Fixed: 3,
+}
+
+/** Sort order per column kind: severity and status by meaning, numbers numerically, the rest as text. */
+function compare(a: ResultRow, b: ResultRow, key: string, column?: ColumnSpec): number {
+  if (column?.kind === 'severity')
+    return (severityRank[a.severity] ?? 9) - (severityRank[b.severity] ?? 9)
+  if (column?.kind === 'status') return (statusRank[a.status] ?? 9) - (statusRank[b.status] ?? 9)
+  const left = stringValue(a[key]) ?? ''
+  const right = stringValue(b[key]) ?? ''
+  const ln = Number(left)
+  const rn = Number(right)
+  if (left !== '' && right !== '' && !Number.isNaN(ln) && !Number.isNaN(rn)) return ln - rn
+  return left.localeCompare(right, 'en', { numeric: true, sensitivity: 'base' })
+}

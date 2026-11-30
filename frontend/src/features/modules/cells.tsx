@@ -1,0 +1,333 @@
+import { Check, Eye, Lock, MessageSquare, ShieldOff, X } from 'lucide-react'
+import { Badge, severityTone } from '../../components/ui/Badge'
+import { cn } from '../../lib/cn'
+import { asText } from './text'
+import { FINDING_STATUSES } from './types'
+import type { CellKind, FindingStatus, ResultRow } from './types'
+
+// One renderer per cell kind, so the same data always looks the same in every module (SRS FR-UI-06).
+// Values are rendered as React text – never as HTML.
+
+/** Long text longer than this gets a "View" button that shows the full text. */
+export const LONG_TEXT_LIMIT = 80
+
+const statusStyles: Record<FindingStatus, string> = {
+  Open: 'border-critical/40 bg-critical/12 text-critical',
+  Fixed: 'border-emerald/40 bg-emerald/12 text-emerald',
+  'Accept Risk': 'border-amber/40 bg-amber/12 text-amber',
+  'False Positive': 'border-info/40 bg-info/12 text-info',
+}
+
+export function StatusSelect({
+  value,
+  onChange,
+  label,
+  disabled,
+}: {
+  value: FindingStatus
+  onChange: (status: FindingStatus) => void
+  label: string
+  disabled?: boolean
+}) {
+  return (
+    <select
+      aria-label={label}
+      value={value}
+      disabled={disabled}
+      onChange={(event) => onChange(event.target.value as FindingStatus)}
+      className={cn(
+        'h-7 min-w-28 cursor-pointer rounded-md border px-1.5 text-[11px] font-semibold disabled:cursor-not-allowed',
+        statusStyles[value],
+      )}
+    >
+      {FINDING_STATUSES.map((status) => (
+        <option key={status} value={status} className="bg-popover text-popover-foreground">
+          {status}
+        </option>
+      ))}
+    </select>
+  )
+}
+
+function gradeClass(grade: string): string {
+  if (grade.startsWith('A')) return 'border-emerald/40 bg-emerald/12 text-emerald'
+  if (grade.startsWith('B')) return 'border-low/40 bg-low/12 text-low'
+  if (grade.startsWith('C')) return 'border-amber/40 bg-amber/12 text-amber'
+  return 'border-critical/40 bg-critical/12 text-critical'
+}
+
+function daysClass(days: number): string {
+  if (days < 0) return 'text-critical'
+  if (days < 30) return 'text-high'
+  if (days < 90) return 'text-amber'
+  return 'text-emerald'
+}
+
+/** What a cell can ask the page to do. Every handler is optional so cells also work in the drawer. */
+export interface CellActions {
+  onStatusChange: (status: FindingStatus) => void
+  /** Opens the details drawer (Alert ID click). */
+  onOpen?: () => void
+  onViewText?: (title: string, text: string) => void
+  onReveal?: (field: string) => void
+  onComments?: () => void
+  onTakedown?: () => void
+}
+
+export function Cell({
+  kind,
+  field,
+  header,
+  value,
+  subText,
+  row,
+  readOnly,
+  takedown,
+  commentCount = 0,
+  actions,
+}: {
+  kind: CellKind
+  field: string
+  header: string
+  value: unknown
+  subText?: string
+  row: ResultRow
+  readOnly: boolean
+  /** Show the Takedown button in the actions cell. */
+  takedown?: boolean
+  commentCount?: number
+  actions: CellActions
+}) {
+  const text = asText(value)
+  const main = renderMain()
+
+  // Optional second line (description, full URL) under text-like values.
+  if (subText && ['text', 'domain', 'mono', 'monoStrong', 'muted'].includes(kind)) {
+    return (
+      <span className="flex min-w-0 flex-col">
+        {main}
+        <span
+          className="mt-0.5 max-w-[22rem] truncate text-[10.5px] text-muted-foreground"
+          title={subText}
+        >
+          {subText}
+        </span>
+      </span>
+    )
+  }
+  return main
+
+  function renderMain() {
+    switch (kind) {
+      case 'id':
+        return actions.onOpen ? (
+          <button
+            type="button"
+            onClick={actions.onOpen}
+            className="font-mono text-[11px] font-semibold text-cyan hover:underline"
+            aria-label={`Open details of ${text}`}
+          >
+            {text}
+          </button>
+        ) : (
+          <span className="font-mono text-[11px] font-semibold text-cyan">{text}</span>
+        )
+      case 'mono':
+        return <span className="font-mono text-[11px]">{text}</span>
+      case 'monoStrong':
+        return <span className="font-mono text-[11px] font-bold">{text}</span>
+      case 'domain':
+        return <span className="font-mono text-[11px] font-semibold text-primary">{text}</span>
+      case 'muted':
+        return <span className="text-muted-foreground">{text}</span>
+      case 'longText': {
+        const long = text.length > LONG_TEXT_LIMIT && actions.onViewText
+        return (
+          <span className="flex max-w-[24rem] items-start gap-2">
+            <span className="line-clamp-2 text-muted-foreground">{text}</span>
+            {long && (
+              <button
+                type="button"
+                onClick={() => actions.onViewText?.(header, text)}
+                className="shrink-0 rounded-md border border-border px-1.5 py-0.5 text-[10px] font-semibold text-primary hover:border-primary/50"
+                aria-label={`View full ${header.toLowerCase()} of ${row.id}`}
+              >
+                View
+              </button>
+            )}
+          </span>
+        )
+      }
+      case 'date':
+        return (
+          <span className="whitespace-nowrap font-mono text-[11px] text-muted-foreground">
+            {text}
+          </span>
+        )
+      case 'severity':
+        return (
+          <Badge tone={severityTone(row.severity)} dot>
+            {row.severity}
+          </Badge>
+        )
+      case 'status':
+        return (
+          <StatusSelect
+            value={row.status}
+            onChange={actions.onStatusChange}
+            label={`Status of ${row.id}`}
+            disabled={readOnly}
+          />
+        )
+      case 'score': {
+        const score = Math.max(0, Math.min(100, Number(value) || 0))
+        const color =
+          score >= 70 ? 'var(--emerald)' : score >= 40 ? 'var(--amber)' : 'var(--critical)'
+        return (
+          <span className="flex min-w-28 items-center gap-2">
+            <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-surface-2">
+              <span
+                className="block h-full rounded-full"
+                style={{ width: `${score}%`, background: color }}
+              />
+            </span>
+            <span className="font-mono text-[11px] tabular-nums">{score}/100</span>
+          </span>
+        )
+      }
+      case 'tags': {
+        const tags = Array.isArray(value) ? value : text === '—' ? [] : [text]
+        const shown = tags.slice(0, 6)
+        return (
+          <span className="flex max-w-[24rem] flex-wrap gap-1">
+            {shown.map((tag) => (
+              <span
+                key={tag}
+                className="rounded border border-border bg-surface-2 px-1.5 py-0.5 text-[10px] text-muted-foreground"
+              >
+                {tag}
+              </span>
+            ))}
+            {tags.length > shown.length && (
+              <span className="rounded border border-primary/30 px-1.5 py-0.5 text-[10px] font-semibold text-primary">
+                +{tags.length - shown.length} more
+              </span>
+            )}
+          </span>
+        )
+      }
+      case 'masked':
+        return (
+          <span className="inline-flex items-center gap-1.5 font-mono text-[11px]">
+            <span>{text}</span>
+            {actions.onReveal ? (
+              <button
+                type="button"
+                onClick={() => actions.onReveal?.(field)}
+                className="inline-flex items-center gap-1 rounded-md border border-border px-1.5 py-0.5 font-sans text-[10px] font-semibold text-muted-foreground hover:border-primary/50 hover:text-primary"
+                aria-label={`Click to reveal ${header.toLowerCase()} of ${row.id}`}
+              >
+                <Eye className="size-3" aria-hidden="true" />
+                Reveal
+              </button>
+            ) : (
+              <span className="sr-only">Masked value</span>
+            )}
+          </span>
+        )
+      case 'grade':
+        return (
+          <span
+            className={cn(
+              'inline-grid h-6 min-w-6 place-items-center rounded-md border px-1 font-mono text-[11px] font-bold',
+              gradeClass(text),
+            )}
+          >
+            {text}
+          </span>
+        )
+      case 'days': {
+        const days = Number(value)
+        return (
+          <span className={cn('font-mono text-[11px] font-semibold tabular-nums', daysClass(days))}>
+            {Number.isNaN(days)
+              ? text
+              : days < 0
+                ? `Expired ${Math.abs(days)}d ago`
+                : `${days} days`}
+          </span>
+        )
+      }
+      case 'blacklist': {
+        const hits = Number(value) || 0
+        return hits === 0 ? (
+          <span className="inline-flex items-center gap-1 text-emerald">
+            <Check className="size-3.5" aria-hidden="true" /> Clean
+          </span>
+        ) : (
+          <span className="inline-flex items-center gap-1 text-critical">
+            <X className="size-3.5" aria-hidden="true" /> {hits} detected
+          </span>
+        )
+      }
+      case 'ssl': {
+        const secure = text === 'Secure'
+        return (
+          <span
+            className={cn(
+              'inline-flex items-center gap-1',
+              secure ? 'text-emerald' : 'text-critical',
+            )}
+          >
+            <Lock className="size-3.5" aria-hidden="true" />
+            {text}
+          </span>
+        )
+      }
+      case 'record':
+        return (
+          <code
+            className="block max-w-[26rem] truncate rounded-md border border-border bg-surface-2 px-2 py-1 font-mono text-[11px]"
+            title={text}
+          >
+            {text}
+          </code>
+        )
+      case 'actions':
+        return (
+          <span className="flex items-center justify-end gap-1.5">
+            {takedown && actions.onTakedown && (
+              <button
+                type="button"
+                onClick={actions.onTakedown}
+                disabled={readOnly}
+                className="inline-flex h-7 items-center gap-1 rounded-md border border-critical/40 bg-critical/10 px-2 text-[11px] font-semibold text-critical hover:bg-critical/20 disabled:cursor-not-allowed disabled:opacity-50"
+                aria-label={`Request takedown for ${row.id}`}
+              >
+                <ShieldOff className="size-3.5" aria-hidden="true" />
+                Takedown
+              </button>
+            )}
+            {actions.onComments && (
+              <button
+                type="button"
+                onClick={actions.onComments}
+                aria-label={`Comments for ${row.id}`}
+                className="relative grid size-7 place-items-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
+              >
+                <MessageSquare className="size-3.5" aria-hidden="true" />
+                {commentCount > 0 && (
+                  <span className="absolute -right-1 -top-1 grid size-4 place-items-center rounded-full bg-primary text-[9px] font-bold text-primary-foreground">
+                    {commentCount}
+                  </span>
+                )}
+              </button>
+            )}
+          </span>
+        )
+      case 'text':
+      default:
+        return <span>{text}</span>
+    }
+  }
+}
