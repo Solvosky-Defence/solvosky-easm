@@ -33,6 +33,7 @@ RemoveAsync(key) / RemoveByTagAsync(tag)
 | Data | TTL (L2 / L1) | Invalidated when |
 |---|---|---|
 | Module registry & plan definitions | 1 h / 5 min | Plan or module settings change |
+| CPanel reference checks: active identifier types (`ref:identifier-types`), subscribable module codes (`ref:modules`) – `AdminReferenceCache` | 1 h / 5 min | Identifier type or module catalogue change (tag removal); after a catalogue migration clear Redis or wait for expiry |
 | Organisation enabled modules | 10 min / 1 min | Super Admin changes modules/subscription |
 | Dashboard summary & module risk scores | 5 min / 30 s | Scan completes, finding status changes |
 | List total counts (large tables) | 1 min / 15 s | Writes to that table |

@@ -24,7 +24,12 @@ import {
   signInWithPassword,
   verifyMfa,
 } from '../../features/auth/api'
-import type { LoginSurface, MfaEnrolment, SessionResponse, StepResult } from '../../features/auth/api'
+import type {
+  LoginSurface,
+  MfaEnrolment,
+  SessionResponse,
+  StepResult,
+} from '../../features/auth/api'
 import { useAuth } from '../../features/auth/auth-context'
 import { Turnstile } from '../../features/auth/Turnstile'
 import { toApiError } from '../../lib/api/errors'
@@ -70,7 +75,8 @@ export function LoginPage({ surface }: { surface: LoginSurface }) {
     (result: StepResult) => {
       if (result.next === 'Done') finish(result.session)
       else if (result.next === 'Mfa') setStep({ kind: 'mfa', stepToken: result.stepToken })
-      else if (result.next === 'SetPassword') setStep({ kind: 'setPassword', stepToken: result.stepToken })
+      else if (result.next === 'SetPassword')
+        setStep({ kind: 'setPassword', stepToken: result.stepToken })
       else setStep({ kind: 'enrolMfa', stepToken: result.stepToken })
     },
     [finish],
@@ -79,7 +85,11 @@ export function LoginPage({ surface }: { surface: LoginSurface }) {
   const restart = useCallback(() => setStep({ kind: 'credentials' }), [])
 
   // Already signed in on the matching surface (and not in the middle of showing recovery codes).
-  if (state.status === 'signedIn' && step.kind !== 'recoveryCodes' && (surface === 'Customer' || state.user.surface === 'CPanel')) {
+  if (
+    state.status === 'signedIn' &&
+    step.kind !== 'recoveryCodes' &&
+    (surface === 'Customer' || state.user.surface === 'CPanel')
+  ) {
     return <Navigate to={home} replace />
   }
 
@@ -93,10 +103,12 @@ export function LoginPage({ surface }: { surface: LoginSurface }) {
         )}
         {step.kind === 'credentials' ? (
           <>
-            <h1 className="text-[22px] font-bold tracking-tight sm:text-[27px]">Attack Surface Monitoring (ASM)</h1>
+            <h1 className="text-[22px] font-bold tracking-tight sm:text-[27px]">
+              Attack Surface Monitoring (ASM)
+            </h1>
             <p className="mt-2 text-[13px] text-muted-foreground sm:text-[15px]">
-              Discover <span aria-hidden="true">·</span> Monitor <span aria-hidden="true">·</span> Protect Your
-              External Attack Surface
+              Discover <span aria-hidden="true">·</span> Monitor <span aria-hidden="true">·</span>{' '}
+              Protect Your External Attack Surface
             </p>
           </>
         ) : (
@@ -105,7 +117,9 @@ export function LoginPage({ surface }: { surface: LoginSurface }) {
       </div>
 
       {step.kind === 'credentials' && <CredentialsStep surface={surface} onStep={onStep} />}
-      {step.kind === 'mfa' && <MfaStep stepToken={step.stepToken} onDone={finish} onRestart={restart} />}
+      {step.kind === 'mfa' && (
+        <MfaStep stepToken={step.stepToken} onDone={finish} onRestart={restart} />
+      )}
       {step.kind === 'setPassword' && (
         <SetPasswordStep stepToken={step.stepToken} onStep={onStep} onRestart={restart} />
       )}
@@ -117,7 +131,10 @@ export function LoginPage({ surface }: { surface: LoginSurface }) {
         />
       )}
       {step.kind === 'recoveryCodes' && (
-        <RecoveryCodesStep codes={step.session.recoveryCodes ?? []} onContinue={() => finish(step.session)} />
+        <RecoveryCodesStep
+          codes={step.session.recoveryCodes ?? []}
+          onContinue={() => finish(step.session)}
+        />
       )}
     </div>
   )
@@ -145,14 +162,29 @@ function IconInput({
 }: InputHTMLAttributes<HTMLInputElement> & { icon: typeof UserRound; trailing?: ReactNode }) {
   return (
     <div className="relative">
-      <Icon className="pointer-events-none absolute left-4 top-1/2 size-5 -translate-y-1/2 text-muted-foreground" aria-hidden="true" strokeWidth={1.75} />
-      <input className={cn(inputClass, 'pl-12', trailing ? 'pr-12' : undefined, className)} {...props} />
+      <Icon
+        className="pointer-events-none absolute left-4 top-1/2 size-5 -translate-y-1/2 text-muted-foreground"
+        aria-hidden="true"
+        strokeWidth={1.75}
+      />
+      <input
+        className={cn(inputClass, 'pl-12', trailing ? 'pr-12' : undefined, className)}
+        {...props}
+      />
       {trailing}
     </div>
   )
 }
 
-function Field({ label, children, hint }: { label: string; children: ReactNode; hint?: ReactNode }) {
+function Field({
+  label,
+  children,
+  hint,
+}: {
+  label: string
+  children: ReactNode
+  hint?: ReactNode
+}) {
   return (
     <label className="block space-y-1.5">
       <span className="text-xs font-medium">{label}</span>
@@ -165,13 +197,24 @@ function Field({ label, children, hint }: { label: string; children: ReactNode; 
 function ErrorBox({ message }: { message: string | null }) {
   if (!message) return null
   return (
-    <p role="alert" className="rounded-lg border border-critical/30 bg-critical/10 px-3 py-2 text-xs text-critical">
+    <p
+      role="alert"
+      className="rounded-lg border border-critical/30 bg-critical/10 px-3 py-2 text-xs text-critical"
+    >
       {message}
     </p>
   )
 }
 
-function SubmitButton({ busy, children, disabled }: { busy: boolean; children: ReactNode; disabled?: boolean }) {
+function SubmitButton({
+  busy,
+  children,
+  disabled,
+}: {
+  busy: boolean
+  children: ReactNode
+  disabled?: boolean
+}) {
   return (
     <button
       type="submit"
@@ -200,7 +243,15 @@ function isExpiredStep(error: unknown): boolean {
   return toApiError(error).code === 'step_expired'
 }
 
-function CodeInput({ value, onChange, autoFocus }: { value: string; onChange: (v: string) => void; autoFocus?: boolean }) {
+function CodeInput({
+  value,
+  onChange,
+  autoFocus,
+}: {
+  value: string
+  onChange: (v: string) => void
+  autoFocus?: boolean
+}) {
   return (
     <input
       className={cn(inputClass, 'text-center font-mono text-lg tracking-[0.5em]')}
@@ -220,7 +271,13 @@ function CodeInput({ value, onChange, autoFocus }: { value: string; onChange: (v
 
 // ─────────────────────────────── steps ───────────────────────────────
 
-function CredentialsStep({ surface, onStep }: { surface: LoginSurface; onStep: (r: StepResult) => void }) {
+function CredentialsStep({
+  surface,
+  onStep,
+}: {
+  surface: LoginSurface
+  onStep: (r: StepResult) => void
+}) {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
@@ -285,7 +342,11 @@ function CredentialsStep({ surface, onStep }: { surface: LoginSurface; onStep: (
               className="absolute right-3 top-1/2 grid size-8 -translate-y-1/2 place-items-center rounded-lg text-muted-foreground hover:text-foreground"
               aria-label={showPassword ? 'Hide password' : 'Show password'}
             >
-              {showPassword ? <Eye className="size-5" aria-hidden="true" /> : <EyeOff className="size-5" aria-hidden="true" />}
+              {showPassword ? (
+                <Eye className="size-5" aria-hidden="true" />
+              ) : (
+                <EyeOff className="size-5" aria-hidden="true" />
+              )}
             </button>
           }
         />
@@ -448,7 +509,12 @@ function SetPasswordStep({
           onChange={(e) => setPassword(e.target.value)}
         />
       </Field>
-      <Field label="Confirm new password" hint={mismatch && <span className="text-xs text-critical">The passwords do not match.</span>}>
+      <Field
+        label="Confirm new password"
+        hint={
+          mismatch && <span className="text-xs text-critical">The passwords do not match.</span>
+        }
+      >
         <input
           className={inputClass}
           type={show ? 'text' : 'password'}
@@ -461,14 +527,25 @@ function SetPasswordStep({
       </Field>
 
       <label className="flex items-center gap-2 text-xs text-muted-foreground">
-        <input type="checkbox" className="accent-primary" checked={show} onChange={(e) => setShow(e.target.checked)} />
+        <input
+          type="checkbox"
+          className="accent-primary"
+          checked={show}
+          onChange={(e) => setShow(e.target.checked)}
+        />
         Show passwords
       </label>
 
       <ul className="space-y-1 rounded-lg border border-border bg-surface-2 p-3 text-xs text-muted-foreground">
         {PASSWORD_RULES.map((rule, i) => (
           <li key={rule} className="flex gap-2">
-            <Check className={cn('mt-0.5 size-3.5 shrink-0', i === 0 && !tooShort ? 'text-emerald' : 'text-muted-foreground/50')} aria-hidden="true" />
+            <Check
+              className={cn(
+                'mt-0.5 size-3.5 shrink-0',
+                i === 0 && !tooShort ? 'text-emerald' : 'text-muted-foreground/50',
+              )}
+              aria-hidden="true"
+            />
             {rule}
           </li>
         ))}
@@ -522,7 +599,11 @@ function EnrolMfaStep({
   }
 
   if (!enrolment) {
-    return error ? <ErrorBox message={error} /> : <p className="text-sm text-muted-foreground">Preparing your authenticator…</p>
+    return error ? (
+      <ErrorBox message={error} />
+    ) : (
+      <p className="text-sm text-muted-foreground">Preparing your authenticator…</p>
+    )
   }
 
   return (
@@ -534,7 +615,12 @@ function EnrolMfaStep({
       </ol>
 
       <div className="flex justify-center rounded-xl border border-border bg-white p-4">
-        <QRCodeSVG value={enrolment.otpAuthUri} size={176} level="M" title="Authenticator QR code" />
+        <QRCodeSVG
+          value={enrolment.otpAuthUri}
+          size={176}
+          level="M"
+          title="Authenticator QR code"
+        />
       </div>
 
       <div className="rounded-lg border border-border bg-surface-2 p-3">
@@ -579,7 +665,8 @@ function RecoveryCodesStep({ codes, onContinue }: { codes: string[]; onContinue:
         Your account is active and protected with two-step verification.
       </p>
       <p className="text-sm text-muted-foreground">
-        If you lose your phone, these codes are the only way to sign in without an administrator. They are shown
+        If you lose your phone, these codes are the only way to sign in without an administrator.
+        They are shown
         <strong className="text-foreground"> only this once</strong>.
       </p>
 
@@ -591,7 +678,11 @@ function RecoveryCodesStep({ codes, onContinue }: { codes: string[]; onContinue:
 
       <div className="flex gap-2">
         <Button variant="outline" size="sm" className="flex-1" onClick={() => void copy()}>
-          {copied ? <Check className="size-4" aria-hidden="true" /> : <Copy className="size-4" aria-hidden="true" />}
+          {copied ? (
+            <Check className="size-4" aria-hidden="true" />
+          ) : (
+            <Copy className="size-4" aria-hidden="true" />
+          )}
           {copied ? 'Copied' : 'Copy'}
         </Button>
         <Button variant="outline" size="sm" className="flex-1" onClick={download}>
@@ -600,7 +691,12 @@ function RecoveryCodesStep({ codes, onContinue }: { codes: string[]; onContinue:
       </div>
 
       <label className="flex items-center gap-2 text-sm">
-        <input type="checkbox" className="accent-primary" checked={saved} onChange={(e) => setSaved(e.target.checked)} />
+        <input
+          type="checkbox"
+          className="accent-primary"
+          checked={saved}
+          onChange={(e) => setSaved(e.target.checked)}
+        />
         I have saved my recovery codes in a safe place
       </label>
 

@@ -12,6 +12,8 @@ internal static class ProblemCodes
     public const string MethodNotAllowed = "method_not_allowed";
     public const string NotAcceptable = "not_acceptable";
     public const string Conflict = "conflict";
+    public const string ConcurrencyConflict = "concurrency_conflict";
+    public const string Duplicate = "duplicate";
     public const string PayloadTooLarge = "payload_too_large";
     public const string UnsupportedMediaType = "unsupported_media_type";
     public const string RateLimited = "rate_limited";

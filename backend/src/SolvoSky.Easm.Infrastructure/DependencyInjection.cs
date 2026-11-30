@@ -5,12 +5,14 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
+using SolvoSky.Easm.Application.Admin;
 using SolvoSky.Easm.Application.Authentication;
 using SolvoSky.Easm.Application.Catalog;
 using SolvoSky.Easm.Application.Common.Caching;
 using SolvoSky.Easm.Application.Common.Security;
 using SolvoSky.Easm.Application.Common.Time;
 using SolvoSky.Easm.Application.Identity;
+using SolvoSky.Easm.Infrastructure.Admin;
 using SolvoSky.Easm.Infrastructure.Caching;
 using SolvoSky.Easm.Infrastructure.Catalog;
 using SolvoSky.Easm.Infrastructure.Identity;
@@ -50,6 +52,9 @@ public static class DependencyInjection
     {
         services.AddScoped<IUserStore, UserStore>();
         services.AddScoped<IAuthStore, AuthStore>();
+        services.AddScoped<AdminReferenceData>();
+        services.AddScoped<IAdminStore, AdminStore>();
+        services.AddScoped<IAdminQueries, AdminQueries>();
 
         // Key ring in the database so every API instance shares it (SEC-DATA-04).
         // Production: also encrypt keys at rest with a certificate or KMS (Phase K).

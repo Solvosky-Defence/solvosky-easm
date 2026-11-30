@@ -72,7 +72,45 @@ export const router = createBrowserRouter([
       {
         index: true,
         lazy: () =>
-          import('../pages/admin/AdminPages').then((m) => ({ Component: m.AdminOverviewPage })),
+          import('../pages/admin/OverviewPage').then((m) => ({ Component: m.AdminOverviewPage })),
+      },
+      {
+        path: 'organizations',
+        lazy: () =>
+          import('../pages/admin/OrganizationsPage').then((m) => ({
+            Component: m.OrganizationsPage,
+          })),
+      },
+      {
+        path: 'organizations/:orgId',
+        lazy: () =>
+          import('../pages/admin/OrganizationDetailPage').then((m) => ({
+            Component: m.OrganizationDetailPage,
+          })),
+      },
+      {
+        path: 'users',
+        lazy: () => import('../pages/admin/ModulePages').then((m) => ({ Component: m.UsersPage })),
+      },
+      {
+        path: 'identifiers',
+        lazy: () =>
+          import('../pages/admin/ModulePages').then((m) => ({ Component: m.IdentifiersPage })),
+      },
+      {
+        path: 'subscriptions',
+        lazy: () =>
+          import('../pages/admin/ModulePages').then((m) => ({ Component: m.SubscriptionsPage })),
+      },
+      {
+        path: 'takedowns',
+        lazy: () =>
+          import('../pages/admin/ModulePages').then((m) => ({ Component: m.TakedownsPage })),
+      },
+      {
+        path: 'activity',
+        lazy: () =>
+          import('../pages/admin/ModulePages').then((m) => ({ Component: m.ActivityPage })),
       },
       {
         path: ':section',

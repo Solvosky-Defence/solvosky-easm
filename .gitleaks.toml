@@ -1,0 +1,18 @@
+# gitleaks configuration (used by CI: gitleaks detect --source=/repo).
+# Extends the default rules. The allowlist contains ONLY published test values – never add a real secret here.
+title = "SolvoSky EASM"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Published test values, not secrets"
+regexTarget = "line"
+regexes = [
+  # Cloudflare Turnstile documented test secret keys (always pass / always fail / token spent)
+  '''[123]x0000000000000000000000000000000AA''',
+  # Integration-test JWT signing key constant (tests only; real keys come from the secret store)
+  '''TestSigningKey\s*=''',
+  # Placeholders in infrastructure/.env.example
+  '''=change-me$''',
+]

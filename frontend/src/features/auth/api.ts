@@ -12,7 +12,12 @@ export type NextStep = 'Mfa' | 'SetPassword' | 'EnrolMfa' | 'Done'
  */
 // The API omits empty (null) fields, so they are optional here.
 export type StepResult =
-  | { next: 'Mfa' | 'SetPassword' | 'EnrolMfa'; stepToken: string; expiresAt: string; session?: undefined }
+  | {
+      next: 'Mfa' | 'SetPassword' | 'EnrolMfa'
+      stepToken: string
+      expiresAt: string
+      session?: undefined
+    }
   | { next: 'Done'; stepToken?: undefined; expiresAt?: undefined; session: SessionResponse }
 
 export interface SignedInUser {

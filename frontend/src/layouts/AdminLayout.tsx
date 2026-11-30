@@ -15,7 +15,7 @@ import { AppHeader } from './AppHeader'
 import { NavItemLink, NavSection, SidebarShell } from './Sidebar'
 import type { NavItem } from './Sidebar'
 
-// Super Admin Panel navigation (SRS 4). Access is enforced by the API; the route guard is added in Phase B.
+// Super Admin Panel navigation (SRS 4). RequireSession guards the route; the API enforces access regardless.
 const adminSections: { title: string; items: NavItem[] }[] = [
   {
     title: 'Overview',
@@ -77,7 +77,7 @@ export function AdminLayout() {
           contextIcon={<ShieldHalf className="size-4" aria-hidden="true" />}
           status="All organisations"
         />
-        <main className="min-w-0 flex-1 overflow-y-auto px-6 py-5">
+        <main className="min-w-0 flex-1 overflow-y-auto px-6 py-6 xl:px-8">
           <Outlet />
         </main>
       </div>

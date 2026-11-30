@@ -2,6 +2,7 @@ using FluentValidation;
 
 using Microsoft.Extensions.DependencyInjection;
 
+using SolvoSky.Easm.Application.Admin;
 using SolvoSky.Easm.Application.Authentication;
 using SolvoSky.Easm.Application.Catalog;
 using SolvoSky.Easm.Application.Identity;
@@ -42,6 +43,40 @@ public static class DependencyInjection
         services.AddScoped<RefreshSessionHandler>();
         services.AddScoped<SignOutHandler>();
         services.AddScoped<SessionValidator>();
+
+        return services;
+    }
+
+    /// <summary>Super Admin Panel (CPanel) use cases. Registered only by the API; every endpoint requires the Super Admin policy.</summary>
+    public static IServiceCollection AddAdminPanel(this IServiceCollection services)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+
+        services.AddScoped<AdminContext>();
+        services.AddScoped<UserInvitations>();
+
+        services.AddScoped<CreateOrganizationHandler>();
+        services.AddScoped<UpdateOrganizationHandler>();
+        services.AddScoped<SetOrganizationSuspendedHandler>();
+        services.AddScoped<DeleteOrganizationHandler>();
+        services.AddScoped<ChangeSubscriptionHandler>();
+        services.AddScoped<RenewSubscriptionHandler>();
+        services.AddScoped<SetSubscriptionPausedHandler>();
+        services.AddScoped<SetScanningHandler>();
+        services.AddScoped<SetModuleScanModeHandler>();
+        services.AddScoped<RequestModuleScanHandler>();
+
+        services.AddScoped<CreateUserHandler>();
+        services.AddScoped<UpdateUserHandler>();
+        services.AddScoped<SetUserSuspendedHandler>();
+        services.AddScoped<ResendInvitationHandler>();
+
+        services.AddScoped<AddIdentifiersHandler>();
+        services.AddScoped<ReviewIdentifierHandler>();
+        services.AddScoped<RemoveIdentifierHandler>();
+
+        services.AddScoped<FileTakedownHandler>();
+        services.AddScoped<UpdateTakedownHandler>();
 
         return services;
     }
