@@ -389,7 +389,7 @@ internal static class CatalogSeed
     public static object[] PlatformSettings() =>
         new (string Key, string Value, SettingValueType Type, string Description)[]
         {
-            ("invitation.expiry-hours", "72", SettingValueType.Integer, "Hours before an invitation's temporary password expires."),
+            ("invitation.expiry-hours", "24", SettingValueType.Integer, "Hours before an invitation's temporary password expires (1–72)."),
             ("subscription.trial-days", "15", SettingValueType.Integer, "Length of the free trial in days."),
             ("app.default-time-zone", "Asia/Kolkata", SettingValueType.String, "Time zone used to display dates."),
             ("security.mfa-required-for-super-admin", "true", SettingValueType.Boolean, "Super Admins must use MFA (cannot be disabled in production)."),

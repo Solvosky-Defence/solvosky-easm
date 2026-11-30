@@ -21,6 +21,15 @@ internal static class RateLimitPolicies
     public const string Scan = "scan";
 }
 
+/// <summary>
+/// Marks sign-in endpoints: they use the strict per-IP "auth" limit instead of the per-user "api" limit
+/// (SEC-AUTH-03, docs/foundation/09).
+/// </summary>
+[AttributeUsage(AttributeTargets.Class | AttributeTargets.Method)]
+internal sealed class AuthRateLimitAttribute : Attribute
+{
+}
+
 internal static class HttpContextExtensions
 {
     /// <summary>Client IP after ForwardedHeaders processing (only trusted proxies are honoured).</summary>

@@ -1,11 +1,14 @@
-import { Bell, Building2, ChevronDown, ShieldCheck } from 'lucide-react'
+import { Bell, Building2, ChevronDown, LogOut, ShieldCheck } from 'lucide-react'
+import { useState } from 'react'
 import type { ReactNode } from 'react'
+import { useAuth } from '../features/auth/auth-context'
+import type { UserRole } from '../features/auth/api'
 import { ThemeToggle } from './ThemeToggle'
 
 /**
  * Top bar shared by the workspace and the admin panel.
- * Organisation switcher, notifications and the signed-in user are wired up in Phase B/D;
- * until then the controls show neutral placeholders and are disabled (no fake data).
+ * The signed-in user and Sign out are live; the organisation switcher (B8) and notifications (Phase D)
+ * still show neutral placeholders and are disabled (no fake data).
  */
 export function AppHeader({
   context,
@@ -57,16 +60,52 @@ export function AppHeader({
           <Bell className="size-4" aria-hidden="true" />
         </button>
         <ThemeToggle />
-        <div className="hidden items-center gap-2 rounded-lg border border-border bg-surface px-2 py-1.5 sm:flex">
-          <span className="grid h-6 w-6 place-items-center rounded-full bg-violet/20 text-violet">
-            <ShieldCheck className="size-3.5" aria-hidden="true" />
-          </span>
-          <span className="leading-tight">
-            <span className="block text-[12px] font-semibold">Not signed in</span>
-            <span className="block text-[10px] text-muted-foreground">Sign-in in Phase B</span>
-          </span>
-        </div>
+        <UserMenu />
       </div>
     </header>
+  )
+}
+
+const ROLE_LABELS: Record<UserRole, string> = {
+  SuperAdmin: 'Super Admin',
+  OrgAdmin: 'Organisation admin',
+  Analyst: 'Analyst',
+}
+
+function UserMenu() {
+  const { state, signOut } = useAuth()
+  const [busy, setBusy] = useState(false)
+  if (state.status !== 'signedIn') return null
+  const { user } = state
+
+  return (
+    <div className="flex items-center gap-2">
+      <div className="hidden items-center gap-2 rounded-lg border border-border bg-surface px-2 py-1.5 sm:flex">
+        <span className="grid h-6 w-6 place-items-center rounded-full bg-primary/15 text-primary">
+          <ShieldCheck className="size-3.5" aria-hidden="true" />
+        </span>
+        <span className="max-w-[180px] leading-tight">
+          <span className="block truncate text-[12px] font-semibold" title={user.email}>
+            {user.displayName || user.email}
+          </span>
+          <span className="block text-[10px] text-muted-foreground">
+            {ROLE_LABELS[user.role] ?? user.role}
+          </span>
+        </span>
+      </div>
+      <button
+        type="button"
+        disabled={busy}
+        onClick={() => {
+          setBusy(true)
+          void signOut().finally(() => setBusy(false))
+        }}
+        aria-label="Sign out"
+        title="Sign out"
+        className="grid h-9 w-9 place-items-center rounded-lg border border-border bg-surface text-muted-foreground hover:text-primary disabled:opacity-60"
+      >
+        <LogOut className="size-4" aria-hidden="true" />
+      </button>
+    </div>
   )
 }

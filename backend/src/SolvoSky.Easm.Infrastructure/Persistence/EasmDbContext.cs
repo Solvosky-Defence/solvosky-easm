@@ -1,10 +1,13 @@
 using System.Linq.Expressions;
 
+using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 
 using SolvoSky.Easm.Application.Common.Security;
 using SolvoSky.Easm.Domain.Catalog;
 using SolvoSky.Easm.Domain.Common;
+using SolvoSky.Easm.Domain.Identity;
+using SolvoSky.Easm.Domain.Tenancy;
 
 namespace SolvoSky.Easm.Infrastructure.Persistence;
 
@@ -14,7 +17,7 @@ namespace SolvoSky.Easm.Infrastructure.Persistence;
 /// Cross-tenant (Super Admin platform) queries must use <c>IgnoreQueryFilters()</c> in dedicated admin handlers.
 /// </summary>
 public sealed class EasmDbContext(DbContextOptions<EasmDbContext> options, ICurrentOrganization currentOrganization)
-    : DbContext(options)
+    : DbContext(options), IDataProtectionKeyContext
 {
     /// <summary>Read by the tenant query filter for every query of this context instance.</summary>
     public Guid? CurrentOrganizationId => currentOrganization.OrganizationId;
@@ -32,6 +35,19 @@ public sealed class EasmDbContext(DbContextOptions<EasmDbContext> options, ICurr
     public DbSet<PlatformSetting> PlatformSettings => Set<PlatformSetting>();
 
     public DbSet<FeatureFlag> FeatureFlags => Set<FeatureFlag>();
+
+    public DbSet<Organization> Organizations => Set<Organization>();
+
+    public DbSet<User> Users => Set<User>();
+
+    public DbSet<UserSession> UserSessions => Set<UserSession>();
+
+    public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
+
+    public DbSet<RecoveryCode> RecoveryCodes => Set<RecoveryCode>();
+
+    /// <summary>ASP.NET Core Data Protection key ring (encrypts MFA secrets and step tokens).</summary>
+    public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

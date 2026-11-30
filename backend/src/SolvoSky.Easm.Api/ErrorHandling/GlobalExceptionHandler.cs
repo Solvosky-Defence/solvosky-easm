@@ -3,6 +3,7 @@ using FluentValidation;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
 
+using SolvoSky.Easm.Application.Authentication;
 using SolvoSky.Easm.Application.Common.Exceptions;
 
 namespace SolvoSky.Easm.Api.ErrorHandling;
@@ -71,6 +72,7 @@ public sealed class GlobalExceptionHandler(
             validation.Errors
                 .GroupBy(e => ProblemCodes.ToFieldName(e.PropertyName), StringComparer.Ordinal)
                 .ToDictionary(g => g.Key, g => g.Select(e => e.ErrorMessage).Distinct().ToArray(), StringComparer.Ordinal)),
+        AuthenticationFailedException e => new ErrorInfo(StatusCodes.Status401Unauthorized, e.Title, e.Message, e.Code, null),
         NotFoundException e => new ErrorInfo(StatusCodes.Status404NotFound, e.Title, e.Message, e.Code, null),
         ForbiddenException e => new ErrorInfo(StatusCodes.Status403Forbidden, e.Title, e.Message, e.Code, null),
         ConflictException e => new ErrorInfo(StatusCodes.Status409Conflict, e.Title, e.Message, e.Code, null),

@@ -106,3 +106,12 @@ npm run dev                    # http://localhost:5173
 
 ## Low-memory laptop (~6 GB)
 Keep only PostgreSQL and Redis running in Docker (`docker compose stop pgadmin` / don't start the `tools` profile), close Visual Studio when using VS Code, and stop containers with `docker compose stop` when not needed.
+
+## Two-step verification (Google Authenticator) in Development
+
+`backend/src/SolvoSky.Easm.Api/appsettings.Development.json` sets `Auth:RequireMfa` to `false`, so local sign-in is
+email + password only (repeated testing without a phone). The API logs a warning at start-up while it is off, and
+**refuses to start** with `false` in any environment other than Development (production always requires it).
+
+To test the authenticator flow locally, set `"RequireMfa": true` and restart the API. Accounts that were activated
+while it was off are asked to set up the authenticator at their next sign-in (QR code → 6-digit code → recovery codes).

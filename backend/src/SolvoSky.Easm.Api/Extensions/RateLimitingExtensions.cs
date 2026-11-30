@@ -40,8 +40,11 @@ internal static class RateLimitingExtensions
         options.AddPolicy(RateLimitPolicies.Auth, http =>
             RateLimitPartition.GetFixedWindowLimiter($"auth:{http.GetClientIp()}", _ => FixedWindow(settings.Auth)));
 
+        // All controllers use this policy; sign-in endpoints ([AuthRateLimit]) get the strict per-IP auth window.
         options.AddPolicy(RateLimitPolicies.Api, http =>
-            RateLimitPartition.GetTokenBucketLimiter($"api:{http.GetRateLimitIdentity()}", _ => TokenBucket(settings.Api)));
+            http.GetEndpoint()?.Metadata.GetMetadata<AuthRateLimitAttribute>() is not null
+                ? RateLimitPartition.GetFixedWindowLimiter($"auth:{http.GetClientIp()}", _ => FixedWindow(settings.Auth))
+                : RateLimitPartition.GetTokenBucketLimiter($"api:{http.GetRateLimitIdentity()}", _ => TokenBucket(settings.Api)));
 
         options.AddPolicy(RateLimitPolicies.Export, http =>
             RateLimitPartition.GetFixedWindowLimiter($"export:{http.GetRateLimitIdentity()}", _ => FixedWindow(settings.Export)));

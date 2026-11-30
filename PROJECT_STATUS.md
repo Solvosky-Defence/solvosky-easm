@@ -4,7 +4,7 @@
 https://github.com/Solvosky-Defence/solvosky-easm
 
 ## Current phase
-**Phase A – Foundation** (see `docs/plan/DEVELOPMENT-PLAN.md` §4)
+**Phase B – Identity & tenancy**, branch `feature/b-identity` (see `docs/plan/DEVELOPMENT-PLAN.md` §4). Phase A close-out items under "Next tasks" are still open.
 
 ## Completed
 - Laptop software installed and verified (PowerShell 7.7, Git, .NET 10 SDK, Node 26 LTS, VS Code, Visual Studio 2026, Postman, WSL 2, Docker)
@@ -48,6 +48,19 @@ https://github.com/Solvosky-Defence/solvosky-easm
   - Columns returned inside `GET /api/v1/catalog/modules` (cached); frontend uses them and falls back to its built-in layout
   - Integration tests: every sub-module has columns, no duplicate keys, Open Ports columns in order
 
+- **Phase B stage 1 – sign-in, activation and sessions – done, built and tested** (2026-11-29/30, `feature/b-identity`, not yet committed):
+  - Spec: `docs/requirements/LOGIN-USER-MANAGEMENT-SPEC.md` v1.0 adopted into SRS v0.6 (FR-AUTH-01–16); SECURITY-REQUIREMENTS and DEVELOPMENT-PLAN B2–B6 updated; ADR 0005 (own user model + reviewed primitives instead of full ASP.NET Core Identity)
+  - B1: `docs/security/THREAT-MODEL-AUTH.md` (STRIDE, controls mapped to tests)
+  - B2: `identity.users` + `tenancy.organizations` (Pending invitation → Setup pending → Active → Disabled), PBKDF2 hasher (210k iterations, re-hash), password policy 12–128 + common-password list + HIBP range check; migrations `IdentityAndTenancy`, `SignInSessions`
+  - B3: `/api/v1/auth/login` (customers) and `/api/v1/auth/admin/login` (Super Admin) with server-side Turnstile, per-account throttling + `auth` rate limit, generic errors, timing-equal unknown-account path
+  - B4: JWT (24 h, audience per surface) + rotating refresh-token cookie (7 days) with reuse detection, per-request session check + idle timeout (30/15 min), CSRF double-submit + Origin check, sign-out
+  - B5 (part): TOTP (RFC 6238, replay-protected, secret encrypted with Data Protection) enrolled during activation; 10 hashed recovery codes
+  - B6 (part): restricted activation flow (temporary password → set password → enrol MFA → Active); invitation emails not built yet
+  - B14: `create-super-admin` operator command; `scripts/setup-auth-secret.ps1` puts the JWT key in user-secrets
+  - B13 (part): frontend `/login` + `/admin/login` (password → TOTP, activation with QR code), Turnstile widget, AuthProvider (access token in memory, restored from refresh cookie), `RequireSession` guards, sign-out in header
+  - 2026-11-30 additions: temporary password stays valid until the own password is set (interrupted activation can restart; old step tokens die with the security stamp); `Auth:RequireMfa` switch – `false` only in `appsettings.Development.json`, API refuses to start with it off outside Development; accounts activated without MFA must enrol at next sign-in once it is on; brand sign-in pages (animated attack-surface illustration, live example-findings feed, white card, invisible-unless-needed Turnstile, reduced-motion respected)
+  - Verified 2026-11-30: Release build, `dotnet format`, no pending EF model changes, 157 unit + 31 integration tests pass; frontend lint (no new warnings), Prettier, typecheck, build, 20 Vitest tests pass
+
 ## Next tasks (close Phase A → M1)
 1. Generate + apply migration `CatalogColumnDefinitions`; `dotnet build -c Release`, `dotnet test`, `dotnet format`
 2. Frontend: `npm run lint`, `npm run build`, `npm test`
@@ -56,7 +69,7 @@ https://github.com/Solvosky-Defence/solvosky-easm
 5. Branch protection on `main` and `develop` (PR required, CI checks required)
 6. Verify exit criteria: `/health/ready` (PostgreSQL + Redis), frontend loads the module menu through the Vite proxy
 7. Confirm Phase B decisions: S1 Row-Level Security, S2 JWT signing, S3 token lifetimes, S7 breached-password check, SRS §11 #2 and #11; add Mailpit to docker-compose
-8. Then Phase B: B1 threat model → B14/B2 identity + first Super Admin → B3/B4 login + tokens → B5 MFA → B8 organisations → B9 permissions + `/me` → B11 audit log → B6/B7 invitations + reset → B12 isolation tests → B13 frontend auth
+8. Phase B remaining: commit + PR for `feature/b-identity`; B5 rest (admin-assisted MFA reset, re-authentication for sensitive actions); B6 invitation emails (Mailpit) + resend; B7 password reset; B8 memberships, `ICurrentUser`/`ICurrentOrganization`; B9 permissions + `/me`; B11 audit log; B12 isolation tests; FR-AUTH-11 session list/revoke (Settings → Security). Original order: B1 threat model → B14/B2 identity + first Super Admin → B3/B4 login + tokens → B5 MFA → B8 organisations → B9 permissions + `/me` → B11 audit log → B6/B7 invitations + reset → B12 isolation tests → B13 frontend auth
 
 ## Pinned versions
 - .NET SDK 10.0.404 (`global.json`, rollForward latestFeature)
