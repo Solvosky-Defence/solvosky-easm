@@ -1,7 +1,9 @@
 using Serilog;
 
+using SolvoSky.Easm.Api.Commands;
 using SolvoSky.Easm.Api.Common;
 using SolvoSky.Easm.Api.Extensions;
+using SolvoSky.Easm.Api.Security;
 using SolvoSky.Easm.Application;
 using SolvoSky.Easm.Infrastructure;
 
@@ -23,6 +25,7 @@ try
     builder.Services
         .AddApiSettings(builder.Environment)
         .AddApplication()
+        .AddApiAuthentication() // before Infrastructure: replaces its anonymous ICurrentUser/ICurrentOrganization
         .AddInfrastructure(builder.Configuration, builder.Environment.EnvironmentName)
         .AddApiProblemDetails()
         .AddApiControllers()
@@ -32,6 +35,13 @@ try
         .AddApiHealthChecks(builder.Configuration);
 
     var app = builder.Build();
+
+    // Operator commands (no web server is started), e.g. creating the first Super Admin (B14).
+    if (CreateSuperAdminCliCommand.IsRequested(args))
+    {
+        Environment.ExitCode = await CreateSuperAdminCliCommand.RunAsync(app.Services, args);
+        return;
+    }
 
     app.UseApiPipeline();
 

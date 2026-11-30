@@ -1,11 +1,12 @@
 import { createBrowserRouter, Navigate } from 'react-router'
+import { RequireSession } from '../features/auth/RequireSession'
 import { AdminLayout } from '../layouts/AdminLayout'
 import { AuthLayout } from '../layouts/AuthLayout'
 import { WorkspaceLayout } from '../layouts/WorkspaceLayout'
 import { NotFoundPage, RouteErrorPage } from '../pages/ErrorPages'
 
 // Routes (docs/foundation/15 → "Routing"). Pages are lazy-loaded so the first load stays small.
-// Route guards (RequireAuth, RequireRole, RequireModule) are added in Phase B; the API enforces access regardless.
+// RequireSession only decides what to show; the API enforces access on every request regardless.
 export const router = createBrowserRouter([
   { path: '/', element: <Navigate to="/app" replace /> },
   {
@@ -14,13 +15,23 @@ export const router = createBrowserRouter([
     children: [
       {
         path: '/login',
-        lazy: () => import('../pages/auth/LoginPage').then((m) => ({ Component: m.LoginPage })),
+        lazy: () =>
+          import('../pages/auth/LoginPage').then((m) => ({ Component: m.CustomerLoginPage })),
+      },
+      {
+        path: '/admin/login',
+        lazy: () =>
+          import('../pages/auth/LoginPage').then((m) => ({ Component: m.AdminLoginPage })),
       },
     ],
   },
   {
     path: '/app',
-    element: <WorkspaceLayout />,
+    element: (
+      <RequireSession area="workspace">
+        <WorkspaceLayout />
+      </RequireSession>
+    ),
     errorElement: <RouteErrorPage />,
     children: [
       {
@@ -51,7 +62,11 @@ export const router = createBrowserRouter([
   },
   {
     path: '/admin',
-    element: <AdminLayout />,
+    element: (
+      <RequireSession area="admin">
+        <AdminLayout />
+      </RequireSession>
+    ),
     errorElement: <RouteErrorPage />,
     children: [
       {

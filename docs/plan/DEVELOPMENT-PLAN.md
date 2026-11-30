@@ -121,11 +121,11 @@ Each phase lists tasks (one task ≈ one PR), the requirement IDs it covers, and
 | # | Task | Covers |
 |---|---|---|
 | B1 | Threat model for authentication & tenancy (STRIDE notes) | SEC-SDLC-06 |
-| B2 | ASP.NET Core Identity on PostgreSQL (schema `identity`), password policy + common-password list | FR-AUTH-01/02/10, SEC-AUTH-01/02 |
-| B3 | Sign-in, lockout, generic error messages, `auth` rate limit | FR-AUTH-03, SEC-AUTH-03 |
-| B4 | JWT access tokens + rotating refresh tokens with family reuse detection, sign-out, session revocation (security stamp) | FR-AUTH-04/05/11, SEC-AUTH-06/07/08 |
-| B5 | **TOTP MFA** + recovery codes; mandatory enrolment for Super Admin; re-authentication for sensitive actions | FR-AUTH-09/12, SEC-AUTH-05/11 |
-| B6 | Invitations with temporary password (Mailpit locally), first-login forced password change, resend invitation | FR-AUTH-06/06a–c |
+| B2 | ASP.NET Core Identity on PostgreSQL (schema `identity`), account states (Pending → Setup pending → Active → Disabled), password policy + common-password list + **HIBP range check** | FR-AUTH-01/02/10/13/16, SEC-AUTH-01/02 |
+| B3 | Sign-in for **two separate surfaces** (`/login` customers, `/admin/login` CPanel), **Cloudflare Turnstile** server-side check, throttling per account + IP (no permanent lockout), generic errors | FR-AUTH-01/03/15, SEC-AUTH-03/12/13 |
+| B4 | JWT access tokens (24 h) + rotating refresh tokens (7 days) with family reuse detection, **per-request session check + idle timeout (30/15 min)**, session rotation, sign-out, revocation, CSRF on cookie endpoints | FR-AUTH-04/05/11, SEC-AUTH-06/07/08/14 |
+| B5 | **TOTP MFA mandatory for all roles** (QR + manual key, replay protection, encrypted secret), recovery codes, admin-assisted MFA reset, re-authentication for sensitive actions | FR-AUTH-09/12, SEC-AUTH-05/11 |
+| B6 | Invitations with 24 h temporary password (Mailpit locally), **restricted activation session** (set password → enrol MFA → Active), resend invalidates previous credentials | FR-AUTH-06/06a–c/13 |
 | B7 | Password reset flow | FR-AUTH-07, SEC-AUTH-09 |
 | B8 | Organisations & memberships tables; `ICurrentUser`/`ICurrentOrganization`; global tenant filter; `X-Organization-Id` for Super Admin only | FR-ROLE-01–04, SEC-AZ-03/04 |
 | B9 | **Permission-based authorization** from data (permissions + role_permissions seed), policy provider, `GET /api/v1/me` with effective permissions | FR-ROLE-05/07, SEC-AZ-01/02 |

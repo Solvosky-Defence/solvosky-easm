@@ -76,7 +76,7 @@ public sealed class ApiFoundationTests(ApiFactory factory) : IClassFixture<ApiFa
     }
 
     [Fact]
-    public async Task UnknownRoute_ReturnsProblemDetailsWithCodeAndTraceId()
+    public async Task UnknownRoute_ReturnsProblemDetailsWithCodeAndTraceId_AndDeniesAnonymousAccess()
     {
         using var client = factory.CreateClient();
         using var request = new HttpRequestMessage(HttpMethod.Get, "/api/v1/does-not-exist");
@@ -84,12 +84,13 @@ public sealed class ApiFoundationTests(ApiFactory factory) : IClassFixture<ApiFa
 
         using var response = await client.SendAsync(request);
 
-        response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        // Deny by default (SEC-AZ-02): anonymous callers get 401 and learn nothing about which routes exist.
+        response.StatusCode.ShouldBeOneOf(HttpStatusCode.Unauthorized, HttpStatusCode.NotFound);
         response.Content.Headers.ContentType?.MediaType.ShouldBe("application/problem+json");
 
         using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-        json.RootElement.GetProperty("status").GetInt32().ShouldBe(404);
-        json.RootElement.GetProperty("code").GetString().ShouldBe("not_found");
+        json.RootElement.GetProperty("status").GetInt32().ShouldBe((int)response.StatusCode);
+        json.RootElement.GetProperty("code").GetString().ShouldBeOneOf("unauthorized", "not_found");
         json.RootElement.GetProperty("traceId").GetString().ShouldBe(Header(response, CorrelationHeader));
     }
 

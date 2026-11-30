@@ -2,8 +2,8 @@
 
 | Item | Value |
 |---|---|
-| Document version | 0.5 (draft) |
-| Date | 2026-11-28 |
+| Document version | 0.6 (draft) |
+| Date | 2026-11-29 |
 | Status | Draft – under review |
 | Repository | https://github.com/Solvosky-Defence/solvosky-easm |
 | Related documents | `docs/security/SECURITY-REQUIREMENTS.md` (security controls, `SEC-*` IDs) · `docs/plan/DEVELOPMENT-PLAN.md` (phases, tasks) · `docs/foundation/*` (implementation rules) · `docs/adr/*` (decisions) |
@@ -109,10 +109,10 @@ Market reference: TechOwl SHIELD (EASM, dark web and brand monitoring, DMARC+). 
 ### 2.3 Onboarding flow
 1. **Super Admin** creates the organisation in the Admin Panel (4.2) and enters the Org Admin's name and email.
 2. The system emails the **Org Admin** an invitation with the sign-in link and a temporary password (`FR-AUTH-06`).
-3. The Org Admin signs in, sets a new password, and lands in the workspace Dashboard of their organisation.
+3. The Org Admin completes **activation** (`FR-AUTH-13`): signs in with email + temporary password + CAPTCHA, sets a new password, enrols the authenticator app (QR code + 6-digit code), and only then lands in the workspace Dashboard of their organisation.
 4. All identifiers (Watch List) are added **only by the Super Admin**, during onboarding in the Admin Panel or later. The Super Admin records the authorisation and verifies them, runs scans, and results appear module- and sub-module-wise in the workspace.
 5. The **Org Admin** adds **Security Analysts** from workspace → Users (5.5.2). The **Super Admin** can also add Security Analysts to any organisation from Admin Panel → Users or Organizations → Manage → Users.
-6. Each new Security Analyst receives the same invitation email and first-sign-in flow.
+6. Each new Security Analyst receives the same invitation email and the same activation flow (`FR-AUTH-13`). Analysts can never invite users.
 7. Security Analysts monitor the organisation's modules and, on each result row, change status, add comments and raise takedown requests.
 
 ---
@@ -120,21 +120,25 @@ Market reference: TechOwl SHIELD (EASM, dark web and brand monitoring, DMARC+). 
 ## 3. Common Application Features
 
 ### 3.1 Authentication
-- `FR-AUTH-01` Users sign in with email and password.
+- `FR-AUTH-01` Users sign in with email, password, **CAPTCHA** (Cloudflare Turnstile, validated server-side, `FR-AUTH-15`) and **TOTP code**. Customers (Org Admin, Analyst) use the workspace login `/login`; Super Admins use a **separate CPanel login** `/admin/login` (admin email, password, CAPTCHA, TOTP). Customer accounts are rejected on the CPanel login and Super Admin accounts on the customer login, with the same generic error. No public sign-up.
 - `FR-AUTH-02` Passwords are hashed (ASP.NET Core Identity); never stored or logged in plain text.
-- `FR-AUTH-03` Account lockout after repeated failed attempts; login endpoint is rate-limited.
-- `FR-AUTH-04` Short-lived access token (JWT) + rotating refresh token in an httpOnly, Secure cookie.
+- `FR-AUTH-03` Failed sign-in, TOTP, password-reset and invitation-resend attempts are throttled **per account and per IP** with progressive delays and temporary restrictions (default: after 5 failures in 15 minutes); no permanent lockout an attacker could trigger. Rate limits apply independently of CAPTCHA.
+- `FR-AUTH-04` Access token (JWT, 24 h, configurable) + rotating refresh token (7 days absolute) in an httpOnly, Secure, SameSite=Strict cookie. **Idle timeout**: 30 minutes for customers, 15 minutes for Super Admins (CPanel), enforced server-side by the per-request session check (SEC-AUTH-06/12). The session ID is rotated after authentication.
 - `FR-AUTH-05` Sign out revokes the refresh token.
 - `FR-AUTH-06` Users are created by invitation email containing a **temporary password** (see 2.3).
-- `FR-AUTH-06a` Temporary passwords are randomly generated, strong, valid for 72 hours **[ASSUMPTION]**, stored only as a hash, and never shown in the UI or logs.
-- `FR-AUTH-06b` On first sign-in with a temporary password the user must set a new password before accessing anything else.
-- `FR-AUTH-06c` An administrator can resend the invitation, which issues a new temporary password and invalidates the old one.
-- `FR-AUTH-07` Password reset via email link.
-- `FR-AUTH-08` Suspended users or users of suspended organisations cannot sign in.
-- `FR-AUTH-09` Multi-factor authentication with an authenticator app (TOTP) and recovery codes: **mandatory for Super Admins from Phase B**; optional for Org Admins and Analysts; an Org Admin (or Super Admin) can require MFA for all users of the organisation (SEC-AUTH-05).
-- `FR-AUTH-10` Password policy: minimum 12 characters, common-password block list, no forced periodic change (SEC-AUTH-02).
+- `FR-AUTH-06a` Temporary passwords are randomly generated, strong, single use, valid for **24 hours** (configurable), stored only as a hash, and never shown in the UI or logs. Permanent passwords are never emailed.
+- `FR-AUTH-06b` A temporary password only opens a **restricted activation session** (no module or API access) – see `FR-AUTH-13`. It is invalidated after the first successful use, so it cannot be replayed.
+- `FR-AUTH-06c` An administrator (Super Admin, or Org Admin for their Analysts) can resend the invitation, which issues a new temporary password and **invalidates all previous ones**. Expired or already used invitations are rejected.
+- `FR-AUTH-07` Forgot password: single-use reset link valid 30 minutes, sent to the registered email; the response never reveals whether the email exists. Reset **does not bypass MFA** (the user still needs the TOTP code to sign in) and revokes all sessions.
+- `FR-AUTH-08` Suspended/disabled users or users of suspended organisations cannot sign in; their existing sessions are revoked immediately.
+- `FR-AUTH-09` Multi-factor authentication with a Google Authenticator-compatible app (TOTP, 6 digits, 30 s) is **mandatory for every role** and enrolled during activation. MFA secrets are encrypted at rest, a code is accepted only once (replay rejected), and attempts are throttled. 10 single-use recovery codes (hashed) are shown once at enrolment. **Lost authenticator**: recovery code, or administrator-assisted reset (Super Admin for Org Admins, Super Admin/Org Admin for Analysts) which revokes all sessions and forces MFA re-enrolment at next sign-in.
+- `FR-AUTH-10` Password policy: minimum 12 / maximum 128 characters, no composition rules, no forced periodic change; rejects the common-password list, passwords containing the email or organisation name, and **known breached passwords** (`FR-AUTH-16`) (SEC-AUTH-02).
 - `FR-AUTH-11` Sessions are revoked on sign-out, password change/reset, role change and suspension (SEC-AUTH-08). Users can view and revoke their active sessions (Settings → Security).
 - `FR-AUTH-12` Sensitive actions (create Super Admin, change roles, disable MFA, global scan kill switch) require re-authentication (password + MFA) within the last 5 minutes.
+- `FR-AUTH-13` **Account states and activation.** `Pending invitation` → (temporary password used) → `Setup pending` (restricted activation session: only *set new password* and *enrol MFA* are allowed, valid 30 minutes) → `Active` → `Disabled`. Users who are not Active can never reach the dashboard or any module API. If activation cannot resume (expired invitation), a new invitation must be sent.
+- `FR-AUTH-14` Organisation Admins see and manage **only their own organisation's users**. Analysts receive no user lists, user counts or user-management data – not in the UI and not by direct API calls (403).
+- `FR-AUTH-15` CAPTCHA: **Cloudflare Turnstile** on both login pages (and forgot-password); the token is verified server-side with the secret key (never trusted from the browser), single use, bound to the expected hostname and action. If Turnstile cannot be reached the login fails closed with a retry message. Turnstile's test keys are used in Development and automated tests.
+- `FR-AUTH-16` Breached-password check: new and changed passwords are checked against **Have I Been Pwned Pwned Passwords** using the k-anonymity range API (only the first 5 hex characters of the SHA-1 hash leave the server, with response padding). A local common-password list is always checked as well. If the API is unavailable, the local list still applies and the event is logged (fail-open only for the breach API, never for the other rules).
 
 ### 3.2 Layout
 - `FR-UI-01` Two layouts: Super Admin Panel layout and Workspace layout.
@@ -526,7 +530,7 @@ Detailed tasks, exit criteria and estimates: `docs/plan/DEVELOPMENT-PLAN.md`.
 | 1b | Who adds Watch List identifiers? | Super Admin only | Confirmed |
 | 1c | Who starts scans? | Super Admin only; auto/manual scheduling later | Confirmed |
 | 1d | Can Org Admins / Analysts generate and export reports? | Yes, both (PDF/CSV) | Confirmed |
-| 2 | Identifier verification | Manual approval by Super Admin with evidence reference (PoA / agreement); DNS TXT auto-verification in Phase J | To confirm |
+| 2 | Identifier verification | Manual approval by Super Admin with evidence reference (PoA / agreement); DNS TXT auto-verification in Phase J | Confirmed 2026-11-29 |
 | 3 | Plan differences | Data-driven (FR-DYN-02). Proposed: **Starter** 25 identifiers, 5 users, core modules (AssetScope, SurfaceWatch, MailShield), weekly scans · **Professional** 100 identifiers, 20 users, + InfraSight, VulnIntel, RepuTrac, daily scans · **Enterprise** custom limits, all modules, custom frequency; manual billing | Proposed – confirm values |
 | 4 | Power of Attorney | Inside Takedown Requests; required (Approved) before submitting takedowns | To confirm |
 | 5 | Sub-pages of each module | As in 5.2 (Lovable reference + MailShield additions); confirm at the start of each module's phase | To confirm per module |
@@ -535,7 +539,7 @@ Detailed tasks, exit criteria and estimates: `docs/plan/DEVELOPMENT-PLAN.md`.
 | 8 | Supply Chain module content | Placeholder only | TBD (Phase J) |
 | 9 | Data retention | Audit log ≥ 1 year online (never < 180 days); application logs 180 days; raw scanner output 90 days; findings and assets for the subscription lifetime + 90 days after off-boarding; daily risk snapshots 3 years | Proposed – confirm with legal |
 | 10 | Hosting target | Proposed: one Linux VM/cloud region in India for MVP (Docker Compose), separate scanner VM with its own egress IP; managed PostgreSQL later | Proposed – decide in Phase K |
-| 11 | MFA scope | Mandatory for Super Admins from Phase B; optional/enforceable per org for others | Proposed – confirm |
+| 11 | MFA scope | Mandatory TOTP for **all roles**, enrolled during activation (Login & User Management spec v1.0) | Confirmed 2026-11-29 |
 | 12 | Leaked credential storage (Dark Web, later) | Store masked only by default | Proposed – confirm in Phase J |
 | 13 | Notification channels | In-app + email (MVP), webhook (Phase H), Slack/Teams/WhatsApp later | Proposed – confirm |
 | 14 | Third-party data providers and budget | WHOIS, passive DNS, reputation, threat-intel APIs chosen per module with free/low-cost tiers first | TBD per module |
@@ -555,3 +559,4 @@ Detailed tasks, exit criteria and estimates: `docs/plan/DEVELOPMENT-PLAN.md`.
 | 0.3 | 2026-11-28 | Scans and Watch List managed by Super Admin only; Analysts see own org audit log; only Super Admin creates Org Admins; Org Admins and Analysts can generate/export reports |
 | 0.4 | 2026-11-28 | Product principles (security first, dynamic by design); link to security requirements and development plan; data-driven permissions (FR-ROLE-07/08); MFA for Super Admin in Phase B, password and session rules (FR-AUTH-09–12); notification channels/rules (FR-NOT-04–06); audit retention and hash chain (FR-AUD-04/05); new 3.7 Dynamic configuration and 3.8 Integrations; Admin Platform settings (4.9) and scan kill switch/schedules; risk formula proposal, heatmap and trends (FR-DSH-08–11); MailShield DKIM, mail server health, DMARC reports; unified findings, evidence, fingerprints, bulk actions (FR-MOD-09–12); scanning safety rules (FR-SCN-09–15); data model extended; NFR security/compliance/config; React Router confirmed; release plan aligned with development plan; open questions given proposed defaults |
 | 0.5 | 2026-11-28 | Changes from the template review (`TEMPLATE-REVIEW.md`, Threat360 + C-Panel): command palette and live indicator (FR-UI-08/09); plan fields; Admin overview KPIs; one-form organisation creation, Manage summary cards and tabs, per-organisation allowances, org activity (FR-ADM-ORG-03–08); invitation status and per-role allowance (FR-ADM-USR-04/05); subscription durations, statuses, renewals, history, reminders (FR-ADM-SUB-01–10); workspace sidebar incl. Findings and Power of Attorney; dashboard gauges, counters, module cards, alerts, threat map, executive report (FR-DSH-02–07a); Dark Web sub-pages registered; identifier types with validation, multi-add editor (FR-WL-01/04/06/07); stronger sensitive-data rule (FR-MOD-06); Power of Attorney page (FR-POA-01–04); Support Tickets deferred; unified Findings page with investigation drawer and assignee (FR-FND-01–06); per-module Manual/Auto scanning, quotas and history (FR-SCN-16–20); open questions #16–19 |
+| 0.6 | 2026-11-29 | Login & User Management spec v1.0 adopted (`LOGIN-USER-MANAGEMENT-SPEC.md`): separate CPanel login, Cloudflare Turnstile CAPTCHA, MFA mandatory for all roles, activation states and restricted activation session, 24 h temporary passwords, progressive throttling, breached-password check (HIBP range API), idle timeouts 30/15 min, user-management visibility (FR-AUTH-01/03/04/06a–c/07–10/13–16); #2 and #11 confirmed |

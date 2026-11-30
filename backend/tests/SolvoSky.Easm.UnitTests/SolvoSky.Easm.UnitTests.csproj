@@ -21,6 +21,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\SolvoSky.Easm.Domain\SolvoSky.Easm.Domain.csproj" />
     <ProjectReference Include="..\..\src\SolvoSky.Easm.Application\SolvoSky.Easm.Application.csproj" />
+    <ProjectReference Include="..\..\src\SolvoSky.Easm.Infrastructure\SolvoSky.Easm.Infrastructure.csproj" />
   </ItemGroup>
 
 </Project>

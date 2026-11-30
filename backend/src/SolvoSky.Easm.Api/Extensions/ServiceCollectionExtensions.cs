@@ -9,6 +9,7 @@ using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Options;
+using Microsoft.OpenApi;
 
 using SolvoSky.Easm.Api.Common;
 using SolvoSky.Easm.Api.Configuration;
@@ -135,7 +136,22 @@ internal static class ServiceCollectionExtensions
                 options.SubstituteApiVersionInUrl = true;
             });
 
-        services.AddOpenApi("v1");
+        // "Authorize" button in Swagger UI (paste the accessToken from the sign-in response).
+        services.AddOpenApi("v1", options => options.AddDocumentTransformer((document, _, _) =>
+        {
+            document.Components ??= new OpenApiComponents();
+            document.Components.SecuritySchemes ??= new Dictionary<string, IOpenApiSecurityScheme>();
+            document.Components.SecuritySchemes["Bearer"] = new OpenApiSecurityScheme
+            {
+                Type = SecuritySchemeType.Http,
+                Scheme = "bearer",
+                BearerFormat = "JWT",
+                Description = "Access token from /api/v1/auth/mfa/verify or /api/v1/auth/activation/mfa/confirm.",
+            };
+            document.Security ??= [];
+            document.Security.Add(new OpenApiSecurityRequirement { [new OpenApiSecuritySchemeReference("Bearer", document)] = [] });
+            return Task.CompletedTask;
+        }));
 
         return services;
     }
@@ -143,17 +159,13 @@ internal static class ServiceCollectionExtensions
     /// <summary>Authentication/authorization services, CORS, HSTS and forwarded headers (docs/foundation/08).</summary>
     public static IServiceCollection AddApiSecurity(this IServiceCollection services)
     {
-        // Schemes (JWT + refresh cookie) and the "authenticated by default" fallback policy are added in Phase B.
-        services.AddAuthentication();
-        services.AddAuthorization();
-
         services.AddCors();
         services.AddOptions<CorsOptions>()
             .Configure<IOptions<CorsSettings>>((options, settings) => options.AddPolicy(CorsPolicies.Frontend, policy => policy
                 .WithOrigins(settings.Value.AllowedOrigins)
                 .AllowCredentials()
                 .WithMethods("GET", "POST", "PUT", "PATCH", "DELETE")
-                .WithHeaders("Content-Type", "Authorization", "X-Organization-Id", "X-Correlation-Id")
+                .WithHeaders("Content-Type", "Authorization", "X-Organization-Id", "X-Correlation-Id", "X-CSRF-Token")
                 .WithExposedHeaders("X-Correlation-Id", "Retry-After", "Location", "Content-Disposition")
                 .SetPreflightMaxAge(TimeSpan.FromMinutes(10))));
 

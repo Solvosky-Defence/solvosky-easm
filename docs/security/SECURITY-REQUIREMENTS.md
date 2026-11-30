@@ -2,8 +2,8 @@
 
 | Item | Value |
 |---|---|
-| Document version | 0.1 (draft) |
-| Date | 2026-11-28 |
+| Document version | 0.2 (draft) |
+| Date | 2026-11-29 |
 | Status | Draft – under review |
 | Related | `docs/requirements/SRS.md` (functional), `docs/foundation/*` (implementation rules), `docs/plan/DEVELOPMENT-PLAN.md` |
 
@@ -67,16 +67,19 @@ A short STRIDE review is done for every new module or integration and recorded i
 | ID | Requirement |
 |---|---|
 | SEC-AUTH-01 | Passwords hashed with ASP.NET Core Identity's password hasher (PBKDF2, current Identity defaults) – never reversible, never logged. |
-| SEC-AUTH-02 | Password policy (NIST 800-63B): minimum **12** characters, maximum 128, all characters allowed (including spaces and Unicode), no forced periodic change, no composition rules. Reject the 10,000 most common passwords and passwords containing the email/organisation name. Optional breached-password check via k-anonymity range API **[later, needs network decision]**. |
-| SEC-AUTH-03 | Account lockout: 5 failed attempts → 15-minute lockout; every failure and lockout audit-logged. Sign-in responses never reveal whether the email exists. |
-| SEC-AUTH-04 | Temporary passwords (invitations): cryptographically random (≥ 16 chars), single use, expire after 72 h, hashed at rest, sent only by email, force password change on first sign-in. |
-| SEC-AUTH-05 | **MFA (TOTP authenticator app) is mandatory for Super Admins from Phase B.** Optional for Org Admins and Analysts; an organisation can require it for its users. Recovery codes (10, single use, hashed). |
-| SEC-AUTH-06 | Access token: JWT, signed (HMAC-SHA256 with ≥ 256-bit key from secret store, or asymmetric later), lifetime **10 minutes**, validated issuer/audience/lifetime/signature, `alg` fixed (no `none`). |
-| SEC-AUTH-07 | Refresh token: random 256-bit, stored hashed, httpOnly + Secure + SameSite=Strict cookie, lifetime 8 h idle / 7 days absolute **[ASSUMPTION]**, **rotated on every use**; reuse of an old token revokes the whole token family (theft detection). |
-| SEC-AUTH-08 | Sessions are revoked immediately on: sign-out, password change/reset, role change, user or organisation suspension, MFA reset. A `security_stamp` check runs on refresh. |
+| SEC-AUTH-02 | Password policy (NIST 800-63B): minimum **12** characters, maximum 128, all characters allowed (including spaces and Unicode), no forced periodic change, no composition rules. Reject the 10,000 most common passwords, passwords containing the email/organisation name, and **breached passwords** via the Have I Been Pwned k-anonymity range API (first 5 hex chars of SHA-1 only, `Add-Padding: true`, 3 s timeout; on API failure the local list still applies and a warning is logged). |
+| SEC-AUTH-03 | **Throttling, not permanent lockout**: password, TOTP, reset and invitation-resend attempts are limited per account **and** per IP (default 5 failures / 15 min → progressive delay and 15-minute temporary block, configurable). An attacker cannot lock a user out permanently. Every failure and block is audit-logged. Responses never reveal whether the email exists or which factor failed. |
+| SEC-AUTH-04 | Temporary passwords (invitations): cryptographically random (≥ 16 chars), single use, **expire after 24 h**, hashed at rest, sent only by email, open only a **restricted activation session** (set password + enrol MFA, 30 min), invalidated on first use and on resend. Permanent passwords are never emailed. |
+| SEC-AUTH-05 | **MFA (TOTP, Google Authenticator-compatible, 6 digits / 30 s, ±1 step) is mandatory for every role**, enrolled during activation before any access. Secrets encrypted at rest (SEC-DATA-03); each accepted time-step is stored so a code cannot be replayed; attempts throttled (SEC-AUTH-03). Recovery: 10 single-use hashed recovery codes, or administrator-assisted reset that revokes all sessions and forces re-enrolment (audited). |
+| SEC-AUTH-06 | Access token: JWT, signed (HMAC-SHA256 with ≥ 256-bit key from secret store, or asymmetric later), lifetime **24 hours** (decision S3, configurable `Auth:AccessTokenLifetime`), validated issuer/audience/lifetime/signature, `alg` fixed (no `none`), clock skew ≤ 30 s. Because the token is long-lived, it carries a session ID (`sid`) and **every request checks that the session is still active** (server-side, cached ≤ 30 s, cache cleared on revoke), so sign-out, password change, MFA reset, role change, suspension and refresh-token theft take effect immediately – not after 24 h. |
+| SEC-AUTH-07 | Refresh token: random 256-bit, stored hashed, httpOnly + Secure + SameSite=Strict cookie, lifetime **7 days absolute** (decision S3, configurable `Auth:RefreshTokenLifetime`; the user signs in again after 7 days), **rotated on every use**; reuse of an old token revokes the whole token family (theft detection). |
+| SEC-AUTH-08 | Sessions are revoked immediately on: sign-out, password change/reset, role change, user or organisation suspension, MFA reset. **Idle timeout** 30 min (customers) / 15 min (Super Admin), absolute 7 days; the session ID is rotated after sign-in and after activation. A `security_stamp` check runs on refresh. |
 | SEC-AUTH-09 | Password reset tokens: single use, 30-minute expiry, hashed at rest; reset invalidates all sessions. |
 | SEC-AUTH-10 | Users can see their active sessions (device, IP, last used) and revoke them **[Phase D]**. |
 | SEC-AUTH-11 | At least one active Super Admin must always exist; Super Admin creation and role changes require MFA re-authentication. |
+| SEC-AUTH-12 | **Separate login surfaces**: `/login` for customers, `/admin/login` (CPanel) for Super Admins; each endpoint accepts only its own account type (same generic error otherwise). Super Admin tokens carry a distinct audience. |
+| SEC-AUTH-13 | **CAPTCHA**: Cloudflare Turnstile on both logins and forgot-password; verified server-side (secret key from secret store, hostname + action checked, token single use); fails closed. Rate limits apply independently. |
+| SEC-AUTH-14 | **CSRF**: the refresh/sign-out endpoints that use the cookie require SameSite=Strict + an anti-forgery header (`X-CSRF-Token` double-submit) and check `Origin`. Other APIs use the bearer token only (not cookies). |
 
 ## 6. Authorization and tenant isolation
 
@@ -89,7 +92,7 @@ A short STRIDE review is done for every new module or integration and recorded i
 | SEC-AZ-05 | Objects from another organisation return **404**, never 403 (no existence leak). |
 | SEC-AZ-06 | Disabled modules return 403 from the API, not only hidden in the menu. |
 | SEC-AZ-07 | **Automated isolation tests**: for every endpoint, a test signs in as a user of org A and tries to read/write org B's resources. CI fails if any succeeds. |
-| SEC-AZ-08 | PostgreSQL Row-Level Security on the most sensitive tables (findings, assets, identifiers) as a second layer **[ASSUMPTION – evaluate in Phase B, ADR]**. |
+| SEC-AZ-08 | PostgreSQL Row-Level Security on the most sensitive tables (findings, assets, identifiers) as a second layer (decision S1, ADR in Phase B). |
 | SEC-AZ-09 | Sensitive "Click to reveal" values require a separate permission and are audit-logged per reveal. |
 
 ## 7. Data protection
@@ -198,15 +201,16 @@ A one-page runbook is written in Phase K.
 
 | # | Decision | Proposed default | Decide by |
 |---|---|---|---|
-| S1 | PostgreSQL Row-Level Security as second tenant layer | Yes for findings/assets/identifiers | Phase B (ADR) |
-| S2 | JWT signing: HMAC vs asymmetric (RS256/ES256) | HMAC to start, asymmetric when another service validates tokens | Phase B |
-| S3 | Refresh-token lifetimes | 8 h idle / 7 days absolute | Phase B |
+| S1 | PostgreSQL Row-Level Security as second tenant layer | **Decided 2026-11-29: Yes** for findings/assets/identifiers (ADR in Phase B) | Phase B |
+| S2 | JWT signing: HMAC vs asymmetric (RS256/ES256) | **Decided 2026-11-29:** HMAC-SHA256 (≥ 256-bit key, key ID for rotation) now; asymmetric when another service validates tokens | Phase B |
+| S3 | Token lifetimes | **Decided 2026-11-29 (product owner):** access token 24 h, refresh token 7 days absolute, both configurable. Compensating control: per-request session check (SEC-AUTH-06). Security recommendation kept on record: 15 min access token gives the same user experience with silent refresh – switch by configuration only | Phase B |
 | S4 | Storage of leaked credential values | Masked only by default | Phase J (Dark Web) |
 | S5 | File storage | MinIO (S3-compatible) locally, object storage in production | Phase H |
 | S6 | Secret manager / KMS | Decided with hosting | Phase K |
-| S7 | Breached-password API check | Optional, off by default | Phase B |
+| S7 | Breached-password API check | **Decided 2026-11-29:** on – HIBP k-anonymity range API + local list (SEC-AUTH-02) | Phase B |
 
 ## 15. Change History
 | Version | Date | Change |
 |---|---|---|
 | 0.1 | 2026-11-28 | First draft: principles, threat model, controls for auth, authorization, data, I/O, scanners, logging, SDLC, security DoD |
+| 0.2 | 2026-11-29 | Decisions S1, S2, S3 (access 24 h / refresh 7 days + per-request session check), S7; Login & User Management spec v1.0: MFA for all roles, activation session, 24 h temporary passwords, throttling instead of lockout, idle timeouts, breached-password check (HIBP), SEC-AUTH-12 separate logins, SEC-AUTH-13 Turnstile, SEC-AUTH-14 CSRF |

@@ -1,5 +1,10 @@
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+
+using SolvoSky.Easm.Application.Authentication;
 
 using SolvoSky.Easm.Infrastructure.Persistence;
 
@@ -24,7 +29,21 @@ public sealed class PostgresApiFactory : ApiFactory, IAsyncLifetime
     {
         ["ConnectionStrings:Postgres"] = _postgres.GetConnectionString(),
         ["Cors:AllowedOrigins:0"] = AllowedOrigin,
+        ["Auth:SigningKey"] = TestSigningKey,
+        ["Turnstile:SecretKey"] = TestTurnstileSecret,
+        // No calls to Have I Been Pwned from tests; many sign-in calls come from one test IP.
+        ["PasswordPolicy:CheckBreachedPasswords"] = "false",
+        ["RateLimiting:Auth:PermitLimit"] = "1000",
     };
+
+    protected override void ConfigureWebHost(IWebHostBuilder builder)
+    {
+        base.ConfigureWebHost(builder);
+
+        // Never call Cloudflare from tests: accept exactly one known token.
+        builder.ConfigureTestServices(services =>
+            services.Replace(ServiceDescriptor.Singleton<ITurnstileVerifier, FakeTurnstileVerifier>()));
+    }
 
     public async Task InitializeAsync()
     {
@@ -46,4 +65,13 @@ public sealed class PostgresApiFactory : ApiFactory, IAsyncLifetime
         await using var scope = Services.CreateAsyncScope();
         return await action(scope.ServiceProvider.GetRequiredService<EasmDbContext>());
     }
+}
+
+/// <summary>Turnstile stand-in: only <see cref="ValidToken"/> passes.</summary>
+public sealed class FakeTurnstileVerifier : ITurnstileVerifier
+{
+    public const string ValidToken = "test-captcha-ok";
+
+    public Task<bool> VerifyAsync(string? token, string? remoteIp, string expectedAction, CancellationToken cancellationToken) =>
+        Task.FromResult(token == ValidToken);
 }

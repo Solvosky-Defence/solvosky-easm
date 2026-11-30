@@ -31,6 +31,19 @@ internal static class PipelineExtensions
 
         app.UseHttpsRedirection();
 
+        if (app.Environment.IsDevelopment())
+        {
+            // Static Swagger UI files: before authentication so the page itself loads; API calls still need a token.
+            app.UseSwaggerUI(options =>
+            {
+                options.SwaggerEndpoint("/openapi/v1.json", "SolvoSky EASM API v1");
+                options.RoutePrefix = "swagger";
+                options.DocumentTitle = "SolvoSky EASM API";
+                options.DisplayRequestDuration();
+                options.EnableTryItOutByDefault();
+            });
+        }
+
         app.UseRouting();
         app.UseCors(CorsPolicies.Frontend);
         app.UseAuthentication();
@@ -48,21 +61,13 @@ internal static class PipelineExtensions
         {
             // API documentation and Swagger UI are never exposed in Staging/Production.
             // OpenAPI document: /openapi/v1.json (Microsoft.AspNetCore.OpenApi). Swagger UI: /swagger.
-            app.MapOpenApi();
-            app.UseSwaggerUI(options =>
-            {
-                options.SwaggerEndpoint("/openapi/v1.json", "SolvoSky EASM API v1");
-                options.RoutePrefix = "swagger";
-                options.DocumentTitle = "SolvoSky EASM API";
-                options.DisplayRequestDuration();
-                options.EnableTryItOutByDefault();
-            });
+            app.MapOpenApi().AllowAnonymous();
         }
 
         app.MapHealthChecks("/health/live", new HealthCheckOptions
         {
             Predicate = check => check.Tags.Contains(HealthTags.Live),
-        }).DisableRateLimiting();
+        }).DisableRateLimiting().AllowAnonymous();
 
         var ready = new HealthCheckOptions
         {
@@ -73,7 +78,7 @@ internal static class PipelineExtensions
             ready.ResponseWriter = HealthResponseWriter.WriteDetailedAsync;
         }
 
-        app.MapHealthChecks("/health/ready", ready).DisableRateLimiting();
+        app.MapHealthChecks("/health/ready", ready).DisableRateLimiting().AllowAnonymous();
 
         app.MapControllers().RequireRateLimiting(RateLimitPolicies.Api);
     }

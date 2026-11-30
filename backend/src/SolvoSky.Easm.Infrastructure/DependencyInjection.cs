@@ -1,15 +1,19 @@
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Hybrid;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
+using SolvoSky.Easm.Application.Authentication;
 using SolvoSky.Easm.Application.Catalog;
 using SolvoSky.Easm.Application.Common.Caching;
 using SolvoSky.Easm.Application.Common.Security;
 using SolvoSky.Easm.Application.Common.Time;
+using SolvoSky.Easm.Application.Identity;
 using SolvoSky.Easm.Infrastructure.Caching;
 using SolvoSky.Easm.Infrastructure.Catalog;
+using SolvoSky.Easm.Infrastructure.Identity;
 using SolvoSky.Easm.Infrastructure.Persistence;
 using SolvoSky.Easm.Infrastructure.Security;
 using SolvoSky.Easm.Infrastructure.Time;
@@ -37,7 +41,44 @@ public static class DependencyInjection
 
         services.AddScoped<IModuleRegistryReader, ModuleRegistryReader>();
 
+        AddIdentity(services, configuration);
+
         return services;
+    }
+
+    private static void AddIdentity(IServiceCollection services, IConfiguration configuration)
+    {
+        services.AddScoped<IUserStore, UserStore>();
+        services.AddScoped<IAuthStore, AuthStore>();
+
+        // Key ring in the database so every API instance shares it (SEC-DATA-04).
+        // Production: also encrypt keys at rest with a certificate or KMS (Phase K).
+        services.AddDataProtection()
+            .SetApplicationName("SolvoSky.Easm")
+            .PersistKeysToDbContext<EasmDbContext>();
+        services.AddSingleton<IStepTokenProtector, DataProtectionStepTokenProtector>();
+        services.AddSingleton<IMfaSecretProtector, DataProtectionMfaSecretProtector>();
+
+        services.AddHttpClient<ITurnstileVerifier, TurnstileVerifier>(client =>
+        {
+            client.BaseAddress = new Uri("https://challenges.cloudflare.com/");
+            client.Timeout = TimeSpan.FromSeconds(5);
+        });
+        services.AddScoped<IPlatformSettings, PlatformSettingsReader>();
+        services.AddSingleton<IPasswordHasher, IdentityPasswordHasher>();
+        services.AddSingleton<ICommonPasswordList, EmbeddedCommonPasswordList>();
+
+        // Secure default: the breach check is on unless explicitly switched off (automated tests only).
+        var checkBreached = !bool.TryParse(configuration[$"{PasswordPolicySettings.SectionName}:CheckBreachedPasswords"], out var configured) || configured;
+        services.AddSingleton(Microsoft.Extensions.Options.Options.Create(new PasswordPolicySettings { CheckBreachedPasswords = checkBreached }));
+
+        // Fixed, trusted host over HTTPS only; short timeout so sign-up/password change never hangs (SEC-IO-07).
+        services.AddHttpClient<IBreachedPasswordChecker, PwnedPasswordsChecker>(client =>
+        {
+            client.BaseAddress = new Uri("https://api.pwnedpasswords.com/");
+            client.Timeout = TimeSpan.FromSeconds(3);
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("SolvoSkyEASM/1.0");
+        });
     }
 
     private static void AddDatabase(IServiceCollection services)
