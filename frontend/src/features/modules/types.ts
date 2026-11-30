@@ -46,8 +46,12 @@ export interface ColumnSpec {
   key: string
   header: string
   kind: CellKind
-  /** Column can be hidden from the "Columns" menu. */
+  /** Column can be hidden from the "Visible columns" menu. */
   optional?: boolean
+  /** Header can be clicked to sort (default: every column except actions). */
+  sortable?: boolean
+  /** Row field shown as a small grey line under the value (e.g. a description or the full URL). */
+  subKey?: string
 }
 
 export interface KpiSpec {
@@ -66,7 +70,8 @@ export interface KpiSpec {
 export interface ChartSpec {
   title: string
   subtitle?: string
-  kind: 'donut' | 'bar'
+  /** line = count per value of `groupBy` in ascending order (use a date field for a timeline). */
+  kind: 'donut' | 'bar' | 'line'
   /** Row field to group by ("severity", "status" or any column key). */
   groupBy: string
 }
@@ -81,6 +86,8 @@ export interface ModuleViewSpec {
     subtitle?: string
     searchPlaceholder: string
     columns: ColumnSpec[]
+    /** Rows can be sent for takedown (impersonation, fake sites, rogue apps, social profiles). */
+    takedown?: boolean
   }
 }
 
@@ -88,4 +95,11 @@ export type ResultRow = Record<string, string | number | string[]> & {
   id: string
   severity: Severity
   status: FindingStatus
+}
+
+/** One entry in a result's Comments & History list. */
+export interface RowActivity {
+  at: string
+  kind: 'comment' | 'status' | 'takedown'
+  text: string
 }

@@ -69,6 +69,12 @@ https://github.com/Solvosky-Defence/solvosky-easm
   - Security hardening: append-only triggers + REVOKE on `audit.entries` / `tenancy.subscription_events` (migration `AppendOnlyAuditTables`); 409 `concurrency_conflict` / `duplicate` without database details; soft delete via flag (no EF cascade on tracked users); threat model `docs/security/THREAT-MODEL-CPANEL.md`
   - Tests: `AdminApiTests` (integration, real PostgreSQL), `AdminDomainTests`, `AdminValidatorTests`, `AdminHandlerTests` (unit, in-memory store); frontend `format.test.ts`, `use-table-state.test.ts`, `AdminTable.test.tsx`, `InvitationDialog.test.tsx`, `RequireSession.test.tsx`. How to run: `docs/testing.md`
 
+- **Workspace module tables aligned with the Threat360 template** (2026-11-30, frontend only, sample data in development builds):
+  - Table: search, eye column menu, Status / Risk filters with Reset, sortable headers, coloured status select, "Page x of y · Total n entries" with 10 rows by default
+  - Cells: sub-text line under values, View for long text, Click to reveal (explains permission + audit; nothing revealed until the API exists), Takedown on BrandGuard and Domain Impersonation, comments count
+  - Comments & History popup (status changes recorded), Takedown confirmation, module risk badge, line charts (Activity Timeline, Risk Trend, Threat Detection Timeline)
+  - Tests: `ModuleTable.test.tsx`, `RowDialogs.test.tsx`, `module-view.test.tsx`
+
 ## Next tasks (close Phase A → M1)
 1. Generate + apply migration `CatalogColumnDefinitions`; `dotnet build -c Release`, `dotnet test`, `dotnet format`
 2. Frontend: `npm run lint`, `npm run build`, `npm test`

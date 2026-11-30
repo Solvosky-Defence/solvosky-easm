@@ -1,7 +1,8 @@
 import { ChevronLeft, ChevronRight, Eye, Filter, Search } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import { EmptyState, ErrorState, LoadingState } from '../../components/feedback/States'
+import { IconPopover } from '../../components/ui/Popover'
 import { cn } from '../../lib/cn'
 import { IconButton } from './ui'
 import type { TableState } from './use-table-state'
@@ -164,7 +165,7 @@ export function AdminTable<T>({
             />
           </label>
 
-          <Popover label="Visible columns" icon={<Eye className="size-4" aria-hidden="true" />}>
+          <IconPopover label="Visible columns" icon={<Eye className="size-4" aria-hidden="true" />}>
             <p className="px-2 pb-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
               Columns
             </p>
@@ -191,10 +192,10 @@ export function AdminTable<T>({
                   {c.header}
                 </label>
               ))}
-          </Popover>
+          </IconPopover>
 
           {filters.length > 0 && (
-            <Popover
+            <IconPopover
               label="Filters"
               badge={activeFilters || undefined}
               icon={<Filter className="size-4" aria-hidden="true" />}
@@ -225,7 +226,7 @@ export function AdminTable<T>({
                   Clear filters
                 </button>
               </div>
-            </Popover>
+            </IconPopover>
           )}
         </div>
       )}
@@ -340,62 +341,6 @@ export function AdminTable<T>({
           </label>
         </footer>
       </section>
-    </div>
-  )
-}
-
-/** Small menu that opens under a round icon button and closes on outside click or Esc. */
-function Popover({
-  label,
-  icon,
-  badge,
-  children,
-}: {
-  label: string
-  icon: ReactNode
-  badge?: number
-  children: ReactNode
-}) {
-  const [open, setOpen] = useState(false)
-  const ref = useRef<HTMLDivElement>(null)
-
-  useEffect(() => {
-    if (!open) return undefined
-    const onClick = (e: MouseEvent) => {
-      if (!ref.current?.contains(e.target as Node)) setOpen(false)
-    }
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setOpen(false)
-    }
-    document.addEventListener('mousedown', onClick)
-    document.addEventListener('keydown', onKey)
-    return () => {
-      document.removeEventListener('mousedown', onClick)
-      document.removeEventListener('keydown', onKey)
-    }
-  }, [open])
-
-  return (
-    <div ref={ref} className="relative">
-      <IconButton
-        aria-label={label}
-        title={label}
-        aria-expanded={open}
-        onClick={() => setOpen((o) => !o)}
-        className={cn('size-10', open && 'border-primary/50 text-primary')}
-      >
-        {icon}
-      </IconButton>
-      {badge !== undefined && (
-        <span className="pointer-events-none absolute -right-1 -top-1 grid size-4 place-items-center rounded-full bg-primary text-[9px] font-bold text-primary-foreground">
-          {badge}
-        </span>
-      )}
-      {open && (
-        <div className="absolute right-0 z-30 mt-2 w-60 rounded-xl border border-border bg-popover p-2 text-popover-foreground shadow-2xl">
-          {children}
-        </div>
-      )}
     </div>
   )
 }

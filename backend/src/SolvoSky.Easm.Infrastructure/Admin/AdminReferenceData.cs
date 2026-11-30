@@ -14,7 +14,7 @@ namespace SolvoSky.Easm.Infrastructure.Admin;
 internal sealed class AdminReferenceData(EasmDbContext db, IAppCache cache)
 {
     public async Task<IReadOnlyList<IdentifierTypeRule>> GetIdentifierTypesAsync(CancellationToken cancellationToken) =>
-        await cache.GetOrCreateAsync(
+        await cache.GetOrCreateAsync<IdentifierTypeRule[]>(
             AdminReferenceCache.IdentifierTypesKey,
             async ct => await db.IdentifierTypes
                 .AsNoTracking()
@@ -27,7 +27,7 @@ internal sealed class AdminReferenceData(EasmDbContext db, IAppCache cache)
 
     public async Task<IReadOnlySet<string>> GetModuleCodesAsync(CancellationToken cancellationToken)
     {
-        var codes = await cache.GetOrCreateAsync(
+        var codes = await cache.GetOrCreateAsync<string[]>(
             AdminReferenceCache.ModuleCodesKey,
             async ct => await db.ModuleDefinitions
                 .AsNoTracking()

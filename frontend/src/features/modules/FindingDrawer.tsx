@@ -1,20 +1,25 @@
 import { MessageSquare, X } from 'lucide-react'
 import { useEffect, useRef } from 'react'
 import { Cell } from './cells'
+import { asText } from './text'
 import type { ColumnSpec, FindingStatus, ResultRow } from './types'
 
-/** Side panel with the details of one result. Comments, history and takedown actions arrive in Phase F. */
+/** Side panel with all fields of one result (opened from its Alert ID). */
 export function FindingDrawer({
   row,
   columns,
   onClose,
   onStatusChange,
+  onComments,
+  onViewText,
   readOnly,
 }: {
   row: ResultRow | null
   columns: ColumnSpec[]
   onClose: () => void
   onStatusChange: (id: string, status: FindingStatus) => void
+  onComments: (row: ResultRow) => void
+  onViewText?: (title: string, text: string) => void
   readOnly: boolean
 }) {
   const closeRef = useRef<HTMLButtonElement>(null)
@@ -77,11 +82,16 @@ export function FindingDrawer({
                 <dd className="min-w-0">
                   <Cell
                     kind={c.kind}
+                    field={c.key}
+                    header={c.header}
                     value={row[c.key]}
+                    subText={c.subKey ? asText(row[c.subKey]) : undefined}
                     row={row}
                     readOnly={readOnly}
-                    onStatusChange={(status) => onStatusChange(row.id, status)}
-                    onOpen={() => undefined}
+                    actions={{
+                      onStatusChange: (status) => onStatusChange(row.id, status),
+                      onViewText,
+                    }}
                   />
                 </dd>
               </div>
@@ -89,10 +99,14 @@ export function FindingDrawer({
         </dl>
 
         <footer className="border-t border-border px-5 py-4">
-          <p className="flex items-center gap-2 text-xs text-muted-foreground">
+          <button
+            type="button"
+            onClick={() => onComments(row)}
+            className="inline-flex h-9 items-center gap-2 rounded-lg border border-border px-3 text-xs font-semibold hover:border-primary/50 hover:text-primary"
+          >
             <MessageSquare className="size-3.5" aria-hidden="true" />
-            Comments, history and takedown requests arrive in Phase F.
-          </p>
+            Comments & History
+          </button>
         </footer>
       </aside>
     </div>
