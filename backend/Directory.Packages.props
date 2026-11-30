@@ -22,7 +22,7 @@
 
   <ItemGroup Label="Identity and security">
     <!-- Only the password hasher is used (ADR 0005); no Identity UI, cookies or EF stores. -->
-    <PackageVersion Include="Microsoft.Extensions.Identity.Core" Version="10.0.15" />
+    <PackageVersion Include="Microsoft.Extensions.Identity.Core" Version="11.0.0" />
     <PackageVersion Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.15" />
     <!-- 10.0.15: brings Microsoft.AspNetCore.DataProtection and System.Security.Cryptography.Xml in patched versions
          (GHSA-9mv3-2cwr-p262 critical, patched 10.0.7; GHSA-23rf-6693-g89p and related, patched 10.0.10). Never use 10.0.0–10.0.9. -->
