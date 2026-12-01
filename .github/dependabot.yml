@@ -1,4 +1,6 @@
 # Weekly dependency updates (SEC-SDLC-03). Minor/patch updates are grouped to keep PRs small.
+# Major versions of the platform (.NET, EF Core, Npgsql, PostgreSQL, React Router) are planned upgrades,
+# done deliberately in their own branch – not proposed automatically.
 version: 2
 updates:
   - package-ecosystem: nuget
@@ -10,6 +12,14 @@ updates:
     groups:
       nuget-minor-patch:
         update-types: [minor, patch]
+    # The project targets .NET 10 (LTS, supported until Nov 2028). Mixing .NET 11 packages into it breaks the build.
+    ignore:
+      - dependency-name: "Microsoft.*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "dotnet-ef"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "Npgsql.*"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: npm
     directory: /frontend
@@ -20,12 +30,19 @@ updates:
     groups:
       npm-minor-patch:
         update-types: [minor, patch]
+    ignore:
+      - dependency-name: "react-router"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: docker-compose
     directory: /infrastructure
     schedule:
       interval: weekly
       day: monday
+    # A new PostgreSQL major version needs a data migration (dump/restore), never an automatic bump.
+    ignore:
+      - dependency-name: "postgres"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: github-actions
     directory: /
