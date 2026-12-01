@@ -61,6 +61,13 @@ const where = (
   hint?: string,
 ): KpiSpec => ({ label, hint, accent, measure: { type: 'where', key, equals } })
 
+const timeline = (title: string, subtitle: string) => ({
+  title,
+  subtitle,
+  kind: 'line' as const,
+  groupBy: 'detected',
+})
+
 const bySeverity = (subtitle: string) => ({
   title: 'Risk Distribution',
   subtitle,
@@ -79,8 +86,13 @@ export const moduleViews: Record<string, ModuleViewSpec> = {
       where('Active', 'state', 'Active', 'emerald', 'Resolving and reachable'),
     ],
     charts: [
-      { title: 'Subdomains by state', subtitle: 'Discovery status', kind: 'bar', groupBy: 'state' },
-      bySeverity('Subdomains by severity'),
+      {
+        title: 'Status Distribution',
+        subtitle: 'Triage state across all findings',
+        kind: 'donut',
+        groupBy: 'status',
+      },
+      timeline('Activity Timeline', 'Subdomains discovered per day'),
     ],
     table: {
       title: 'Subdomain Inventory',
@@ -88,7 +100,7 @@ export const moduleViews: Record<string, ModuleViewSpec> = {
       searchPlaceholder: 'Search subdomains…',
       columns: [
         alertId,
-        col('subdomain', 'Subdomain', 'domain'),
+        { ...col('subdomain', 'Subdomain', 'domain'), subKey: 'note' },
         col('ip', 'IP', 'mono'),
         col('state', 'State', 'muted', true),
         status,
@@ -187,7 +199,7 @@ export const moduleViews: Record<string, ModuleViewSpec> = {
         kind: 'bar',
         groupBy: 'provider',
       },
-      bySeverity('Takeover candidates by severity'),
+      timeline('Risk Trend', 'Takeover candidates detected per day'),
     ],
     table: {
       title: 'Risk Inventory',
@@ -596,14 +608,10 @@ export const moduleViews: Record<string, ModuleViewSpec> = {
     ],
     charts: [
       { title: 'Status distribution', subtitle: 'Triage state', kind: 'donut', groupBy: 'status' },
-      {
-        title: 'Threats by location',
-        subtitle: 'Hosting country',
-        kind: 'bar',
-        groupBy: 'location',
-      },
+      timeline('Threat Detection Timeline', 'Look-alike domains detected per day'),
     ],
     table: {
+      takedown: true,
       title: 'Suspicious Domains',
       subtitle: 'Look-alike and typo-squatted domains',
       searchPlaceholder: 'Search domains…',
@@ -645,6 +653,8 @@ export const moduleViews: Record<string, ModuleViewSpec> = {
       criticalHigh('Exposed secrets'),
       fixed('Remediated', 'Update status to track'),
     ],
+    [],
+    false,
   ),
   'brandguard/brand-visibility': brandView(
     'BG-BV',
@@ -659,6 +669,7 @@ export const moduleViews: Record<string, ModuleViewSpec> = {
       distinct('Sources', 'platform'),
     ],
     [col('sentiment', 'Sentiment', 'muted')],
+    false,
   ),
   'brandguard/brandmention-radar': brandView(
     'BG-BM',
@@ -673,6 +684,7 @@ export const moduleViews: Record<string, ModuleViewSpec> = {
       where('Negative', 'sentiment', 'Negative', 'amber'),
     ],
     [col('sentiment', 'Sentiment', 'muted')],
+    false,
   ),
 
   // ───────────────────────────── Threat Intelligence ─────────────────────────────
@@ -793,6 +805,7 @@ function brandView(
   platformHeader: string,
   kpis: KpiSpec[],
   extraColumns: ColumnSpec[] = [],
+  takedown = true,
 ): ModuleViewSpec {
   return {
     idPrefix,
@@ -807,12 +820,13 @@ function brandView(
       },
     ],
     table: {
+      takedown,
       title,
       subtitle,
       searchPlaceholder: 'Search…',
       columns: [
         alertId,
-        col('name', nameHeader, 'text'),
+        { ...col('name', nameHeader, 'text'), subKey: 'url' },
         col('platform', platformHeader, 'muted'),
         ...extraColumns,
         severity('Risk'),
@@ -940,6 +954,9 @@ export function moduleView(
         // Unknown kinds (newer API than frontend) fall back to plain text – never to raw HTML.
         kind: isCellKind(c.kind) ? c.kind : 'text',
         optional: c.isOptional,
+        sortable: c.isSortable,
+        // Presentation-only extras (second line under the value) stay with the built-in layout.
+        subKey: base.table.columns.find((b) => b.key === c.key)?.subKey,
       })),
     },
   }

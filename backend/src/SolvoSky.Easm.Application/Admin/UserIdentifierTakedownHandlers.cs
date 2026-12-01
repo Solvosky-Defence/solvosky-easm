@@ -3,7 +3,9 @@ using FluentValidation;
 using SolvoSky.Easm.Application.Common.Exceptions;
 using SolvoSky.Easm.Application.Common.Validation;
 using SolvoSky.Easm.Application.Identity;
+using SolvoSky.Easm.Application.Notifications;
 using SolvoSky.Easm.Domain.Identity;
+using SolvoSky.Easm.Domain.Notifications;
 using SolvoSky.Easm.Domain.Operations;
 using SolvoSky.Easm.Domain.Scope;
 using SolvoSky.Easm.Domain.Tenancy;
@@ -40,11 +42,21 @@ public sealed class UpdateUserRequestValidator : AbstractValidator<UpdateUserReq
 
 /// <summary>
 /// Invites organisation users: account in "pending invitation", one-time temporary password (hash stored only),
-/// seat allowance checked per role (SRS FR-ADM-USR-05). The temporary password is returned once to the Super Admin;
-/// sending it by e-mail is added with the e-mail service (B6).
+/// seat allowance checked per role (SRS FR-ADM-USR-05).
+/// E-mail on (Email:Enabled): the invitation is queued and the background sender creates the temporary password at the
+/// moment it e-mails it – it is never returned to the CPanel or stored in plain text.
+/// E-mail off (local fallback, tests): the temporary password is returned once to the Super Admin, as before.
 /// </summary>
-public sealed class UserInvitations(IAdminStore store, IPasswordHasher hasher, IPlatformSettings settings, AdminContext context)
+public sealed class UserInvitations(
+    IAdminStore store,
+    IPasswordHasher hasher,
+    IPlatformSettings settings,
+    AdminContext context,
+    IEmailOutbox outbox)
 {
+    /// <summary>At most this many invitation e-mails per user in 24 hours (no inbox flooding).</summary>
+    public const int MaxEmailsPerDay = 5;
+
     public async Task<InvitationResult> InviteAsync(
         Organization organization,
         string name,
@@ -68,11 +80,20 @@ public sealed class UserInvitations(IAdminStore store, IPasswordHasher hasher, I
 
         var user = User.InviteOrganizationUser(address, name, role, organization.Id);
         user.AssignReference(await store.NextReferenceAsync(ReferenceKind.User, context.Today.Year, cancellationToken));
+
+        if (outbox.Enabled)
+        {
+            store.Add(user);
+            outbox.Queue(EmailKind.Invitation, user.Id, organization.Id);
+            context.Audit(organization.Id, "user.invited", $"User invited: {user.Email} ({Role(role)}) – invitation e-mail queued", "user", user.Id);
+            return new InvitationResult(user.Id, user.Reference, user.Email, null, null, EmailQueued: true);
+        }
+
         var temporaryPassword = await IssueAsync(user, cancellationToken);
         store.Add(user);
 
         context.Audit(organization.Id, "user.invited", $"User invited: {user.Email} ({Role(role)})", "user", user.Id);
-        return new InvitationResult(user.Id, user.Reference, user.Email, temporaryPassword, user.InvitationExpiresAt!.Value);
+        return new InvitationResult(user.Id, user.Reference, user.Email, temporaryPassword, user.InvitationExpiresAt!.Value, EmailQueued: false);
     }
 
     public async Task<string> IssueAsync(User user, CancellationToken cancellationToken)
@@ -184,7 +205,7 @@ public sealed class SetUserSuspendedHandler(IAdminStore store, AdminContext cont
 /// Credential resend (FR-AUTH-06c): a new temporary password; the previous one stops working. Only for accounts that
 /// have not completed activation – active accounts use password reset (B7).
 /// </summary>
-public sealed class ResendInvitationHandler(IAdminStore store, UserInvitations invitations, AdminContext context)
+public sealed class ResendInvitationHandler(IAdminStore store, UserInvitations invitations, AdminContext context, IEmailOutbox outbox)
 {
     public async Task<InvitationResult> HandleAsync(Guid id, CancellationToken cancellationToken)
     {
@@ -199,10 +220,29 @@ public sealed class ResendInvitationHandler(IAdminStore store, UserInvitations i
                     : "This user has already activated the account. Password reset is available from the sign-in page once e-mail is connected.");
         }
 
+        if (outbox.Enabled)
+        {
+            if (await outbox.CountQueuedSinceAsync(user.Id, context.Now.AddHours(-24), cancellationToken) >= UserInvitations.MaxEmailsPerDay)
+            {
+                throw new BusinessRuleException(
+                    "invitation_rate_limited",
+                    "Too many invitations",
+                    $"At most {UserInvitations.MaxEmailsPerDay} invitation e-mails can be sent to one user in 24 hours. Try again later.");
+            }
+
+            // The old temporary password stops working now; the new one exists only in the new e-mail.
+            await outbox.CancelOpenAsync(user.Id, "replaced_by_resend", cancellationToken);
+            user.RevokeInvitation();
+            outbox.Queue(EmailKind.CredentialResend, user.Id, user.OrganizationId);
+            context.Audit(user.OrganizationId, "user.invitation-resent", $"Credentials re-issued by e-mail: {user.Email} (previous temporary password revoked)", "user", user.Id);
+            await store.SaveChangesAsync(cancellationToken);
+            return new InvitationResult(user.Id, user.Reference, user.Email, null, null, EmailQueued: true);
+        }
+
         var temporaryPassword = await invitations.IssueAsync(user, cancellationToken);
         context.Audit(user.OrganizationId, "user.invitation-resent", $"Credentials re-issued: {user.Email} (previous temporary password revoked)", "user", user.Id);
         await store.SaveChangesAsync(cancellationToken);
-        return new InvitationResult(user.Id, user.Reference, user.Email, temporaryPassword, user.InvitationExpiresAt!.Value);
+        return new InvitationResult(user.Id, user.Reference, user.Email, temporaryPassword, user.InvitationExpiresAt!.Value, EmailQueued: false);
     }
 }
 

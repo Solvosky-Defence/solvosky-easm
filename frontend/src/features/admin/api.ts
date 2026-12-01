@@ -94,7 +94,13 @@ export interface AdminUser {
   lastSignInAt?: string
   mfaEnabled: boolean
   createdAt: string
+  /** Latest invitation e-mail for this user (only when e-mail delivery is on). */
+  invitationEmailStatus?: EmailStatus
+  /** Short error code of the latest attempt, e.g. smtp_auth_failed – never message content. */
+  invitationEmailError?: string
 }
+
+export type EmailStatus = 'Pending' | 'Sending' | 'Retrying' | 'Sent' | 'Failed' | 'Cancelled'
 
 export interface Identifier {
   id: string
@@ -156,13 +162,17 @@ export interface Overview {
   recentActivity: Activity[]
 }
 
-/** Returned once when a user is invited or re-invited – never stored in the browser. */
+/**
+ * Result of an invitation or re-invitation. With e-mail delivery on, the temporary password goes only to the user's
+ * inbox (`emailQueued`) and is never sent to the browser; otherwise it is returned once – never stored in the browser.
+ */
 export interface Invitation {
   userId: string
   reference?: string
   email: string
-  temporaryPassword: string
-  expiresAt: string
+  temporaryPassword?: string | null
+  expiresAt?: string | null
+  emailQueued?: boolean
 }
 
 export interface ListParams {

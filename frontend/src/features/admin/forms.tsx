@@ -1,4 +1,4 @@
-import { Check, Copy, Plus, TriangleAlert, X } from 'lucide-react'
+import { Check, Copy, Mail, Plus, TriangleAlert, X } from 'lucide-react'
 import { useState } from 'react'
 import {
   ROLE_LABELS,
@@ -365,8 +365,9 @@ function OrganizationSelect({
 // ── Invitation (temporary password shown once) ───────────────────────────────────────────────────────
 
 /**
- * Shows the one-time temporary password after an invitation. It is never stored in the browser; the Super Admin
- * passes it on through a secure channel until invitation e-mails are connected.
+ * After an invitation: with e-mail delivery on, confirms the e-mail is queued (no password reaches the browser).
+ * Otherwise shows the one-time temporary password, never stored in the browser, for the Super Admin to pass on
+ * through a secure channel.
  */
 export function InvitationDialog({
   invitation,
@@ -376,6 +377,34 @@ export function InvitationDialog({
   onClose: () => void
 }) {
   const [copied, setCopied] = useState(false)
+  const temporaryPassword = invitation.temporaryPassword
+  if (invitation.emailQueued || !temporaryPassword) {
+    return (
+      <Modal
+        title="Invitation e-mail on its way"
+        description={`${invitation.email}${invitation.reference ? ` · ${invitation.reference}` : ''}`}
+        onClose={onClose}
+      >
+        <p className="flex gap-2 rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm">
+          <Mail className="size-4 shrink-0 text-primary" aria-hidden="true" />
+          <span>
+            The sign-in details are being e-mailed to <b>{invitation.email}</b>. The temporary
+            password is created when the e-mail is sent and is never shown here.
+          </span>
+        </p>
+        <Help>
+          The Users list shows the delivery status. If it reads <b>Failed</b> or the user cannot
+          find the e-mail (check spam), use <b>Resend invitation</b> – the previous password then
+          stops working.
+        </Help>
+        <div className="flex justify-end">
+          <RowButton tone="primary" onClick={onClose}>
+            Done
+          </RowButton>
+        </div>
+      </Modal>
+    )
+  }
   return (
     <Modal
       title="Invitation ready"
@@ -391,9 +420,7 @@ export function InvitationDialog({
         <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
           Temporary password
         </p>
-        <p className="mt-1 select-all break-all font-mono text-lg">
-          {invitation.temporaryPassword}
-        </p>
+        <p className="mt-1 select-all break-all font-mono text-lg">{temporaryPassword}</p>
       </div>
       <Help>
         Valid until {formatDateTime(invitation.expiresAt)}. At first sign-in at <b>/login</b> the
@@ -402,9 +429,7 @@ export function InvitationDialog({
       <div className="flex justify-end gap-2">
         <RowButton
           onClick={() =>
-            void navigator.clipboard
-              .writeText(invitation.temporaryPassword)
-              .then(() => setCopied(true))
+            void navigator.clipboard.writeText(temporaryPassword).then(() => setCopied(true))
           }
         >
           {copied ? (

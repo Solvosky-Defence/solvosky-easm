@@ -69,6 +69,30 @@ https://github.com/Solvosky-Defence/solvosky-easm
   - Security hardening: append-only triggers + REVOKE on `audit.entries` / `tenancy.subscription_events` (migration `AppendOnlyAuditTables`); 409 `concurrency_conflict` / `duplicate` without database details; soft delete via flag (no EF cascade on tracked users); threat model `docs/security/THREAT-MODEL-CPANEL.md`
   - Tests: `AdminApiTests` (integration, real PostgreSQL), `AdminDomainTests`, `AdminValidatorTests`, `AdminHandlerTests` (unit, in-memory store); frontend `format.test.ts`, `use-table-state.test.ts`, `AdminTable.test.tsx`, `InvitationDialog.test.tsx`, `RequireSession.test.tsx`. How to run: `docs/testing.md`
 
+- **Workspace module tables aligned with the Threat360 template** (2026-11-30, frontend only, sample data in development builds):
+  - Table: search, eye column menu, Status / Risk filters with Reset, sortable headers, coloured status select, "Page x of y · Total n entries" with 10 rows by default
+  - Cells: sub-text line under values, View for long text, Click to reveal (explains permission + audit; nothing revealed until the API exists), Takedown on BrandGuard and Domain Impersonation, comments count
+  - Comments & History popup (status changes recorded), Takedown confirmation, module risk badge, line charts (Activity Timeline, Risk Trend, Threat Detection Timeline)
+  - Tests: `ModuleTable.test.tsx`, `RowDialogs.test.tsx`, `module-view.test.tsx`
+
+- **Phase D foundation – permissions, /me, module access, tenant isolation** (2026-11-30, `feature/d-workspace-foundation`, needs migration `WorkspacePermissions`):
+  - B9: `catalog.role_permissions` seeded from the SRS 2.2 matrix (`Permissions.DefaultMatrix`); `[RequirePermission]` checks permissions from the database (cached), never role names
+  - `GET /api/v1/me` (user, organisation, plan, effective subscription status, enabled modules, permissions; no secrets, `no-store`)
+  - `GET /api/v1/workspace/modules` and `/workspace/modules/{code}` – only the organisation's subscription; others 403 `module_disabled` (SEC-AZ-06)
+  - `GET /api/v1/watchlist` and `/watchlist/{id}` – first tenant-scoped endpoints, through the global tenant filter; other organisations' IDs are 404
+  - `/api/v1/catalog/modules` now requires sign-in (was anonymous until B9)
+  - Frontend: header shows the organisation; sidebar shows subscribed modules and permitted pages; typed URLs to other modules show "Not part of your subscription"
+  - Tests: `WorkspaceApiTests` (isolation suite: org A never sees org B, header spoofing ignored, 404 not 403, deny by default without an organisation), `PermissionMatrixTests`, `WorkspaceHandlerTests`, `access.test.ts`, `WorkspaceLayout.test.tsx`
+
+- **B6 – invitation e-mails** (2026-11-30, needs migration `EmailDelivery`; off by default) – docs/email.md:
+  - Transactional outbox `notifications.email_outbox`; background processor in the API (5 s poll, `FOR UPDATE SKIP LOCKED`, retries 1/5/15/60 min, failed after 5)
+  - Temporary password created at send time (hash first); never in the API response, outbox, logs or audit when e-mail is on
+  - Resend revokes the old password at once, cancels unsent e-mails, max 5 per user / 24 h; suspended users' e-mails are cancelled
+  - SMTP via MailKit (Brevo `smtp-relay.brevo.com:587` STARTTLS; Mailpit locally: `docker compose --profile mail up -d mailpit`); settings validated at startup, plain SMTP only in Development
+  - CPanel: dialog says "Invitation e-mail on its way" instead of showing a password; Users list shows the e-mail status
+  - `Email:Enabled=false` keeps the manual flow unchanged
+  - Tests: `EmailDeliveryTests`, `InvitationEmailTests`, `EmailMessageTests`, `AdminHandlerTests.EmailOn_*`, `InvitationDialog.test`, `format.test` (`invitationLine`)
+
 ## Next tasks (close Phase A → M1)
 1. Generate + apply migration `CatalogColumnDefinitions`; `dotnet build -c Release`, `dotnet test`, `dotnet format`
 2. Frontend: `npm run lint`, `npm run build`, `npm test`

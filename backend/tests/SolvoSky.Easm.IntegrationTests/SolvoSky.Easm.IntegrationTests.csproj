@@ -26,4 +26,9 @@
     <ProjectReference Include="..\..\src\SolvoSky.Easm.Api\SolvoSky.Easm.Api.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- Each test class starts its own PostgreSQL container; at most 2 at a time so Docker Desktop is not overloaded. -->
+    <Content Include="xunit.runner.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>

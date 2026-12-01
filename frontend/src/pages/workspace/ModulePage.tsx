@@ -1,7 +1,7 @@
 import { Download, FlaskConical, Info } from 'lucide-react'
 import { useCallback, useMemo, useState } from 'react'
 import { Navigate, useParams } from 'react-router'
-import { BarChart, DonutChart } from '../../components/charts/Charts'
+import { BarChart, DonutChart, LineChart } from '../../components/charts/Charts'
 import type { ChartDatum } from '../../components/charts/Charts'
 import { EmptyState, ErrorState, LoadingState } from '../../components/feedback/States'
 import { Badge } from '../../components/ui/Badge'
@@ -13,8 +13,24 @@ import { findModulePage, useModuleRegistry } from '../../features/catalog/api'
 import type { ColumnDefinition } from '../../features/catalog/api'
 import { FindingDrawer } from '../../features/modules/FindingDrawer'
 import { ModuleTable } from '../../features/modules/ModuleTable'
+import {
+  CommentsDialog,
+  RevealDialog,
+  TakedownDialog,
+  TextDialog,
+} from '../../features/modules/RowDialogs'
 import { buildSampleRows } from '../../features/modules/sample-data'
-import type { FindingStatus, KpiSpec, ResultRow } from '../../features/modules/types'
+import type {
+  ChartSpec,
+  ColumnSpec,
+  FindingStatus,
+  KpiSpec,
+  ResultRow,
+  RowActivity,
+} from '../../features/modules/types'
+import { moduleRisk, riskStyles } from '../../features/modules/risk'
+import { hasModule } from '../../features/workspace/access'
+import { useMe } from '../../features/workspace/api'
 import { moduleView } from '../../features/modules/view-specs'
 import { cn } from '../../lib/cn'
 import { PageHeader } from '../PageHeader'
@@ -29,9 +45,11 @@ const PREVIEW_AVAILABLE = import.meta.env.DEV
 export function ModulePage() {
   const { moduleKey, subKey } = useParams()
   const { data: modules, isPending, error, refetch } = useModuleRegistry()
+  const me = useMe()
 
-  if (isPending) return <LoadingState />
+  if (isPending || me.isPending) return <LoadingState />
   if (error) return <ErrorState error={error} onRetry={() => void refetch()} />
+  if (me.error) return <ErrorState error={me.error} onRetry={() => void me.refetch()} />
 
   const { module, subModule } = findModulePage(modules, moduleKey, subKey)
   if (!module || (subKey && !subModule)) {
@@ -40,6 +58,18 @@ export function ModulePage() {
         title="Page not found"
         description="This module page does not exist or is not available."
       />
+    )
+  }
+
+  // Typed URL to a module outside the subscription: the API refuses its data too (403 module_disabled).
+  if (!hasModule(me.data, module.code)) {
+    return (
+      <div className="panel">
+        <EmptyState
+          title="Not part of your subscription"
+          description={`${module.name} is not included in your organisation's plan. Ask your SolvoSky contact to add it.`}
+        />
+      </div>
     )
   }
 
@@ -93,7 +123,9 @@ function ModuleView({
   const [preview, setPreview] = useState(PREVIEW_AVAILABLE)
   const sampleRows = useMemo(() => buildSampleRows(spec), [spec])
   const [statusOverrides, setStatusOverrides] = useState<Record<string, FindingStatus>>({})
+  const [activity, setActivity] = useState<Record<string, RowActivity[]>>({})
   const [openId, setOpenId] = useState<string | null>(null)
+  const [dialog, setDialog] = useState<Dialog | null>(null)
 
   // Real results come from the findings API in Phase F; until then only the preview has rows.
   const rows: ResultRow[] = useMemo(
@@ -103,12 +135,37 @@ function ModuleView({
         : [],
     [preview, sampleRows, statusOverrides],
   )
+  const readOnly = !preview
 
-  const setStatus = useCallback((id: string, status: FindingStatus) => {
-    setStatusOverrides((current) => ({ ...current, [id]: status }))
+  const addActivity = useCallback((id: string, entry: Omit<RowActivity, 'at'>) => {
+    const at = new Date().toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })
+    setActivity((current) => ({ ...current, [id]: [...(current[id] ?? []), { ...entry, at }] }))
   }, [])
+
+  const setStatus = useCallback(
+    (id: string, status: FindingStatus) => {
+      const before = rows.find((r) => r.id === id)?.status
+      if (before === status) return
+      setStatusOverrides((current) => ({ ...current, [id]: status }))
+      addActivity(id, { kind: 'status', text: `Status changed from ${before ?? '—'} to ${status}` })
+    },
+    [rows, addActivity],
+  )
   const closeDrawer = useCallback(() => setOpenId(null), [])
+  const closeDialog = useCallback(() => setDialog(null), [])
   const openRow = rows.find((r) => r.id === openId) ?? null
+  const commentCounts = useMemo(
+    () =>
+      Object.fromEntries(
+        Object.entries(activity).map(([id, items]) => [
+          id,
+          items.filter((i) => i.kind === 'comment').length,
+        ]),
+      ),
+    [activity],
+  )
+  const risk = moduleRisk(rows)
+  const subjectOf = (row: ResultRow) => subjectText(row, spec.table.columns)
 
   return (
     <>
@@ -123,11 +180,24 @@ function ModuleView({
         title={title}
         description={`${moduleName} · Organisation workspace`}
         badge={
-          comingSoon ? (
-            <Badge tone="warning">Coming soon</Badge>
-          ) : beta ? (
-            <Badge tone="info">Beta</Badge>
-          ) : undefined
+          <>
+            {comingSoon ? (
+              <Badge tone="warning">Coming soon</Badge>
+            ) : beta ? (
+              <Badge tone="info">Beta</Badge>
+            ) : null}
+            {risk && (
+              <span
+                className={cn(
+                  'rounded-md border px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider',
+                  riskStyles[risk],
+                )}
+                title="Highest severity among open results"
+              >
+                {risk} risk
+              </span>
+            )}
+          </>
         }
         actions={
           <>
@@ -148,9 +218,9 @@ function ModuleView({
                 Sample data {preview ? 'on' : 'off'}
               </button>
             )}
-            <Button variant="outline" size="sm" disabled title="Exports arrive in Phase H">
+            <Button variant="outline" size="sm" disabled title="Reports arrive in Phase H">
               <Download className="size-4" aria-hidden="true" />
-              Export
+              Export Report
             </Button>
           </>
         }
@@ -159,8 +229,8 @@ function ModuleView({
       {preview && (
         <p className="mb-4 flex items-center gap-2 rounded-lg border border-amber/30 bg-amber/10 px-3 py-2 text-xs text-amber">
           <Info className="size-3.5 shrink-0" aria-hidden="true" />
-          Design preview with fictional sample data (example.com names and documentation IPs). Not
-          shown in production builds.
+          Design preview with fictional sample data (example.com names and documentation IPs).
+          Comments and status changes stay on this page only. Not shown in production builds.
         </p>
       )}
 
@@ -188,11 +258,13 @@ function ModuleView({
           {spec.charts.length > 0 && (
             <div className={cn('grid gap-4', spec.charts.length > 1 && 'lg:grid-cols-2')}>
               {spec.charts.map((chart) => {
-                const data = groupCount(rows, chart.groupBy)
+                const data = groupCount(rows, chart.groupBy, chart.kind)
                 return (
                   <Panel key={chart.title} title={chart.title} subtitle={chart.subtitle}>
                     {chart.kind === 'donut' ? (
                       <DonutChart data={data} title={chart.title} />
+                    ) : chart.kind === 'line' ? (
+                      <LineChart data={data} title={chart.title} />
                     ) : (
                       <BarChart data={data} />
                     )}
@@ -205,9 +277,16 @@ function ModuleView({
           <ModuleTable
             spec={spec.table}
             rows={rows}
-            readOnly={!preview}
+            readOnly={readOnly}
+            commentCounts={commentCounts}
             onStatusChange={setStatus}
             onOpen={(row) => setOpenId(row.id)}
+            onComments={(row) => setDialog({ type: 'comments', row })}
+            onTakedown={
+              spec.table.takedown ? (row) => setDialog({ type: 'takedown', row }) : undefined
+            }
+            onReveal={(row, field) => setDialog({ type: 'reveal', row, field })}
+            onViewText={(heading, text) => setDialog({ type: 'text', title: heading, text })}
             emptyTitle="No results yet – they appear after the first scan of your verified identifiers"
           />
         </div>
@@ -218,10 +297,62 @@ function ModuleView({
         columns={spec.table.columns}
         onClose={closeDrawer}
         onStatusChange={setStatus}
-        readOnly={!preview}
+        onComments={(row) => setDialog({ type: 'comments', row })}
+        onViewText={(heading, text) => setDialog({ type: 'text', title: heading, text })}
+        readOnly={readOnly}
       />
+
+      {dialog?.type === 'comments' && (
+        <CommentsDialog
+          row={dialog.row}
+          subject={subjectOf(dialog.row)}
+          activity={activity[dialog.row.id] ?? []}
+          readOnly={readOnly}
+          onAdd={(text) => addActivity(dialog.row.id, { kind: 'comment', text })}
+          onClose={closeDialog}
+        />
+      )}
+      {dialog?.type === 'takedown' && (
+        <TakedownDialog
+          row={dialog.row}
+          subject={subjectOf(dialog.row)}
+          onConfirm={(note) => {
+            addActivity(dialog.row.id, {
+              kind: 'takedown',
+              text: `Takedown requested (preview – not sent)${note ? `: ${note}` : ''}`,
+            })
+            closeDialog()
+          }}
+          onClose={closeDialog}
+        />
+      )}
+      {dialog?.type === 'text' && (
+        <TextDialog title={dialog.title} text={dialog.text} onClose={closeDialog} />
+      )}
+      {dialog?.type === 'reveal' && (
+        <RevealDialog row={dialog.row} field={dialog.field} onClose={closeDialog} />
+      )}
     </>
   )
+}
+
+type Dialog =
+  | { type: 'comments'; row: ResultRow }
+  | { type: 'takedown'; row: ResultRow }
+  | { type: 'reveal'; row: ResultRow; field: string }
+  | { type: 'text'; title: string; text: string }
+
+/** Short label for a row in dialog titles: its first identifying value (domain, IP, name…). */
+function subjectText(row: ResultRow, columns: ColumnSpec[]): string {
+  const column = columns.find(
+    (c) => c.key !== 'id' && ['domain', 'mono', 'monoStrong', 'text', 'masked'].includes(c.kind),
+  )
+  const value = column ? row[column.key] : undefined
+  return value === undefined || value === ''
+    ? 'Result'
+    : Array.isArray(value)
+      ? value.join(', ')
+      : String(value)
 }
 
 function measure(kpi: KpiSpec, rows: ResultRow[]): number {
@@ -242,7 +373,7 @@ function measure(kpi: KpiSpec, rows: ResultRow[]): number {
 
 const severityOrder = ['critical', 'high', 'medium', 'low', 'info']
 
-function groupCount(rows: ResultRow[], key: string): ChartDatum[] {
+function groupCount(rows: ResultRow[], key: string, kind: ChartSpec['kind'] = 'bar'): ChartDatum[] {
   const counts = new Map<string, number>()
   for (const row of rows) {
     const raw = row[key]
@@ -250,6 +381,7 @@ function groupCount(rows: ResultRow[], key: string): ChartDatum[] {
     for (const value of values) counts.set(value, (counts.get(value) ?? 0) + 1)
   }
   const data = [...counts.entries()].map(([name, value]) => ({ name, value }))
+  if (kind === 'line') return data.sort((a, b) => a.name.localeCompare(b.name)).slice(-14)
   return key === 'severity'
     ? data.sort((a, b) => severityOrder.indexOf(a.name) - severityOrder.indexOf(b.name))
     : data.sort((a, b) => b.value - a.value).slice(0, 8)

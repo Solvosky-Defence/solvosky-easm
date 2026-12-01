@@ -3,6 +3,8 @@ using System.Text;
 
 using SolvoSky.Easm.Domain.Catalog;
 
+using RoleMatrix = SolvoSky.Easm.Application.Workspace.Permissions;
+
 namespace SolvoSky.Easm.Infrastructure.Persistence.Seed;
 
 /// <summary>Deterministic IDs for seed rows: the same name always gives the same ID in every environment.</summary>
@@ -385,6 +387,19 @@ internal static class CatalogSeed
             CreatedAt = SeededAt,
             UpdatedAt = SeededAt,
         }).ToArray();
+
+    /// <summary>Role → permission mapping (SRS 2.2 matrix, FR-ROLE-07) from the Application's default matrix.</summary>
+    public static object[] RolePermissions() =>
+        RoleMatrix.DefaultMatrix
+            .SelectMany(entry => entry.Value.Select(code => (Role: entry.Key, Code: code)))
+            .Select(p => (object)new
+            {
+                Id = SeedId.For($"role-permission:{p.Role}:{p.Code}"),
+                p.Role,
+                PermissionCode = p.Code,
+                CreatedAt = SeededAt,
+                UpdatedAt = SeededAt,
+            }).ToArray();
 
     public static object[] PlatformSettings() =>
         new (string Key, string Value, SettingValueType Type, string Description)[]

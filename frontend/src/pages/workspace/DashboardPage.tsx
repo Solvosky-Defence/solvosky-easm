@@ -6,7 +6,7 @@ import { Button } from '../../components/ui/Button'
 import { Panel } from '../../components/ui/Panel'
 import { accentClasses, moduleAccent, moduleIcon } from '../../config/module-icons'
 import type { Accent } from '../../config/module-icons'
-import { useModuleRegistry } from '../../features/catalog/api'
+import { useMe, useWorkspaceModules } from '../../features/workspace/api'
 import { cn } from '../../lib/cn'
 import { PageHeader } from '../PageHeader'
 
@@ -21,13 +21,17 @@ const severityTiles: { label: string; accent: Accent; className: string }[] = [
 ]
 
 export function DashboardPage() {
-  const { data: modules, isPending, error, refetch } = useModuleRegistry()
+  const { data: modules, isPending, error, refetch } = useWorkspaceModules()
+  const { data: me } = useMe()
+  const organization = me?.organization
 
   return (
     <>
       <PageHeader
-        title="Security Posture"
-        description="Organisation overview · last scan: not yet run"
+        title={organization ? `${organization.name} — Security Posture` : 'Security Posture'}
+        description={[organization?.rootDomain, 'last scan: not yet run']
+          .filter(Boolean)
+          .join(' · ')}
         actions={
           <Button variant="outline" size="sm" disabled title="Reports arrive in Phase H">
             <Download className="size-4" aria-hidden="true" />

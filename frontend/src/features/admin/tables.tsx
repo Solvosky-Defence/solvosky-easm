@@ -15,7 +15,7 @@ import {
   useUsers,
 } from './api'
 import type { Activity, AdminUser, Identifier, Invitation, ListParams } from './api'
-import { apiMessage, formatDateTime } from './format'
+import { apiMessage, formatDateTime, invitationLine } from './format'
 import { InvitationDialog, ReviewIdentifierDialog, UserForm } from './forms'
 import { ConfirmModal, RowButton, Stacked, StatusBadge } from './ui'
 import { useTableState } from './use-table-state'
@@ -89,7 +89,7 @@ export function UsersTable({
           main={<StatusBadge status={USER_STATUS_LABELS[u.status]} />}
           sub={
             u.status === 'PendingInvitation' || u.status === 'SetupPending'
-              ? `Invited ${formatDateTime(u.invitationSentAt)} · ${u.invitationCount}×`
+              ? invitationLine(u)
               : u.lastSignInAt
                 ? `Last sign-in ${formatDateTime(u.lastSignInAt)}`
                 : 'Never signed in'

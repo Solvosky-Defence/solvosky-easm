@@ -91,8 +91,8 @@ const values: Record<string, (string | string[])[]> = {
     'Permissions-Policy',
   ],
   impact: [
-    'Allows cross-site scripting to load external scripts',
-    'Browsers may connect over plain HTTP',
+    'Without a Content-Security-Policy, injected scripts can load from any origin and run in the page, which turns a small XSS bug into account takeover',
+    'Without Strict-Transport-Security, the first visit can be downgraded to plain HTTP and session cookies can be read on shared networks',
     'Page can be framed for clickjacking',
     'MIME sniffing can change content type',
     'Full URLs leak to other sites',
@@ -235,6 +235,24 @@ const values: Record<string, (string | string[])[]> = {
     ['Name', 'Address', 'Phone'],
   ],
   source: ['Stealer log batch', 'Paste site', 'Forum dump', 'Marketplace listing'],
+  note: [
+    'Public API gateway · HTTPS + HSTS enforced',
+    'Remote access portal · login page exposed',
+    'Mail web client · TLS 1.2 only',
+    'Pre-production site · basic auth missing',
+    'Developer build server',
+    'Customer portal · behind CDN',
+    'Static assets · CDN edge',
+    'User acceptance test environment',
+  ],
+  url: [
+    'https://social.example.com/example_support',
+    'https://apps.example.net/details?id=example.clone',
+    'https://login-example.com/signin',
+    'https://code.example.org/example-team/internal-api',
+    'https://news.example.com/example-expands-services',
+    'https://forum.example.net/t/example-support-scam',
+  ],
   title: [
     'Exposed service on public IP',
     'Weak TLS configuration',
@@ -246,7 +264,7 @@ const values: Record<string, (string | string[])[]> = {
 /** Builds 12 fictional rows for a view (stable across renders). */
 export function buildSampleRows(spec: ModuleViewSpec): ResultRow[] {
   const keys = new Set<string>([
-    ...spec.table.columns.map((c) => c.key),
+    ...spec.table.columns.flatMap((c) => (c.subKey ? [c.key, c.subKey] : [c.key])),
     ...spec.charts.map((c) => c.groupBy),
     ...spec.kpis.flatMap((k) =>
       k.measure.type === 'distinct' || k.measure.type === 'where' ? [k.measure.key] : [],

@@ -13,8 +13,9 @@ import { useState } from 'react'
 import { Outlet, useLocation } from 'react-router'
 import { LoadingState } from '../components/feedback/States'
 import { moduleAccent, moduleIcon } from '../config/module-icons'
-import { useModuleRegistry } from '../features/catalog/api'
 import type { CatalogStatus, ModuleDefinition } from '../features/catalog/api'
+import { allowedItems, organisationStatus, PERMISSIONS } from '../features/workspace/access'
+import { useMe, useWorkspaceModules } from '../features/workspace/api'
 import { describeError } from '../lib/api/errors'
 import { AppHeader } from './AppHeader'
 import { NavGroup, NavItemLink, NavSection, SidebarShell, SubNavLink } from './Sidebar'
@@ -25,19 +26,51 @@ const overviewItems: NavItem[] = [
   { to: '/app/findings', label: 'Findings', icon: ShieldAlert, accent: 'critical' },
 ]
 
-// Operations pages are fixed product pages (not catalogue modules). Visibility per permission comes in Phase B/D.
-const operationsItems: NavItem[] = [
-  { to: '/app/ops/watch-list', label: 'Watch List', icon: ListChecks, accent: 'cyan' },
-  { to: '/app/ops/users', label: 'Users', icon: Users, accent: 'emerald' },
-  { to: '/app/ops/reports', label: 'Reports', icon: FileText, accent: 'violet' },
-  { to: '/app/ops/takedowns', label: 'Takedown Requests', icon: Gavel, accent: 'primary' },
+// Operations pages are fixed product pages (not catalogue modules). Each is shown only with its permission
+// from GET /me (FR-ROLE-06); the API checks the permission again on every request.
+const operationsItems: (NavItem & { permission?: string })[] = [
+  {
+    to: '/app/ops/watch-list',
+    label: 'Watch List',
+    icon: ListChecks,
+    accent: 'cyan',
+    permission: PERMISSIONS.watchListView,
+  },
+  {
+    to: '/app/ops/users',
+    label: 'Users',
+    icon: Users,
+    accent: 'emerald',
+    permission: PERMISSIONS.usersAnalystCreate,
+  },
+  {
+    to: '/app/ops/reports',
+    label: 'Reports',
+    icon: FileText,
+    accent: 'violet',
+    permission: PERMISSIONS.reportsGenerate,
+  },
+  {
+    to: '/app/ops/takedowns',
+    label: 'Takedown Requests',
+    icon: Gavel,
+    accent: 'primary',
+    permission: PERMISSIONS.takedownsCreate,
+  },
   {
     to: '/app/ops/power-of-attorney',
     label: 'Power of Attorney',
     icon: FileSignature,
     accent: 'high',
+    permission: PERMISSIONS.poaUpload,
   },
-  { to: '/app/ops/audit-log', label: 'Audit Log', icon: ScrollText, accent: 'amber' },
+  {
+    to: '/app/ops/audit-log',
+    label: 'Audit Log',
+    icon: ScrollText,
+    accent: 'amber',
+    permission: PERMISSIONS.auditView,
+  },
   { to: '/app/ops/settings', label: 'Settings', icon: Settings, accent: 'muted' },
 ]
 
@@ -52,9 +85,13 @@ function activeModuleKey(pathname: string): string | undefined {
   return match?.[1]
 }
 
-/** Organisation workspace layout (SRS 5, FR-UI-04/05). The module menu is built from the API registry. */
+/**
+ * Organisation workspace layout (SRS 5, FR-UI-04/05). The module menu shows only the organisation's subscribed
+ * modules (GET /workspace/modules); operations pages follow the user's permissions (GET /me).
+ */
 export function WorkspaceLayout() {
-  const { data: modules, isPending, error } = useModuleRegistry()
+  const { data: modules, isPending, error } = useWorkspaceModules()
+  const { data: me } = useMe()
   const { pathname } = useLocation()
   const currentModule = activeModuleKey(pathname)
 
@@ -96,14 +133,17 @@ export function WorkspaceLayout() {
         </NavSection>
 
         <NavSection title="Operations">
-          {operationsItems.map((item) => (
+          {allowedItems(operationsItems, me).map((item) => (
             <NavItemLink key={item.to} item={item} />
           ))}
         </NavSection>
       </SidebarShell>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <AppHeader context="Organisation workspace" status="Real-time monitoring" />
+        <AppHeader
+          context={me?.organization?.name ?? 'Organisation workspace'}
+          status={organisationStatus(me)}
+        />
         <main className="min-w-0 flex-1 overflow-y-auto px-6 py-5">
           <Outlet />
         </main>
