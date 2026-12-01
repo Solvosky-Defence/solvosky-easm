@@ -28,6 +28,27 @@ Several API instances can run at once: each row is claimed with `FOR UPDATE SKIP
 `Email:Enabled = false` keeps the original flow: the temporary password is shown once in the CPanel and the
 Super Admin hands it over. Automated tests run this way unless they switch e-mail on.
 
+## Password reset ("Forgot password?")
+
+Customer accounts (Org Admin, Analyst) that are **Active** can reset their own password from `/login` →
+*Forgot password?* → `/forgot-password`:
+
+1. The person enters their email and passes the CAPTCHA. The API **always** answers with the same message, whether or
+   not the address exists, so nobody can test which emails have accounts.
+2. For an active account the API queues a `PasswordReset` e-mail (max **3 per account per hour**). The sender creates a
+   256-bit random token at sending time, stores **only its SHA-256 hash** (`identity.password_reset_tokens`), and
+   e-mails the link `…/reset-password#token=…`. The token sits in the URL *fragment*, so it is never sent to a server or
+   leaked through the Referer header; the page removes it from the address bar at once.
+3. The link works **once**, for **30 minutes**. A newer link makes older ones useless.
+4. Saving the new password checks the full password policy, **ends every session** on every device and lifts a
+   temporary sign-in block. It does **not** sign in, and it does **not** change the authenticator: the next sign-in
+   needs the new password **and** the 6-digit code.
+5. Audit entries: `user.password-reset-requested`, `user.password-reset-emailed`, `user.password-reset` – never the
+   token or the password.
+
+Super Admin passwords are not reset by e-mail (the CPanel has no self-service reset); the operator handles them.
+With e-mail switched off, reset requests are accepted but nothing is sent (the API logs a warning).
+
 ## Settings (section `Email`)
 
 | Setting | Default | Notes |

@@ -23,6 +23,20 @@ export const router = createBrowserRouter([
         lazy: () =>
           import('../pages/auth/LoginPage').then((m) => ({ Component: m.AdminLoginPage })),
       },
+      {
+        path: '/forgot-password',
+        lazy: () =>
+          import('../pages/auth/PasswordResetPages').then((m) => ({
+            Component: m.ForgotPasswordPage,
+          })),
+      },
+      {
+        path: '/reset-password',
+        lazy: () =>
+          import('../pages/auth/PasswordResetPages').then((m) => ({
+            Component: m.ResetPasswordPage,
+          })),
+      },
     ],
   },
   {

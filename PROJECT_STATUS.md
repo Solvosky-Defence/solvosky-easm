@@ -93,6 +93,14 @@ https://github.com/Solvosky-Defence/solvosky-easm
   - `Email:Enabled=false` keeps the manual flow unchanged
   - Tests: `EmailDeliveryTests`, `InvitationEmailTests`, `EmailMessageTests`, `AdminHandlerTests.EmailOn_*`, `InvitationDialog.test`, `format.test` (`invitationLine`)
 
+- **B7 – password reset** (2026-12-01, needs migration `PasswordReset`) – docs/email.md "Password reset":
+  - `POST /api/v1/auth/password/forgot` (CAPTCHA, always 202 with the same message, max 3 e-mails per account per hour) and `POST /api/v1/auth/password/reset` (single-use 30-minute token, password policy, ends all sessions, lifts sign-in block, keeps MFA)
+  - Token created by the e-mail sender at sending time; only its SHA-256 hash stored (`identity.password_reset_tokens`); link carries it in the URL fragment
+  - Branded reset e-mail; both e-mails now share `EmailDesign`
+  - Frontend: `/forgot-password`, `/reset-password` (token removed from the address bar), "Forgot password?" on the customer login; shared form parts in `pages/auth/auth-ui.tsx` / `auth-helpers.ts`
+  - Customer accounts only; Super Admins are reset by the operator
+  - Tests: `PasswordResetTests` (token, user rules, e-mail), `EmailDeliveryTests.ForgotPassword_*` (end to end: single use, newest link only, rate limit, no enumeration, sessions end, no secrets in audit), `PasswordResetPages.test.tsx`
+
 ## Next tasks (close Phase A → M1)
 1. Generate + apply migration `CatalogColumnDefinitions`; `dotnet build -c Release`, `dotnet test`, `dotnet format`
 2. Frontend: `npm run lint`, `npm run build`, `npm test`
