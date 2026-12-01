@@ -100,6 +100,14 @@ public static class DependencyInjection
         services.AddScoped<ListWatchListHandler>();
         services.AddScoped<GetWatchListItemHandler>();
 
+        // Team management for Org Admins (reuses the CPanel user use cases registered by AddAdminPanel).
+        services.AddScoped<TeamGuard>();
+        services.AddScoped<ListTeamHandler>();
+        services.AddScoped<InviteAnalystHandler>();
+        services.AddScoped<RenameTeamMemberHandler>();
+        services.AddScoped<ResendTeamInvitationHandler>();
+        services.AddScoped<SetTeamMemberSuspendedHandler>();
+
         return services;
     }
 }
