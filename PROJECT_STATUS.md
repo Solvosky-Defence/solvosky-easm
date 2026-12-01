@@ -101,6 +101,13 @@ https://github.com/Solvosky-Defence/solvosky-easm
   - Customer accounts only; Super Admins are reset by the operator
   - Tests: `PasswordResetTests` (token, user rules, e-mail), `EmailDeliveryTests.ForgotPassword_*` (end to end: single use, newest link only, rate limit, no enumeration, sessions end, no secrets in audit), `PasswordResetPages.test.tsx`
 
+- **Team management for Org Admins** (2026-12-01, spec 2.2, FR-AUTH-12/14) – no migration:
+  - `GET/POST /api/v1/team`, `PUT /team/{id}`, `POST /team/{id}/suspend|reactivate|resend-invitation`; permissions `users.manage` / `users.analyst.create` (Analysts: 403)
+  - Organisation from the token only; role always Analyst (body ignored); other organisations' users 404; Org Admin accounts and the own account cannot be changed (403 `analysts_only`)
+  - Reuses the CPanel use cases: seat allowance, invitation e-mails, resend limit, audit with the Org Admin as actor
+  - Frontend: `/app/ops/users` (Users page): invite Analyst, rename, suspend/reactivate, resend; e-mail delivery status
+  - Tests: `TeamApiTests` (isolation, mass assignment, permissions, suspend ends sessions), `TeamPage.test.tsx`
+
 ## Next tasks (close Phase A → M1)
 1. Generate + apply migration `CatalogColumnDefinitions`; `dotnet build -c Release`, `dotnet test`, `dotnet format`
 2. Frontend: `npm run lint`, `npm run build`, `npm test`

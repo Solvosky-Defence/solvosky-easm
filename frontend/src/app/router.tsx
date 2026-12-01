@@ -66,6 +66,10 @@ export const router = createBrowserRouter([
           import('../pages/workspace/ModulePage').then((m) => ({ Component: m.ModulePage })),
       },
       {
+        path: 'ops/users',
+        lazy: () => import('../pages/workspace/TeamPage').then((m) => ({ Component: m.TeamPage })),
+      },
+      {
         path: 'ops/:pageKey',
         lazy: () =>
           import('../pages/workspace/PlaceholderPages').then((m) => ({
