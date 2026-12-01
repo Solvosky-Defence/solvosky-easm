@@ -13,8 +13,11 @@ public enum EmailKind
     /// <summary>"Forgot password" link (30 minutes, single use) for an active account.</summary>
     PasswordReset,
 
-    /// <summary>Notice that an administrator reset the user's authenticator (no secret inside).</summary>
+    /// <summary>Notice that the user's authenticator was reset (no secret inside).</summary>
     MfaReset,
+
+    /// <summary>One-time code to set up a new authenticator after losing the old one (10 minutes, single use).</summary>
+    MfaEmailCode,
 }
 
 public enum EmailStatus

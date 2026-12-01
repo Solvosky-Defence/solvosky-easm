@@ -65,6 +65,8 @@ public sealed class EasmDbContext(DbContextOptions<EasmDbContext> options, ICurr
 
     public DbSet<PasswordResetToken> PasswordResetTokens => Set<PasswordResetToken>();
 
+    public DbSet<EmailOtp> EmailOtps => Set<EmailOtp>();
+
     public DbSet<EmailMessage> EmailMessages => Set<EmailMessage>();
 
     /// <summary>ASP.NET Core Data Protection key ring (encrypts MFA secrets and step tokens).</summary>

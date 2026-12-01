@@ -72,6 +72,32 @@ public sealed class AuthController(IOptions<CorsSettings> cors) : ApiControllerB
         WriteSession(await handler.HandleAsync(
             new MfaSignInCommand(request.StepToken, request.Code, request.RecoveryCode, Client()), cancellationToken));
 
+    /// <summary>
+    /// "Lost your authenticator?" step 1: after the password was accepted, sends a one-time code to the account's
+    /// e-mail (customer accounts; at most 3 per hour). Also used to send a new code.
+    /// </summary>
+    [HttpPost("mfa/lost")]
+    [AllowAnonymous]
+    [EndpointSummary("Lost authenticator: e-mail a one-time code")]
+    [ProducesResponseType<LostAuthenticatorChallenge>(StatusCodes.Status200OK)]
+    public Task<LostAuthenticatorChallenge> RequestLostAuthenticatorCode(
+        [FromBody] StepRequest request,
+        [FromServices] RequestLostAuthenticatorCodeHandler handler,
+        CancellationToken cancellationToken) =>
+        handler.HandleAsync(request.StepToken, cancellationToken);
+
+    /// <summary>"Lost your authenticator?" step 2: the e-mailed code; continues with setting up a new authenticator.</summary>
+    [HttpPost("mfa/lost/verify")]
+    [AllowAnonymous]
+    [EndpointSummary("Lost authenticator: verify the e-mailed code, then set up a new authenticator")]
+    [ProducesResponseType<SignInResponse>(StatusCodes.Status200OK)]
+    public async Task<SignInResponse> VerifyLostAuthenticatorCode(
+        [FromBody] MfaConfirmRequest request,
+        [FromServices] VerifyLostAuthenticatorCodeHandler handler,
+        CancellationToken cancellationToken) =>
+        ToResponse(SignInOutcome.Continue(await handler.HandleAsync(
+            new VerifyLostAuthenticatorCodeCommand(request.StepToken, request.Code), cancellationToken)));
+
     /// <summary>Activation: set the permanent password (restricted activation session).</summary>
     [HttpPost("activation/password")]
     [AllowAnonymous]

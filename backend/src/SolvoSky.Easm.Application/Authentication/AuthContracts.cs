@@ -82,6 +82,9 @@ public enum StepPurpose
 
     /// <summary>Restricted activation session: only set password / enrol MFA.</summary>
     Activation,
+
+    /// <summary>Lost authenticator: password accepted, waiting for the one-time code sent by e-mail.</summary>
+    MfaRecovery,
 }
 
 public sealed record StepToken(StepPurpose Purpose, Guid UserId, LoginSurface Surface, string SecurityStamp);
@@ -153,6 +156,9 @@ public interface IAuthStore
     Task ReplaceRecoveryCodesAsync(Guid userId, IEnumerable<RecoveryCode> codes, CancellationToken cancellationToken);
 
     Task<RecoveryCode?> FindUnusedRecoveryCodeAsync(Guid userId, string codeHash, CancellationToken cancellationToken);
+
+    /// <summary>The newest e-mailed one-time code of the user, or null.</summary>
+    Task<EmailOtp?> FindLatestEmailOtpAsync(Guid userId, CancellationToken cancellationToken);
 
     Task<PasswordResetToken?> FindPasswordResetTokenAsync(string tokenHash, CancellationToken cancellationToken);
 

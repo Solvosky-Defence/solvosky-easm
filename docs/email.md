@@ -49,6 +49,21 @@ Customer accounts (Org Admin, Analyst) that are **Active** can reset their own p
 Super Admin passwords are not reset by e-mail (the CPanel has no self-service reset); the operator handles them.
 With e-mail switched off, reset requests are accepted but nothing is sent (the API logs a warning).
 
+## Lost authenticator ("No recovery codes? Get a code by email")
+
+On the customer sign-in, after the password, the authenticator screen offers *Get a code by email*:
+
+1. A 6-digit code is e-mailed (created by the sender at sending time; only a hash bound to the user is stored in
+   `identity.email_otps`). Valid **10 minutes**, **once**, **5 wrong tries**, only the **newest** code works,
+   at most **3 codes per account per hour**. The address is shown masked (`pr*****@gmail.com`). The e-mail has no link.
+2. The correct code removes the old authenticator and unused recovery codes, **ends every session**, and the person
+   sets up a new authenticator immediately (new QR code + new recovery codes).
+3. A security-notice e-mail tells the person what happened ("If this was not you…").
+
+Customer accounts only; Super Admin authenticators are reset by the operator. Requires e-mail to be switched on.
+Product decision (2026-12-01): self-service instead of an administrator reset. Accepted risk: someone who has both
+the password and access to the mailbox can replace the authenticator.
+
 ## Settings (section `Email`)
 
 | Setting | Default | Notes |

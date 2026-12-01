@@ -19,12 +19,15 @@ import { Button } from '../../components/ui/Button'
 import {
   beginMfaEnrolment,
   confirmMfaEnrolment,
+  requestLostAuthenticatorCode,
   setInitialPassword,
   signInWithPassword,
+  verifyLostAuthenticatorCode,
   verifyMfa,
 } from '../../features/auth/api'
 import type {
   LoginSurface,
+  LostAuthenticatorChallenge,
   MfaEnrolment,
   SessionResponse,
   StepResult,
@@ -39,6 +42,7 @@ import { ErrorBox, Field, IconInput, NewPasswordFields, SubmitButton } from './a
 type Step =
   | { kind: 'credentials' }
   | { kind: 'mfa'; stepToken: string }
+  | { kind: 'lostAuthenticator'; stepToken: string }
   | { kind: 'setPassword'; stepToken: string }
   | { kind: 'enrolMfa'; stepToken: string }
   | { kind: 'recoveryCodes'; session: SessionResponse }
@@ -113,7 +117,19 @@ export function LoginPage({ surface }: { surface: LoginSurface }) {
 
       {step.kind === 'credentials' && <CredentialsStep surface={surface} onStep={onStep} />}
       {step.kind === 'mfa' && (
-        <MfaStep stepToken={step.stepToken} onDone={finish} onRestart={restart} />
+        <MfaStep
+          stepToken={step.stepToken}
+          onDone={finish}
+          onRestart={restart}
+          onLost={
+            surface === 'Customer'
+              ? () => setStep({ kind: 'lostAuthenticator', stepToken: step.stepToken })
+              : undefined
+          }
+        />
+      )}
+      {step.kind === 'lostAuthenticator' && (
+        <LostAuthenticatorStep stepToken={step.stepToken} onStep={onStep} onRestart={restart} />
       )}
       {step.kind === 'setPassword' && (
         <SetPasswordStep stepToken={step.stepToken} onStep={onStep} onRestart={restart} />
@@ -138,6 +154,7 @@ export function LoginPage({ surface }: { surface: LoginSurface }) {
 const TITLES: Record<Step['kind'], string> = {
   credentials: 'Sign in',
   mfa: 'Two-step verification',
+  lostAuthenticator: 'Lost your authenticator?',
   setPassword: 'Create your password',
   enrolMfa: 'Set up your authenticator',
   recoveryCodes: 'Save your recovery codes',
@@ -297,10 +314,13 @@ function MfaStep({
   stepToken,
   onDone,
   onRestart,
+  onLost,
 }: {
   stepToken: string
   onDone: (s: SessionResponse) => void
   onRestart: () => void
+  /** Customer sign-in only: switch to "get a code by email". */
+  onLost?: () => void
 }) {
   const [useRecovery, setUseRecovery] = useState(false)
   const [code, setCode] = useState('')
@@ -362,6 +382,120 @@ function MfaStep({
         }}
       >
         {useRecovery ? 'Use the authenticator app instead' : 'Lost your phone? Use a recovery code'}
+      </button>
+      {onLost && (
+        <button
+          type="button"
+          className="w-full text-center text-xs text-primary hover:underline"
+          onClick={onLost}
+        >
+          No recovery codes? Get a code by email
+        </button>
+      )}
+    </form>
+  )
+}
+
+/**
+ * "Lost your authenticator?" (customer accounts): a one-time code goes to the account's email; after entering it the
+ * old authenticator is removed, every other session ends and the person sets up a new authenticator straight away.
+ */
+function LostAuthenticatorStep({
+  stepToken,
+  onStep,
+  onRestart,
+}: {
+  stepToken: string
+  onStep: (r: StepResult) => void
+  onRestart: () => void
+}) {
+  const [challenge, setChallenge] = useState<LostAuthenticatorChallenge | null>(null)
+  const [code, setCode] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [resent, setResent] = useState(false)
+
+  async function send() {
+    setBusy(true)
+    setError(null)
+    try {
+      setChallenge(await requestLostAuthenticatorCode(challenge?.stepToken ?? stepToken))
+      setResent(challenge !== null)
+      setCode('')
+    } catch (err) {
+      if (isExpiredStep(err)) return onRestart()
+      setError(messageFor(err))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function verify(event: FormEvent) {
+    event.preventDefault()
+    if (!challenge) return
+    setBusy(true)
+    setError(null)
+    try {
+      onStep(await verifyLostAuthenticatorCode({ stepToken: challenge.stepToken, code }))
+    } catch (err) {
+      if (isExpiredStep(err)) return onRestart()
+      setError(messageFor(err))
+      setCode('')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  if (!challenge) {
+    return (
+      <div className="space-y-4">
+        <p className="text-sm text-muted-foreground">
+          We will email a 6-digit code to the address you sign in with. After you enter it, you set
+          up a new authenticator app.
+        </p>
+        <ul className="list-disc space-y-1 pl-5 text-xs text-muted-foreground">
+          <li>Your old authenticator and recovery codes stop working.</li>
+          <li>You are signed out on every other device.</li>
+        </ul>
+        <ErrorBox message={error} />
+        <button
+          type="button"
+          onClick={() => void send()}
+          disabled={busy}
+          className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-b from-[#e8262e] to-[#b3121a] text-[16px] font-semibold text-white disabled:opacity-55"
+        >
+          {busy ? 'Sending…' : 'Email me a code'}
+        </button>
+        <button
+          type="button"
+          className="w-full text-center text-xs text-primary hover:underline"
+          onClick={onRestart}
+        >
+          Back to sign in
+        </button>
+      </div>
+    )
+  }
+
+  return (
+    <form className="space-y-4" onSubmit={verify}>
+      <p className="text-sm text-muted-foreground">
+        {resent ? 'A new code was sent to ' : 'We sent a code to '}
+        <strong className="text-foreground">{challenge.maskedEmail}</strong>. It is valid for 10
+        minutes and may take a moment to arrive – check your spam folder too.
+      </p>
+      <CodeInput value={code} onChange={setCode} autoFocus />
+      <ErrorBox message={error} />
+      <SubmitButton busy={busy} disabled={code.length !== 6}>
+        Verify and set up new authenticator
+      </SubmitButton>
+      <button
+        type="button"
+        className="w-full text-center text-xs text-primary hover:underline disabled:opacity-50"
+        disabled={busy}
+        onClick={() => void send()}
+      >
+        Send a new code
       </button>
     </form>
   )
@@ -528,8 +662,8 @@ function RecoveryCodesStep({ codes, onContinue }: { codes: string[]; onContinue:
         Your account is active and protected with two-step verification.
       </p>
       <p className="text-sm text-muted-foreground">
-        If you lose your phone, these codes are the only way to sign in without an administrator.
-        They are shown
+        If you lose your phone, sign in with one of these codes (or get a code by email). They are
+        shown
         <strong className="text-foreground"> only this once</strong>.
       </p>
 
