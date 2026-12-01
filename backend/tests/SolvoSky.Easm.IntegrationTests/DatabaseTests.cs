@@ -52,7 +52,9 @@ public sealed class DatabaseTests(PostgresApiFactory factory) : IClassFixture<Po
     [Fact]
     public async Task CatalogModules_ReturnsVisibleModulesInOrderWithoutHiddenOnes()
     {
-        using var client = factory.CreateClient();
+        // The registry is no longer anonymous (B9): any signed-in user may read it.
+        await using var app = TestAccounts.NoMfa(factory);
+        using var client = TestAccounts.Client(app, await TestAccounts.SuperAdminTokenAsync(factory, app));
 
         using var response = await client.GetAsync("/api/v1/catalog/modules");
 
@@ -85,7 +87,9 @@ public sealed class DatabaseTests(PostgresApiFactory factory) : IClassFixture<Po
     [Fact]
     public async Task CatalogModules_ReturnsColumnsInDisplayOrder()
     {
-        using var client = factory.CreateClient();
+        // The registry is no longer anonymous (B9): any signed-in user may read it.
+        await using var app = TestAccounts.NoMfa(factory);
+        using var client = TestAccounts.Client(app, await TestAccounts.SuperAdminTokenAsync(factory, app));
 
         using var json = JsonDocument.Parse(await client.GetStringAsync("/api/v1/catalog/modules"));
         var openPorts = json.RootElement.EnumerateArray()
@@ -106,7 +110,9 @@ public sealed class DatabaseTests(PostgresApiFactory factory) : IClassFixture<Po
     [Fact]
     public async Task CatalogModules_SecondCallIsServedConsistently()
     {
-        using var client = factory.CreateClient();
+        // The registry is no longer anonymous (B9): any signed-in user may read it.
+        await using var app = TestAccounts.NoMfa(factory);
+        using var client = TestAccounts.Client(app, await TestAccounts.SuperAdminTokenAsync(factory, app));
 
         var first = await client.GetStringAsync("/api/v1/catalog/modules");
         var second = await client.GetStringAsync("/api/v1/catalog/modules");

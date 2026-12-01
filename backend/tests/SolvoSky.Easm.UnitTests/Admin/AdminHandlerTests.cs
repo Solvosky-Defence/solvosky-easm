@@ -7,8 +7,10 @@ using SolvoSky.Easm.Application.Common.Exceptions;
 using SolvoSky.Easm.Application.Common.Security;
 using SolvoSky.Easm.Application.Common.Time;
 using SolvoSky.Easm.Application.Identity;
+using SolvoSky.Easm.Application.Notifications;
 using SolvoSky.Easm.Domain.Audit;
 using SolvoSky.Easm.Domain.Identity;
+using SolvoSky.Easm.Domain.Notifications;
 using SolvoSky.Easm.Domain.Operations;
 using SolvoSky.Easm.Domain.Scanning;
 using SolvoSky.Easm.Domain.Scope;
@@ -30,11 +32,12 @@ public sealed class AdminHandlerTests
     private readonly FakeAdminStore _store = new();
     private readonly AdminContext _context;
     private readonly UserInvitations _invitations;
+    private readonly FakeEmailOutbox _outbox = new();
 
     public AdminHandlerTests()
     {
         _context = new AdminContext(new FakeCurrentUser(AdminId), new FixedClock(Now), _store);
-        _invitations = new UserInvitations(_store, new FakeHasher(), new FakeSettings(), _context);
+        _invitations = new UserInvitations(_store, new FakeHasher(), new FakeSettings(), _context, _outbox);
     }
 
     private Organization AddOrganization(string name = "Acme", Allowances? allowances = null, SubscriptionTerm term = SubscriptionTerm.OneYear)
@@ -83,7 +86,7 @@ public sealed class AdminHandlerTests
         admin.Email.ShouldBe("priya@example.com");
         admin.Role.ShouldBe(UserRole.OrgAdmin);
         admin.Status.ShouldBe(UserStatus.PendingInvitation);
-        var temporaryPassword = result.FirstAdmin.ShouldNotBeNull().TemporaryPassword;
+        var temporaryPassword = result.FirstAdmin.ShouldNotBeNull().TemporaryPassword.ShouldNotBeNull();
         admin.InvitationPasswordHash.ShouldBe($"hash:{temporaryPassword}"); // only the hash is stored
 
         _store.Audit.Select(a => a.Action).ShouldBe(new[] { "organization.created", "user.invited" });
@@ -263,7 +266,8 @@ public sealed class AdminHandlerTests
         var handler = new CreateUserHandler(_store, _invitations);
 
         var invitation = await handler.HandleAsync(new CreateUserRequest(organization.Id, "Analyst One", "one@example.com", UserRole.Analyst), default);
-        invitation.TemporaryPassword.Length.ShouldBe(TemporaryPassword.Length);
+        invitation.TemporaryPassword.ShouldNotBeNull().Length.ShouldBe(TemporaryPassword.Length);
+        invitation.EmailQueued.ShouldBeFalse();
         invitation.Reference.ShouldNotBeNull();
 
         (await Should.ThrowAsync<ConflictException>(() => handler.HandleAsync(new CreateUserRequest(organization.Id, "Again", "ONE@example.com", UserRole.OrgAdmin), default)))
@@ -291,7 +295,7 @@ public sealed class AdminHandlerTests
     {
         var organization = AddOrganization();
         var first = await new CreateUserHandler(_store, _invitations).HandleAsync(new CreateUserRequest(organization.Id, "First", "first@example.com", UserRole.OrgAdmin), default);
-        var handler = new ResendInvitationHandler(_store, _invitations, _context);
+        var handler = new ResendInvitationHandler(_store, _invitations, _context, _outbox);
 
         var second = await handler.HandleAsync(first.UserId, default);
         second.TemporaryPassword.ShouldNotBe(first.TemporaryPassword);
@@ -302,6 +306,46 @@ public sealed class AdminHandlerTests
         user.SetPassword("own-password-hash", Now);
         user.ActivateWithoutMfa();
         (await Should.ThrowAsync<BusinessRuleException>(() => handler.HandleAsync(first.UserId, default))).Code.ShouldBe("invitation_not_possible");
+    }
+
+    [Fact]
+    public async Task EmailOn_InviteQueuesAnEmail_AndNeverReturnsOrStoresAPassword()
+    {
+        _outbox.Enabled = true;
+        var organization = AddOrganization();
+
+        var invitation = await new CreateUserHandler(_store, _invitations)
+            .HandleAsync(new CreateUserRequest(organization.Id, "Mail User", "mail@example.com", UserRole.Analyst), default);
+
+        invitation.EmailQueued.ShouldBeTrue();
+        invitation.TemporaryPassword.ShouldBeNull();
+        invitation.ExpiresAt.ShouldBeNull();
+        var user = _store.Users.Single();
+        user.Status.ShouldBe(UserStatus.PendingInvitation);
+        user.InvitationPasswordHash.ShouldBeNull(); // created by the sender at e-mail time
+        _outbox.Queued.ShouldBe(new[] { (EmailKind.Invitation, user.Id, (Guid?)organization.Id) });
+    }
+
+    [Fact]
+    public async Task EmailOn_ResendRevokesTheOldPassword_CancelsOpenMails_AndIsRateLimited()
+    {
+        var organization = AddOrganization();
+        var first = await new CreateUserHandler(_store, _invitations)
+            .HandleAsync(new CreateUserRequest(organization.Id, "First", "first@example.com", UserRole.OrgAdmin), default);
+        _store.Users.Single().InvitationPasswordHash.ShouldNotBeNull(); // issued while e-mail was off
+
+        _outbox.Enabled = true;
+        var handler = new ResendInvitationHandler(_store, _invitations, _context, _outbox);
+        var resent = await handler.HandleAsync(first.UserId, default);
+
+        resent.EmailQueued.ShouldBeTrue();
+        resent.TemporaryPassword.ShouldBeNull();
+        _store.Users.Single().InvitationPasswordHash.ShouldBeNull(); // the old temporary password no longer works
+        _outbox.Cancelled.ShouldBe(new[] { first.UserId });
+        _outbox.Queued.Single().Kind.ShouldBe(EmailKind.CredentialResend);
+
+        _outbox.RecentCount = UserInvitations.MaxEmailsPerDay;
+        (await Should.ThrowAsync<BusinessRuleException>(() => handler.HandleAsync(first.UserId, default))).Code.ShouldBe("invitation_rate_limited");
     }
 
     [Fact]
@@ -386,6 +430,28 @@ public sealed class AdminHandlerTests
     private sealed class FixedClock(DateTimeOffset now) : IClock
     {
         public DateTimeOffset UtcNow => now;
+    }
+
+    private sealed class FakeEmailOutbox : IEmailOutbox
+    {
+        public bool Enabled { get; set; }
+
+        public int RecentCount { get; set; }
+
+        public List<(EmailKind Kind, Guid UserId, Guid? OrganizationId)> Queued { get; } = [];
+
+        public List<Guid> Cancelled { get; } = [];
+
+        public void Queue(EmailKind kind, Guid userId, Guid? organizationId) => Queued.Add((kind, userId, organizationId));
+
+        public Task CancelOpenAsync(Guid userId, string reason, CancellationToken cancellationToken)
+        {
+            Cancelled.Add(userId);
+            return Task.CompletedTask;
+        }
+
+        public Task<int> CountQueuedSinceAsync(Guid userId, DateTimeOffset since, CancellationToken cancellationToken) =>
+            Task.FromResult(RecentCount);
     }
 
     private sealed class FakeHasher : IPasswordHasher

@@ -6,6 +6,7 @@ using SolvoSky.Easm.Application.Admin;
 using SolvoSky.Easm.Application.Common.Paging;
 using SolvoSky.Easm.Domain.Audit;
 using SolvoSky.Easm.Domain.Identity;
+using SolvoSky.Easm.Domain.Notifications;
 using SolvoSky.Easm.Domain.Operations;
 using SolvoSky.Easm.Domain.Scope;
 using SolvoSky.Easm.Domain.Tenancy;
@@ -448,7 +449,9 @@ internal sealed class AdminQueries(EasmDbContext db, AdminReferenceData referenc
             u.InvitationCount,
             u.LastSignInAt,
             u.MfaEnabledAt != null,
-            u.CreatedAt);
+            u.CreatedAt,
+            db.EmailMessages.Where(m => m.UserId == u.Id).OrderByDescending(m => m.CreatedAt).Select(m => (EmailStatus?)m.Status).FirstOrDefault(),
+            db.EmailMessages.Where(m => m.UserId == u.Id).OrderByDescending(m => m.CreatedAt).Select(m => m.LastError).FirstOrDefault());
 
     private Expression<Func<Identifier, IdentifierDto>> IdentifierRow() =>
         i => new IdentifierDto(

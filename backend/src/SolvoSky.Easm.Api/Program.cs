@@ -26,8 +26,10 @@ try
         .AddApiSettings(builder.Environment)
         .AddApplication()
         .AddAdminPanel()
+        .AddWorkspace()
         .AddApiAuthentication() // before Infrastructure: replaces its anonymous ICurrentUser/ICurrentOrganization
         .AddInfrastructure(builder.Configuration, builder.Environment.EnvironmentName)
+        .AddEmailDelivery(builder.Configuration)
         .AddApiProblemDetails()
         .AddApiControllers()
         .AddApiVersioningAndDocs()

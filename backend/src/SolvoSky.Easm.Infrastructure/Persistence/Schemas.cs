@@ -11,4 +11,5 @@ internal static class Schemas
     public const string Results = "results";
     public const string Operations = "operations";
     public const string Audit = "audit";
+    public const string Notifications = "notifications";
 }

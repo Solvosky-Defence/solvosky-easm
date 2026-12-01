@@ -155,3 +155,73 @@ export function BarChart({ data }: { data: ChartDatum[] }) {
     </ul>
   )
 }
+
+/**
+ * Line over ordered points (e.g. findings detected per day). Points are labelled below the axis and
+ * every value is also in the SVG title, so the numbers can be read without the line.
+ */
+export function LineChart({ data, title }: { data: ChartDatum[]; title: string }) {
+  const max = Math.max(0, ...data.map((d) => d.value))
+  if (data.length === 0 || max === 0) return <NoData />
+
+  const width = 320
+  const height = 140
+  const padX = 18
+  const padTop = 14
+  const padBottom = 26
+  const plotH = height - padTop - padBottom
+  const step = data.length > 1 ? (width - padX * 2) / (data.length - 1) : 0
+  const points = data.map((d, i) => ({
+    ...d,
+    x: data.length > 1 ? padX + i * step : width / 2,
+    y: padTop + plotH - (d.value / max) * plotH,
+  }))
+  const path = points
+    .map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x.toFixed(1)},${p.y.toFixed(1)}`)
+    .join(' ')
+  const area = `${path} L${points.at(-1)?.x.toFixed(1)},${padTop + plotH} L${points[0]?.x.toFixed(1)},${padTop + plotH} Z`
+  // Show at most ~7 axis labels so they never overlap.
+  const every = Math.max(1, Math.ceil(points.length / 7))
+
+  return (
+    <svg viewBox={`0 0 ${width} ${height}`} className="h-44 w-full" role="img">
+      <title>{`${title}: ${data.map((d) => `${d.name} ${d.value}`).join(', ')}`}</title>
+      {[0, 0.5, 1].map((f) => (
+        <line
+          key={f}
+          x1={padX}
+          x2={width - padX}
+          y1={padTop + plotH * f}
+          y2={padTop + plotH * f}
+          stroke="var(--border)"
+          strokeDasharray="3 4"
+          strokeWidth="0.75"
+        />
+      ))}
+      <path d={area} fill="var(--primary)" opacity="0.12" />
+      <path d={path} fill="none" stroke="var(--primary)" strokeWidth="2" strokeLinejoin="round" />
+      {points.map((p, i) => (
+        <g key={p.name}>
+          <circle
+            cx={p.x}
+            cy={p.y}
+            r="3"
+            fill="var(--background)"
+            stroke="var(--primary)"
+            strokeWidth="1.5"
+          />
+          {i % every === 0 && (
+            <text
+              x={p.x}
+              y={height - 8}
+              textAnchor="middle"
+              className="fill-muted-foreground text-[8px]"
+            >
+              {p.name.length > 5 ? p.name.slice(-5) : p.name}
+            </text>
+          )}
+        </g>
+      ))}
+    </svg>
+  )
+}
