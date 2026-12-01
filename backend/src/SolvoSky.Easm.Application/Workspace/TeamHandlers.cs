@@ -179,3 +179,12 @@ public sealed class SetTeamMemberSuspendedHandler(TeamGuard guard, SetUserSuspen
         await suspendUser.HandleAsync(user.Id, suspend, cancellationToken);
     }
 }
+
+public sealed class ResetTeamMemberMfaHandler(TeamGuard guard, ResetUserMfaHandler resetMfa)
+{
+    public async Task HandleAsync(Guid id, StepUpProof proof, CancellationToken cancellationToken)
+    {
+        var user = await guard.LoadManagedAnalystAsync(id, cancellationToken);
+        await resetMfa.HandleAsync(user.Id, proof, cancellationToken);
+    }
+}

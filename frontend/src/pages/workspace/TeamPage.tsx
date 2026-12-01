@@ -5,7 +5,7 @@ import type { AdminColumn } from '../../features/admin/AdminTable'
 import { ROLE_LABELS, USER_STATUS_LABELS } from '../../features/admin/api'
 import type { Invitation } from '../../features/admin/api'
 import { apiMessage, formatDateTime, invitationLine, isEmail } from '../../features/admin/format'
-import { InvitationDialog } from '../../features/admin/forms'
+import { InvitationDialog, ResetMfaDialog } from '../../features/admin/forms'
 import { ActionError } from '../../features/admin/tables'
 import {
   ConfirmModal,
@@ -22,6 +22,7 @@ import { useMe } from '../../features/workspace/api'
 import {
   useInviteAnalyst,
   useRenameMember,
+  useResetMemberMfa,
   useResendMemberInvitation,
   useSetMemberSuspended,
   useTeam,
@@ -39,6 +40,9 @@ export function TeamPage() {
   const { data, isLoading, isFetching, error, refetch } = useTeam(table.params)
   const suspend = useSetMemberSuspended()
   const resend = useResendMemberInvitation()
+  const resetMfa = useResetMemberMfa()
+  const [resettingMfa, setResettingMfa] = useState<TeamMember | null>(null)
+  const [resetMfaError, setResetMfaError] = useState<string | null>(null)
   const [inviting, setInviting] = useState(false)
   const [renaming, setRenaming] = useState<TeamMember | null>(null)
   const [suspending, setSuspending] = useState<TeamMember | null>(null)
@@ -113,6 +117,16 @@ export function TeamPage() {
                 Resend invitation
               </RowButton>
             )}
+            {u.status === 'Active' && u.mfaEnabled && (
+              <RowButton
+                onClick={() => {
+                  setResetMfaError(null)
+                  setResettingMfa(u)
+                }}
+              >
+                Reset 2-step
+              </RowButton>
+            )}
           </div>
         ) : (
           <span className="text-[11.5px] text-muted-foreground">
@@ -184,6 +198,23 @@ export function TeamPage() {
         <InviteAnalystForm onClose={() => setInviting(false)} onInvited={setInvitation} />
       )}
       {renaming && <RenameForm member={renaming} onClose={() => setRenaming(null)} />}
+      {resettingMfa && (
+        <ResetMfaDialog
+          user={resettingMfa}
+          busy={resetMfa.isPending}
+          error={resetMfaError}
+          onSubmit={(proof) =>
+            resetMfa.mutate(
+              { id: resettingMfa.id, ...proof },
+              {
+                onSuccess: () => setResettingMfa(null),
+                onError: (e) => setResetMfaError(apiMessage(e)),
+              },
+            )
+          }
+          onClose={() => setResettingMfa(null)}
+        />
+      )}
       {invitation && (
         <InvitationDialog invitation={invitation} onClose={() => setInvitation(null)} />
       )}

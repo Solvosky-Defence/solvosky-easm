@@ -483,6 +483,18 @@ export const useSetUserSuspended = () =>
 export const useResendInvitation = () =>
   useAdminMutation((id: string) => post<Invitation>(`${base}/users/${id}/resend-invitation`))
 
+/** Proof from the acting administrator: a fresh authenticator code (or the password when they have none). */
+export interface StepUpProof {
+  code?: string
+  password?: string
+}
+
+/** Lost authenticator: removes the user's authenticator; they set up a new one at the next sign-in. */
+export const useResetUserMfa = () =>
+  useAdminMutation(({ id, ...proof }: StepUpProof & { id: string }) =>
+    post(`${base}/users/${id}/reset-mfa`, proof),
+  )
+
 export const useFileTakedown = () =>
   useAdminMutation(
     (input: {

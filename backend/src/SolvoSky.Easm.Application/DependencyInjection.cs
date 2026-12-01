@@ -57,6 +57,8 @@ public static class DependencyInjection
 
         services.AddScoped<AdminContext>();
         services.AddScoped<UserInvitations>();
+        services.AddScoped<StepUpVerifier>();
+        services.AddScoped<ResetUserMfaHandler>();
 
         services.AddScoped<CreateOrganizationHandler>();
         services.AddScoped<UpdateOrganizationHandler>();
@@ -107,6 +109,7 @@ public static class DependencyInjection
         services.AddScoped<RenameTeamMemberHandler>();
         services.AddScoped<ResendTeamInvitationHandler>();
         services.AddScoped<SetTeamMemberSuspendedHandler>();
+        services.AddScoped<ResetTeamMemberMfaHandler>();
 
         return services;
     }
