@@ -83,5 +83,8 @@ internal sealed class AuthStore(EasmDbContext db) : IAuthStore
 
     public void AddAudit(AuditEntry entry) => db.AuditEntries.Add(entry);
 
+    public Task<EmailOtp?> FindLatestEmailOtpAsync(Guid userId, CancellationToken cancellationToken) =>
+        db.EmailOtps.Where(o => o.UserId == userId).OrderByDescending(o => o.CreatedAt).FirstOrDefaultAsync(cancellationToken);
+
     public Task SaveChangesAsync(CancellationToken cancellationToken) => db.SaveChangesAsync(cancellationToken);
 }

@@ -13,8 +13,8 @@ public sealed record MfaResetEmailModel(
     string? SupportEmail = null);
 
 /// <summary>
-/// Security notice after an administrator reset the user's authenticator (FR-AUTH-09, threat T23). It carries no
-/// secret: it tells the person what happened and warns them if they did not ask for it.
+/// Security notice after the user's authenticator was reset with an e-mailed code (FR-AUTH-09, threat T23). It carries
+/// no secret: it tells the person what happened and warns them if they did not do it.
 /// </summary>
 public static class MfaResetEmail
 {
@@ -31,15 +31,14 @@ public static class MfaResetEmail
         var subject = tag + Subject;
         var when = model.ResetAt.ToOffset(Ist).ToString("d MMM yyyy, h:mm tt 'IST'", CultureInfo.InvariantCulture);
         var login = model.LoginUrl.AbsoluteUri;
-        var intro = $"An administrator of {model.OrganizationName} reset the authenticator app for your SolvoSky Defender account on {when}. "
-            + "You have been signed out on every device.";
+        var intro = $"The authenticator app for your SolvoSky Defender account at {model.OrganizationName} was replaced on {when}, "
+            + "using a code sent to this email address. You have been signed out on every other device.";
 
         var steps = EmailDesign.Steps(
             "What happens next",
             [
-                ("Sign in", "Use your email and your usual password."),
-                ("Set up your authenticator again", "Scan the new QR code with your authenticator app. Old codes and recovery codes no longer work."),
-                ("Save your new recovery codes", "Keep them somewhere safe in case you lose your phone again."),
+                ("Finish the set-up", "If you have not yet, scan the new QR code at your next sign-in."),
+                ("Save your new recovery codes", "Old codes and recovery codes no longer work. Keep the new ones somewhere safe."),
             ],
             null);
 
@@ -47,12 +46,12 @@ public static class MfaResetEmail
             + EmailDesign.Button(login, "Sign in to SolvoSky Defender")
             + steps
             + EmailDesign.Notice(
-                "If you did not ask for this, someone may be trying to take over your account. Do not sign in and "
+                "If this was not you, someone may be trying to take over your account. Change your password and your email password, and "
                 + EmailDesign.Contact(model.SupportEmail) + " immediately.");
 
         var html = EmailDesign.Shell(
             subject,
-            "Your authenticator was reset – set up a new one at your next sign-in.",
+            "Your authenticator app was replaced. If this was not you, act now.",
             "Security notice",
             body,
             model.RecipientEmail,
@@ -67,9 +66,9 @@ public static class MfaResetEmail
             .AppendLine(intro)
             .AppendLine()
             .AppendLine($"Sign in: {login}")
-            .AppendLine("At sign-in, set up your authenticator app again and save the new recovery codes. Old codes no longer work.")
+            .AppendLine("Old authenticator codes and recovery codes no longer work. Save the new recovery codes somewhere safe.")
             .AppendLine()
-            .Append("If you did not ask for this, someone may be trying to take over your account. Do not sign in and contact your administrator")
+            .Append("If this was not you, someone may be trying to take over your account. Change your password and your email password, and contact your administrator")
             .AppendLine(string.IsNullOrWhiteSpace(model.SupportEmail) ? " immediately." : $" or {model.SupportEmail.Trim()} immediately.")
             .AppendLine()
             .AppendLine("SolvoSky Defender - External Attack Surface Management. This is an automated message.")

@@ -76,3 +76,17 @@ internal sealed class PasswordResetTokenConfiguration : IEntityTypeConfiguration
         builder.HasOne<User>().WithMany().HasForeignKey(t => t.UserId).OnDelete(DeleteBehavior.Cascade);
     }
 }
+
+internal sealed class EmailOtpConfiguration : IEntityTypeConfiguration<EmailOtp>
+{
+    public void Configure(EntityTypeBuilder<EmailOtp> builder)
+    {
+        builder.ToTable("email_otps", Schemas.Identity);
+
+        builder.Property(o => o.CodeHash).HasMaxLength(EmailOtp.HashLength).IsRequired();
+
+        builder.HasIndex(o => new { o.UserId, o.CreatedAt }).HasDatabaseName("ix_email_otps_user_id_created_at");
+
+        builder.HasOne<User>().WithMany().HasForeignKey(o => o.UserId).OnDelete(DeleteBehavior.Cascade);
+    }
+}

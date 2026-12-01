@@ -1,6 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { apiClient } from '../../lib/api/client'
-import type { AdminUser, Invitation, ListParams, StepUpProof } from '../admin/api'
+import type { AdminUser, Invitation, ListParams } from '../admin/api'
 
 /**
  * A member of the signed-in Org Admin's organisation (GET /api/v1/team). Same fields as the CPanel user row, plus
@@ -72,10 +72,4 @@ export const useResendMemberInvitation = () =>
 export const useSetMemberSuspended = () =>
   useTeamMutation(async ({ id, suspend }: { id: string; suspend: boolean }) => {
     await apiClient.post(`${base}/${id}/${suspend ? 'suspend' : 'reactivate'}`)
-  })
-
-/** Lost authenticator: removes an Analyst's authenticator; they set up a new one at the next sign-in. */
-export const useResetMemberMfa = () =>
-  useTeamMutation(async ({ id, ...proof }: StepUpProof & { id: string }) => {
-    await apiClient.post(`${base}/${id}/reset-mfa`, proof)
   })

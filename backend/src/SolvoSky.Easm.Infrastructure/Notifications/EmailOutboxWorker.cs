@@ -102,6 +102,7 @@ public sealed partial class EmailOutboxWorker(
         {
             EmailKind.PasswordReset => user.Status == UserStatus.Active && !user.IsSuperAdmin,
             EmailKind.MfaReset => user.Status == UserStatus.Active,
+            EmailKind.MfaEmailCode => user.Status == UserStatus.Active && !user.IsSuperAdmin && user.HasMfa,
             _ => user.Status is UserStatus.PendingInvitation or UserStatus.SetupPending,
         };
         if (user is null || !stillWanted)
@@ -133,6 +134,7 @@ public sealed partial class EmailOutboxWorker(
         var email = message.Kind switch
         {
             EmailKind.PasswordReset => await PrepareResetAsync(user, organizationName, cancellationToken),
+            EmailKind.MfaEmailCode => await PrepareMfaCodeAsync(user, cancellationToken),
             EmailKind.MfaReset => MfaResetEmail.Render(new MfaResetEmailModel(
                 user.DisplayName, user.Email, organizationName, AppUrl("/login"), message.CreatedAt, options.Value.SubjectTag, SupportAddress())),
             _ => await PrepareInvitationAsync(message, user, organizationName, cancellationToken),
@@ -157,12 +159,14 @@ public sealed partial class EmailOutboxWorker(
             {
                 EmailKind.PasswordReset => "user.password-reset-emailed",
                 EmailKind.MfaReset => "user.mfa-reset-emailed",
+                EmailKind.MfaEmailCode => "user.mfa-email-code-emailed",
                 _ => "user.invitation-emailed",
             },
             message.Kind switch
             {
                 EmailKind.PasswordReset => $"Password reset link e-mailed to {user.Email}",
                 EmailKind.MfaReset => $"Two-step reset notice e-mailed to {user.Email}",
+                EmailKind.MfaEmailCode => $"Lost-authenticator code e-mailed to {user.Email}",
                 EmailKind.CredentialResend => $"New sign-in details e-mailed to {user.Email}",
                 _ => $"Invitation e-mailed to {user.Email}",
             },
@@ -214,6 +218,24 @@ public sealed partial class EmailOutboxWorker(
             resetToken.ExpiresAt,
             options.Value.SubjectTag,
             SupportAddress()));
+    }
+
+    private async Task<OutgoingEmail> PrepareMfaCodeAsync(User user, CancellationToken cancellationToken)
+    {
+        var now = clock.UtcNow;
+        var open = await db.EmailOtps.Where(o => o.UserId == user.Id && o.UsedAt == null).ToListAsync(cancellationToken);
+        foreach (var older in open)
+        {
+            older.MarkUsed(now); // only the newest code works
+        }
+
+        var code = EmailOtpCodes.Generate();
+        var otp = EmailOtp.Issue(user.Id, EmailOtpCodes.Hash(user.Id, code), now);
+        db.EmailOtps.Add(otp);
+        await db.SaveChangesAsync(cancellationToken);
+
+        return MfaCodeEmail.Render(new MfaCodeEmailModel(
+            user.DisplayName, user.Email, code, otp.ExpiresAt, options.Value.SubjectTag, SupportAddress()));
     }
 
     private string? SupportAddress() =>

@@ -72,20 +72,6 @@ public sealed class TeamController : ApiControllerBase
         return Ok(await handler.HandleAsync(id, cancellationToken));
     }
 
-    [HttpPost("{id:guid}/reset-mfa")]
-    [RequirePermission(Permissions.UsersManage)]
-    [EndpointSummary("Lost authenticator: reset an Analyst's two-step verification (confirm with your own code)")]
-    [ProducesResponseType(StatusCodes.Status204NoContent)]
-    public async Task<IActionResult> ResetMfa(
-        Guid id,
-        [FromBody] StepUpProof proof,
-        [FromServices] ResetTeamMemberMfaHandler handler,
-        CancellationToken cancellationToken)
-    {
-        await handler.HandleAsync(id, proof, cancellationToken);
-        return NoContent();
-    }
-
     [HttpPost("{id:guid}/suspend")]
     [RequirePermission(Permissions.UsersManage)]
     [EndpointSummary("Suspend an Analyst (signs them out everywhere)")]

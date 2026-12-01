@@ -130,3 +130,26 @@ export async function requestPasswordReset(body: {
 export async function resetPassword(body: { token: string; newPassword: string }): Promise<void> {
   await apiClient.post('auth/password/reset', body, noRefresh)
 }
+
+export interface LostAuthenticatorChallenge {
+  stepToken: string
+  maskedEmail: string
+  expiresAt: string
+}
+
+/** "Lost your authenticator?": emails a one-time code (customer accounts). Pass the current step token. */
+export async function requestLostAuthenticatorCode(
+  stepToken: string,
+): Promise<LostAuthenticatorChallenge> {
+  return (
+    await apiClient.post<LostAuthenticatorChallenge>('auth/mfa/lost', { stepToken }, noRefresh)
+  ).data
+}
+
+/** Verifies the emailed code; the result continues with setting up a new authenticator. */
+export async function verifyLostAuthenticatorCode(body: {
+  stepToken: string
+  code: string
+}): Promise<StepResult> {
+  return (await apiClient.post<StepResult>('auth/mfa/lost/verify', body, noRefresh)).data
+}

@@ -383,7 +383,8 @@ public sealed class User : Entity
     }
 
     /// <summary>
-    /// Lost authenticator (FR-AUTH-09, threat T23): an administrator removes the TOTP secret. Every session ends, and the
+    /// Lost authenticator (FR-AUTH-09, threat T23): the TOTP secret is removed after the user proved control of their
+    /// e-mail with a one-time code. Every session ends, and the
     /// next sign-in with the password must set up a new authenticator before anything else. Only for active accounts
     /// that have one; the caller deletes the old recovery codes.
     /// </summary>

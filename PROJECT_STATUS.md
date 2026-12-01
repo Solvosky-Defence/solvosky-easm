@@ -108,13 +108,13 @@ https://github.com/Solvosky-Defence/solvosky-easm
   - Frontend: `/app/ops/users` (Users page): invite Analyst, rename, suspend/reactivate, resend; e-mail delivery status
   - Tests: `TeamApiTests` (isolation, mass assignment, permissions, suspend ends sessions), `TeamPage.test.tsx`
 
-- **Lost authenticator reset** (2026-12-01, FR-AUTH-09, threat T23) – no migration:
-  - `POST /api/v1/admin/users/{id}/reset-mfa` (Super Admin: any organisation user) and `POST /api/v1/team/{id}/reset-mfa` (Org Admin: own Analysts only)
-  - Step-up: the acting admin confirms with a fresh, replay-protected authenticator code (password only if they have no authenticator, i.e. MFA off in Development); 5 wrong answers block for 15 minutes
-  - Effect: TOTP secret removed, unused recovery codes deleted, all sessions end, next sign-in requires a new authenticator; password unchanged
-  - Security notice e-mail to the user ("if you did not ask for this…"); audit `user.mfa-reset` + `user.mfa-reset-emailed`
-  - UI: "Reset 2-step" in CPanel Users and in the workspace Users page, with an identity-check warning
-  - Tests: `MfaResetTests` (integration: step-up, replay, sessions end, re-enrolment, isolation, permissions), `UserMfaResetTests`, `MfaResetEmailTests`, `ResetMfaDialog.test.tsx`
+- **Lost authenticator – self-service by e-mail code** (2026-12-01, FR-AUTH-09; product decision: replaces the administrator reset, needs migration `LostAuthenticatorEmailCode`):
+  - Sign-in → password → "No recovery codes? Get a code by email" → 6-digit code (10 min, single use, 5 tries, newest only, max 3 per hour) → new QR code → new recovery codes
+  - `POST /api/v1/auth/mfa/lost` (needs the password step token) and `/auth/mfa/lost/verify`; code created by the e-mail sender, only a per-user hash stored (`identity.email_otps`); address shown masked
+  - Effect: old authenticator and unused recovery codes removed, every session ends, security-notice e-mail; audited (`user.mfa-email-code-requested`, `user.mfa-self-reset`)
+  - Customer accounts only (Super Admins: operator); recovery codes still work as before
+  - Accepted risk: someone with both the password and the e-mail inbox can replace the authenticator (mitigated by the notice e-mail and limits)
+  - Tests: `LostAuthenticatorTests` (integration), `EmailOtpTests`, `UserMfaResetTests`, `MfaResetEmailTests`
 
 ## Next tasks (close Phase A → M1)
 1. Generate + apply migration `CatalogColumnDefinitions`; `dotnet build -c Release`, `dotnet test`, `dotnet format`

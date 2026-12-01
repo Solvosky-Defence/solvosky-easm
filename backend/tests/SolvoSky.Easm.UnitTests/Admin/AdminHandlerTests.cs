@@ -566,8 +566,6 @@ public sealed class AdminHandlerTests
 
         public void Remove(Identifier identifier) => Removed.Add(identifier);
 
-        public Task RemoveUnusedRecoveryCodesAsync(Guid userId, CancellationToken cancellationToken) => Task.CompletedTask;
-
         public Task SaveChangesAsync(CancellationToken cancellationToken)
         {
             Saves++;
