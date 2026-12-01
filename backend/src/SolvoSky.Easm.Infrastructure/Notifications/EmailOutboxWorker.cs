@@ -98,9 +98,12 @@ public sealed partial class EmailOutboxWorker(
         }
 
         var user = await db.Users.IgnoreQueryFilters().SingleOrDefaultAsync(u => u.Id == message.UserId, cancellationToken);
-        var stillWanted = user is not null && (message.Kind == EmailKind.PasswordReset
-            ? user.Status == UserStatus.Active && !user.IsSuperAdmin
-            : user.Status is UserStatus.PendingInvitation or UserStatus.SetupPending);
+        var stillWanted = user is not null && message.Kind switch
+        {
+            EmailKind.PasswordReset => user.Status == UserStatus.Active && !user.IsSuperAdmin,
+            EmailKind.MfaReset => user.Status == UserStatus.Active,
+            _ => user.Status is UserStatus.PendingInvitation or UserStatus.SetupPending,
+        };
         if (user is null || !stillWanted)
         {
             // Activated, disabled or removed since the e-mail was queued: nothing to send.
@@ -127,9 +130,13 @@ public sealed partial class EmailOutboxWorker(
         // The secret (temporary password or reset link) is created only now: its hash is saved before sending, so it
         // works the moment the e-mail arrives and every earlier one stops working. The plain value lives only in
         // memory and in the e-mail.
-        var email = message.Kind == EmailKind.PasswordReset
-            ? await PrepareResetAsync(user, organizationName, cancellationToken)
-            : await PrepareInvitationAsync(message, user, organizationName, cancellationToken);
+        var email = message.Kind switch
+        {
+            EmailKind.PasswordReset => await PrepareResetAsync(user, organizationName, cancellationToken),
+            EmailKind.MfaReset => MfaResetEmail.Render(new MfaResetEmailModel(
+                user.DisplayName, user.Email, organizationName, AppUrl("/login"), message.CreatedAt, options.Value.SubjectTag, SupportAddress())),
+            _ => await PrepareInvitationAsync(message, user, organizationName, cancellationToken),
+        };
 
         try
         {
@@ -146,10 +153,16 @@ public sealed partial class EmailOutboxWorker(
             clock.UtcNow,
             null,
             message.OrganizationId,
-            message.Kind == EmailKind.PasswordReset ? "user.password-reset-emailed" : "user.invitation-emailed",
+            message.Kind switch
+            {
+                EmailKind.PasswordReset => "user.password-reset-emailed",
+                EmailKind.MfaReset => "user.mfa-reset-emailed",
+                _ => "user.invitation-emailed",
+            },
             message.Kind switch
             {
                 EmailKind.PasswordReset => $"Password reset link e-mailed to {user.Email}",
+                EmailKind.MfaReset => $"Two-step reset notice e-mailed to {user.Email}",
                 EmailKind.CredentialResend => $"New sign-in details e-mailed to {user.Email}",
                 _ => $"Invitation e-mailed to {user.Email}",
             },

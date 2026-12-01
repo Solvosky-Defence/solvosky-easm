@@ -108,6 +108,14 @@ https://github.com/Solvosky-Defence/solvosky-easm
   - Frontend: `/app/ops/users` (Users page): invite Analyst, rename, suspend/reactivate, resend; e-mail delivery status
   - Tests: `TeamApiTests` (isolation, mass assignment, permissions, suspend ends sessions), `TeamPage.test.tsx`
 
+- **Lost authenticator reset** (2026-12-01, FR-AUTH-09, threat T23) – no migration:
+  - `POST /api/v1/admin/users/{id}/reset-mfa` (Super Admin: any organisation user) and `POST /api/v1/team/{id}/reset-mfa` (Org Admin: own Analysts only)
+  - Step-up: the acting admin confirms with a fresh, replay-protected authenticator code (password only if they have no authenticator, i.e. MFA off in Development); 5 wrong answers block for 15 minutes
+  - Effect: TOTP secret removed, unused recovery codes deleted, all sessions end, next sign-in requires a new authenticator; password unchanged
+  - Security notice e-mail to the user ("if you did not ask for this…"); audit `user.mfa-reset` + `user.mfa-reset-emailed`
+  - UI: "Reset 2-step" in CPanel Users and in the workspace Users page, with an identity-check warning
+  - Tests: `MfaResetTests` (integration: step-up, replay, sessions end, re-enrolment, isolation, permissions), `UserMfaResetTests`, `MfaResetEmailTests`, `ResetMfaDialog.test.tsx`
+
 ## Next tasks (close Phase A → M1)
 1. Generate + apply migration `CatalogColumnDefinitions`; `dotnet build -c Release`, `dotnet test`, `dotnet format`
 2. Frontend: `npm run lint`, `npm run build`, `npm test`

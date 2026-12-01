@@ -11,12 +11,13 @@ import {
   useOrganizations,
   useRemoveIdentifier,
   useResendInvitation,
+  useResetUserMfa,
   useSetUserSuspended,
   useUsers,
 } from './api'
 import type { Activity, AdminUser, Identifier, Invitation, ListParams } from './api'
 import { apiMessage, formatDateTime, invitationLine } from './format'
-import { InvitationDialog, ReviewIdentifierDialog, UserForm } from './forms'
+import { InvitationDialog, ResetMfaDialog, ReviewIdentifierDialog, UserForm } from './forms'
 import { ConfirmModal, RowButton, Stacked, StatusBadge } from './ui'
 import { useTableState } from './use-table-state'
 
@@ -52,6 +53,9 @@ export function UsersTable({
   const { data, isLoading, isFetching, error, refetch } = useUsers(table.params)
   const suspend = useSetUserSuspended()
   const resend = useResendInvitation()
+  const resetMfa = useResetUserMfa()
+  const [resettingMfa, setResettingMfa] = useState<AdminUser | null>(null)
+  const [resetMfaError, setResetMfaError] = useState<string | null>(null)
   const [editing, setEditing] = useState<AdminUser | null>(null)
   const [suspending, setSuspending] = useState<AdminUser | null>(null)
   const [invitation, setInvitation] = useState<Invitation | null>(null)
@@ -120,6 +124,16 @@ export function UsersTable({
           >
             Credential resend
           </RowButton>
+          {u.status === 'Active' && u.mfaEnabled && (
+            <RowButton
+              onClick={() => {
+                setResetMfaError(null)
+                setResettingMfa(u)
+              }}
+            >
+              Reset 2-step
+            </RowButton>
+          )}
         </div>
       ),
     },
@@ -161,6 +175,23 @@ export function UsersTable({
         emptyDescription="Add an Org Admin to give the organization access."
       />
       {editing && <UserForm user={editing} onClose={() => setEditing(null)} />}
+      {resettingMfa && (
+        <ResetMfaDialog
+          user={resettingMfa}
+          busy={resetMfa.isPending}
+          error={resetMfaError}
+          onSubmit={(proof) =>
+            resetMfa.mutate(
+              { id: resettingMfa.id, ...proof },
+              {
+                onSuccess: () => setResettingMfa(null),
+                onError: (e) => setResetMfaError(apiMessage(e)),
+              },
+            )
+          }
+          onClose={() => setResettingMfa(null)}
+        />
+      )}
       {invitation && (
         <InvitationDialog invitation={invitation} onClose={() => setInvitation(null)} />
       )}

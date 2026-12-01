@@ -80,6 +80,9 @@ public interface IAdminStore
 
     void Remove(Identifier identifier);
 
+    /// <summary>Deletes the user's unused MFA recovery codes (saved with the next <see cref="SaveChangesAsync"/>).</summary>
+    Task RemoveUnusedRecoveryCodesAsync(Guid userId, CancellationToken cancellationToken);
+
     Task SaveChangesAsync(CancellationToken cancellationToken);
 }
 

@@ -382,6 +382,24 @@ public sealed class User : Entity
         RotateSecurityStamp();
     }
 
+    /// <summary>
+    /// Lost authenticator (FR-AUTH-09, threat T23): an administrator removes the TOTP secret. Every session ends, and the
+    /// next sign-in with the password must set up a new authenticator before anything else. Only for active accounts
+    /// that have one; the caller deletes the old recovery codes.
+    /// </summary>
+    public void ResetMfa()
+    {
+        if (Status != UserStatus.Active || !HasMfa)
+        {
+            throw new InvalidOperationException("Only active accounts with an authenticator can have it reset.");
+        }
+
+        MfaSecretProtected = null;
+        MfaEnabledAt = null;
+        LastTotpTimeStep = null;
+        RotateSecurityStamp();
+    }
+
     /// <summary>Replay protection: a TOTP time step is accepted at most once and never an older one.</summary>
     public bool TryAcceptTotpStep(long timeStep)
     {

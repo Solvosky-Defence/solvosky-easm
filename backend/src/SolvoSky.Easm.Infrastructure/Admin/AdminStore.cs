@@ -113,6 +113,9 @@ internal sealed class AdminStore(EasmDbContext db, AdminReferenceData referenceD
 
     public void Remove(Identifier identifier) => MarkDeleted(identifier);
 
+    public async Task RemoveUnusedRecoveryCodesAsync(Guid userId, CancellationToken cancellationToken) =>
+        db.RecoveryCodes.RemoveRange(await db.RecoveryCodes.Where(c => c.UserId == userId && c.UsedAt == null).ToListAsync(cancellationToken));
+
     public Task SaveChangesAsync(CancellationToken cancellationToken) => db.SaveChangesAsync(cancellationToken);
 
     /// <summary>

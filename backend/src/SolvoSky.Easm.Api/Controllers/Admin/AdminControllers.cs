@@ -217,6 +217,15 @@ public sealed class AdminUsersController(IAdminQueries queries) : AdminControlle
         return NoContent();
     }
 
+    [HttpPost("{id:guid}/reset-mfa")]
+    [EndpointSummary("Lost authenticator: reset a user's two-step verification (confirm with your own code)")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<IActionResult> ResetMfa(Guid id, [FromBody] StepUpProof proof, [FromServices] ResetUserMfaHandler handler, CancellationToken cancellationToken)
+    {
+        await handler.HandleAsync(id, proof, cancellationToken);
+        return NoContent();
+    }
+
     [HttpPost("{id:guid}/resend-invitation")]
     [EndpointSummary("Credential resend: new temporary password, the previous one stops working")]
     [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
