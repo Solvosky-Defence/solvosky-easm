@@ -116,3 +116,17 @@ export async function signOut(): Promise<void> {
 export function hasSessionCookie(): boolean {
   return Boolean(readCookie(CSRF_COOKIE))
 }
+
+/** "Forgot password". Always succeeds with the same message – it never reveals whether the email exists. */
+export async function requestPasswordReset(body: {
+  email: string
+  captchaToken: string
+}): Promise<string> {
+  return (await apiClient.post<{ message: string }>('auth/password/forgot', body, noRefresh)).data
+    .message
+}
+
+/** Sets a new password with the token from the reset link. Ends every session; does not sign in. */
+export async function resetPassword(body: { token: string; newPassword: string }): Promise<void> {
+  await apiClient.post('auth/password/reset', body, noRefresh)
+}

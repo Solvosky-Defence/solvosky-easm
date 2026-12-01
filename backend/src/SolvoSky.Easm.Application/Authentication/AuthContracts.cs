@@ -1,4 +1,5 @@
 using SolvoSky.Easm.Application.Common.Exceptions;
+using SolvoSky.Easm.Domain.Audit;
 using SolvoSky.Easm.Domain.Identity;
 
 namespace SolvoSky.Easm.Application.Authentication;
@@ -152,6 +153,14 @@ public interface IAuthStore
     Task ReplaceRecoveryCodesAsync(Guid userId, IEnumerable<RecoveryCode> codes, CancellationToken cancellationToken);
 
     Task<RecoveryCode?> FindUnusedRecoveryCodeAsync(Guid userId, string codeHash, CancellationToken cancellationToken);
+
+    Task<PasswordResetToken?> FindPasswordResetTokenAsync(string tokenHash, CancellationToken cancellationToken);
+
+    /// <summary>Marks every unused reset link of the user as used (after a reset, or when a newer link is sent).</summary>
+    Task InvalidatePasswordResetTokensAsync(Guid userId, DateTimeOffset now, CancellationToken cancellationToken);
+
+    /// <summary>Adds an audit entry, saved with the next <see cref="SaveChangesAsync"/>.</summary>
+    void AddAudit(AuditEntry entry);
 
     Task SaveChangesAsync(CancellationToken cancellationToken);
 }

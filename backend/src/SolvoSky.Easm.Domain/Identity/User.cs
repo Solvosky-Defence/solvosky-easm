@@ -301,6 +301,23 @@ public sealed class User : Entity
         RotateSecurityStamp();
     }
 
+    /// <summary>
+    /// "Forgot password" (FR-AUTH-07): new password for an active account. Every session and step token ends (new
+    /// security stamp) and a temporary sign-in block is lifted, because the reset proved control of the mailbox.
+    /// The authenticator stays as it is – the next sign-in still needs the TOTP code (threat T22).
+    /// </summary>
+    public void ResetPassword(string passwordHash, DateTimeOffset now)
+    {
+        if (Status != UserStatus.Active)
+        {
+            throw new InvalidOperationException("Only active accounts can reset their password.");
+        }
+
+        SetPassword(passwordHash, now);
+        FailedSignInCount = 0;
+        SignInBlockedUntil = null;
+    }
+
     /// <summary>Replaces the hash after a successful sign-in when hashing parameters were upgraded (same password).</summary>
     public void UpgradePasswordHash(string passwordHash)
     {

@@ -43,6 +43,8 @@ public static class DependencyInjection
         services.AddScoped<ConfirmMfaEnrolmentHandler>();
         services.AddScoped<RefreshSessionHandler>();
         services.AddScoped<SignOutHandler>();
+        services.AddScoped<ForgotPasswordHandler>();
+        services.AddScoped<ResetPasswordHandler>();
         services.AddScoped<SessionValidator>();
 
         return services;

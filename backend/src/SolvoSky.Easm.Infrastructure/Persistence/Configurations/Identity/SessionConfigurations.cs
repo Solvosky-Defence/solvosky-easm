@@ -61,3 +61,18 @@ internal sealed class DataProtectionKeyConfiguration : IEntityTypeConfiguration<
         builder.ToTable("data_protection_keys", Schemas.Identity);
     }
 }
+
+internal sealed class PasswordResetTokenConfiguration : IEntityTypeConfiguration<PasswordResetToken>
+{
+    public void Configure(EntityTypeBuilder<PasswordResetToken> builder)
+    {
+        builder.ToTable("password_reset_tokens", Schemas.Identity);
+
+        builder.Property(t => t.TokenHash).HasMaxLength(PasswordResetToken.HashLength).IsRequired();
+
+        builder.HasIndex(t => t.TokenHash).IsUnique().HasDatabaseName("ux_password_reset_tokens_token_hash");
+        builder.HasIndex(t => t.UserId).HasDatabaseName("ix_password_reset_tokens_user_id");
+
+        builder.HasOne<User>().WithMany().HasForeignKey(t => t.UserId).OnDelete(DeleteBehavior.Cascade);
+    }
+}

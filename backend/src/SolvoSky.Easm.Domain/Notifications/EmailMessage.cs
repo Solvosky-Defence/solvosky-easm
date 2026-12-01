@@ -9,6 +9,9 @@ public enum EmailKind
 
     /// <summary>New temporary password after "Resend invitation"; the previous one no longer works.</summary>
     CredentialResend,
+
+    /// <summary>"Forgot password" link (30 minutes, single use) for an active account.</summary>
+    PasswordReset,
 }
 
 public enum EmailStatus

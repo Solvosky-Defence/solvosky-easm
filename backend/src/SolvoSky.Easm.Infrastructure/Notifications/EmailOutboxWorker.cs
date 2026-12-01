@@ -4,6 +4,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
 using SolvoSky.Easm.Application.Admin;
+using SolvoSky.Easm.Application.Authentication;
 using SolvoSky.Easm.Application.Common.Security;
 using SolvoSky.Easm.Application.Common.Time;
 using SolvoSky.Easm.Application.Identity;
@@ -97,10 +98,13 @@ public sealed partial class EmailOutboxWorker(
         }
 
         var user = await db.Users.IgnoreQueryFilters().SingleOrDefaultAsync(u => u.Id == message.UserId, cancellationToken);
-        if (user is null || user.Status is not (UserStatus.PendingInvitation or UserStatus.SetupPending))
+        var stillWanted = user is not null && (message.Kind == EmailKind.PasswordReset
+            ? user.Status == UserStatus.Active && !user.IsSuperAdmin
+            : user.Status is UserStatus.PendingInvitation or UserStatus.SetupPending);
+        if (user is null || !stillWanted)
         {
-            // Activated, disabled or removed since the invitation was queued: nothing to send.
-            message.Cancel(user is null ? "user_missing" : "user_not_pending");
+            // Activated, disabled or removed since the e-mail was queued: nothing to send.
+            message.Cancel(user is null ? "user_missing" : "user_not_eligible");
             await db.SaveChangesAsync(cancellationToken);
             return;
         }
@@ -120,24 +124,12 @@ public sealed partial class EmailOutboxWorker(
             organizationName = organization.Name;
         }
 
-        // New temporary password: hash saved before sending, so the e-mailed password works the moment it arrives
-        // and any earlier one stops working.
-        var hours = await settings.GetIntAsync(IdentitySettingKeys.InvitationExpiryHours, 24, cancellationToken);
-        var temporaryPassword = TemporaryPassword.Generate();
-        user.IssueInvitation(hasher.Hash(temporaryPassword), clock.UtcNow, TimeSpan.FromHours(Math.Clamp(hours, 1, 72)));
-        await db.SaveChangesAsync(cancellationToken);
-
-        var email = InvitationEmail.Render(new InvitationEmailModel(
-            message.Kind,
-            user.DisplayName,
-            user.Email,
-            organizationName,
-            UserInvitations.Role(user.Role),
-            LoginUrl(),
-            temporaryPassword,
-            user.InvitationExpiresAt!.Value,
-            options.Value.SubjectTag,
-            string.IsNullOrWhiteSpace(options.Value.SupportAddress) ? null : options.Value.SupportAddress));
+        // The secret (temporary password or reset link) is created only now: its hash is saved before sending, so it
+        // works the moment the e-mail arrives and every earlier one stops working. The plain value lives only in
+        // memory and in the e-mail.
+        var email = message.Kind == EmailKind.PasswordReset
+            ? await PrepareResetAsync(user, organizationName, cancellationToken)
+            : await PrepareInvitationAsync(message, user, organizationName, cancellationToken);
 
         try
         {
@@ -154,13 +146,65 @@ public sealed partial class EmailOutboxWorker(
             clock.UtcNow,
             null,
             message.OrganizationId,
-            "user.invitation-emailed",
-            $"{(message.Kind == EmailKind.CredentialResend ? "New sign-in details" : "Invitation")} e-mailed to {user.Email}",
+            message.Kind == EmailKind.PasswordReset ? "user.password-reset-emailed" : "user.invitation-emailed",
+            message.Kind switch
+            {
+                EmailKind.PasswordReset => $"Password reset link e-mailed to {user.Email}",
+                EmailKind.CredentialResend => $"New sign-in details e-mailed to {user.Email}",
+                _ => $"Invitation e-mailed to {user.Email}",
+            },
             "user",
             user.Id));
         await db.SaveChangesAsync(cancellationToken);
         LogSent(logger, message.Id, message.Attempts);
     }
+
+    private async Task<OutgoingEmail> PrepareInvitationAsync(EmailMessage message, User user, string organizationName, CancellationToken cancellationToken)
+    {
+        var hours = await settings.GetIntAsync(IdentitySettingKeys.InvitationExpiryHours, 24, cancellationToken);
+        var temporaryPassword = TemporaryPassword.Generate();
+        user.IssueInvitation(hasher.Hash(temporaryPassword), clock.UtcNow, TimeSpan.FromHours(Math.Clamp(hours, 1, 72)));
+        await db.SaveChangesAsync(cancellationToken);
+
+        return InvitationEmail.Render(new InvitationEmailModel(
+            message.Kind,
+            user.DisplayName,
+            user.Email,
+            organizationName,
+            UserInvitations.Role(user.Role),
+            AppUrl("/login"),
+            temporaryPassword,
+            user.InvitationExpiresAt!.Value,
+            options.Value.SubjectTag,
+            SupportAddress()));
+    }
+
+    private async Task<OutgoingEmail> PrepareResetAsync(User user, string organizationName, CancellationToken cancellationToken)
+    {
+        var now = clock.UtcNow;
+        var open = await db.PasswordResetTokens.Where(t => t.UserId == user.Id && t.UsedAt == null).ToListAsync(cancellationToken);
+        foreach (var older in open)
+        {
+            older.MarkUsed(now); // only the newest link works
+        }
+
+        var token = SecureTokens.NewToken();
+        var resetToken = PasswordResetToken.Issue(user.Id, SecureTokens.Hash(token), now);
+        db.PasswordResetTokens.Add(resetToken);
+        await db.SaveChangesAsync(cancellationToken);
+
+        return PasswordResetEmail.Render(new PasswordResetEmailModel(
+            user.DisplayName,
+            user.Email,
+            organizationName,
+            new Uri(AppUrl("/reset-password").AbsoluteUri + "#token=" + Uri.EscapeDataString(token)),
+            resetToken.ExpiresAt,
+            options.Value.SubjectTag,
+            SupportAddress()));
+    }
+
+    private string? SupportAddress() =>
+        string.IsNullOrWhiteSpace(options.Value.SupportAddress) ? null : options.Value.SupportAddress;
 
     private async Task FailAsync(EmailMessage message, string code, User? user, CancellationToken cancellationToken)
     {
@@ -181,7 +225,7 @@ public sealed partial class EmailOutboxWorker(
         LogAttemptFailed(logger, message.Id, message.Attempts, code, message.Status.ToString());
     }
 
-    private Uri LoginUrl()
+    private Uri AppUrl(string path)
     {
         var baseUrl = configuration["App:PublicBaseUrl"];
         if (!Uri.TryCreate(baseUrl, UriKind.Absolute, out var root))
@@ -189,7 +233,7 @@ public sealed partial class EmailOutboxWorker(
             throw new InvalidOperationException("App:PublicBaseUrl must be an absolute URL.");
         }
 
-        return new Uri(root, "/login");
+        return new Uri(root, path);
     }
 
     [LoggerMessage(Level = LogLevel.Information, Message = "E-mail {MessageId} delivered (attempt {Attempt})")]
