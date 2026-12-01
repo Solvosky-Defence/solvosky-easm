@@ -1,6 +1,7 @@
 import { cleanup, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { ThemeContext } from '../app/theme/theme-context'
 import { AuthContext } from '../features/auth/auth-context'
 import type { ModuleDefinition } from '../features/catalog/api'
 import type { Me } from '../features/workspace/api'
@@ -51,9 +52,13 @@ function renderLayout() {
         signOut: vi.fn(),
       }}
     >
-      <MemoryRouter initialEntries={['/app']}>
-        <WorkspaceLayout />
-      </MemoryRouter>
+      <ThemeContext.Provider
+        value={{ preference: 'light', resolved: 'light', setPreference: vi.fn() }}
+      >
+        <MemoryRouter initialEntries={['/app']}>
+          <WorkspaceLayout />
+        </MemoryRouter>
+      </ThemeContext.Provider>
     </AuthContext.Provider>,
   )
 }
