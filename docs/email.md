@@ -36,6 +36,7 @@ Super Admin hands it over. Automated tests run this way unless they switch e-mai
 | `FromAddress` | `no-reply@solvosky.in` | Must be a verified sender/domain at the provider. |
 | `FromName` | `SolvoSky Defender` | |
 | `SubjectTag` | empty | e.g. `[QA]` so test e-mails stand out. |
+| `SupportAddress` | empty | Optional help address shown in the security notice, e.g. `support@solvosky.in`. |
 | `Smtp:Host` | – | `smtp-relay.brevo.com` or `localhost` (Mailpit). |
 | `Smtp:Port` | `587` | 587 = STARTTLS, 465 = SslOnConnect, 1025 = Mailpit. |
 | `Smtp:Security` | `StartTls` | `StartTls`, `SslOnConnect`, or `None` (**Development only** – the API refuses to start otherwise). |

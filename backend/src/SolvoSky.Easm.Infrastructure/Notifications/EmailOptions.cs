@@ -29,6 +29,9 @@ public sealed class EmailOptions
 
     public string FromName { get; set; } = "SolvoSky Defender";
 
+    /// <summary>Optional help address shown in the e-mail's security notice (e.g. support@solvosky.in).</summary>
+    public string? SupportAddress { get; set; }
+
     /// <summary>Optional subject prefix such as "[QA]" so test e-mails are easy to tell apart.</summary>
     public string? SubjectTag { get; set; }
 
@@ -80,6 +83,11 @@ public sealed class EmailOptions
         if (string.IsNullOrWhiteSpace(options.FromName) || options.FromName.Length > 100 || options.FromName.Any(char.IsControl))
         {
             return "Email:FromName must be 1–100 characters without control characters.";
+        }
+
+        if (!string.IsNullOrWhiteSpace(options.SupportAddress) && !IsPlainAddress(options.SupportAddress))
+        {
+            return "Email:SupportAddress must be a plain e-mail address.";
         }
 
         if (options.SubjectTag is { } tag && (tag.Length > 20 || tag.Any(char.IsControl)))

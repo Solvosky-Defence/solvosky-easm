@@ -136,7 +136,8 @@ public sealed partial class EmailOutboxWorker(
             LoginUrl(),
             temporaryPassword,
             user.InvitationExpiresAt!.Value,
-            options.Value.SubjectTag));
+            options.Value.SubjectTag,
+            string.IsNullOrWhiteSpace(options.Value.SupportAddress) ? null : options.Value.SupportAddress));
 
         try
         {

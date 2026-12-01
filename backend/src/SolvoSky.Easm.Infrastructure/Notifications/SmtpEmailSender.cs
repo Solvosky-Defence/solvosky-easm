@@ -53,7 +53,7 @@ internal sealed partial class SmtpEmailSender(IOptions<EmailOptions> options, IL
         }
         catch (Exception exception) when (ToCode(exception, cancellationToken) is { } code)
         {
-            LogFailed(logger, code);
+            LogFailed(logger, code, ServerReply(exception));
             throw new EmailDeliveryException(code, exception);
         }
     }
@@ -73,9 +73,22 @@ internal sealed partial class SmtpEmailSender(IOptions<EmailOptions> options, IL
         _ => null,
     };
 
+    /// <summary>
+    /// The SMTP server's own reply (e.g. "535 5.7.8 Authentication failed" or "account not activated") for the
+    /// operator. MailKit never puts the username, password or message body in these texts.
+    /// </summary>
+    private static string ServerReply(Exception exception)
+    {
+        var text = exception is AuthenticationException or SmtpCommandException or SmtpProtocolException or SslHandshakeException
+            ? exception.Message
+            : exception.GetType().Name;
+        text = new string(text.Where(c => !char.IsControl(c)).ToArray());
+        return text.Length <= 300 ? text : text[..300];
+    }
+
     // Display names come from user data: no line breaks or control characters in headers.
     private static string Clean(string value) => new(value.Where(c => !char.IsControl(c)).ToArray());
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "SMTP delivery failed: {Code}")]
-    private static partial void LogFailed(ILogger logger, string code);
+    [LoggerMessage(Level = LogLevel.Warning, Message = "SMTP delivery failed: {Code} – server said: {ServerReply}")]
+    private static partial void LogFailed(ILogger logger, string code, string serverReply);
 }
