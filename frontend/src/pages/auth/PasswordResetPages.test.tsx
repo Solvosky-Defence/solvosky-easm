@@ -52,7 +52,7 @@ describe('ForgotPasswordPage', () => {
 })
 
 describe('ResetPasswordPage', () => {
-  const token = 'abcdefghijklmnopqrstuvwxyz0123456789-_AB'
+  const token = 'test-only-reset-link-value-0000000000' // gitleaks:allow – made-up test value
 
   it('without a token in the link, offers a new link', () => {
     renderPage(<ResetPasswordPage />)
