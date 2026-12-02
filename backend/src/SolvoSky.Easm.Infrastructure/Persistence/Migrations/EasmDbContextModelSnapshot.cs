@@ -4350,6 +4350,26 @@ namespace SolvoSky.Easm.Infrastructure.Persistence.Migrations
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             Value = "true",
                             ValueType = "Boolean"
+                        },
+                        new
+                        {
+                            Id = new Guid("dab5adfa-e8df-806f-8fd2-2dff605726eb"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Description = "Platform kill switch: false stops every scan at once (queued scans are skipped, running scans stop at the next target).",
+                            Key = "scanning.enabled",
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Value = "true",
+                            ValueType = "Boolean"
+                        },
+                        new
+                        {
+                            Id = new Guid("d88200fb-f530-8537-a494-23261cc625c8"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Description = "Manual scans allowed per organisation and module per day (1-100).",
+                            Key = "scanning.daily-manual-limit",
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Value = "10",
+                            ValueType = "Integer"
                         });
                 });
 
@@ -5853,6 +5873,527 @@ namespace SolvoSky.Easm.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("SolvoSky.Easm.Domain.Results.Asset", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.PrimitiveCollection<List<string>>("Addresses")
+                        .IsRequired()
+                        .HasColumnType("text[]")
+                        .HasColumnName("addresses");
+
+                    b.PrimitiveCollection<List<string>>("CnameChain")
+                        .IsRequired()
+                        .HasColumnType("text[]")
+                        .HasColumnName("cname_chain");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<bool>("DanglingCname")
+                        .HasColumnType("boolean")
+                        .HasColumnName("dangling_cname");
+
+                    b.Property<DateTimeOffset>("FirstSeenAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("first_seen_at");
+
+                    b.Property<bool>("HasNonPublicAddress")
+                        .HasColumnType("boolean")
+                        .HasColumnName("has_non_public_address");
+
+                    b.Property<string>("HttpServer")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("http_server");
+
+                    b.Property<int?>("HttpStatus")
+                        .HasColumnType("integer")
+                        .HasColumnName("http_status");
+
+                    b.Property<string>("HttpTitle")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("http_title");
+
+                    b.Property<bool?>("HttpsRedirect")
+                        .HasColumnType("boolean")
+                        .HasColumnName("https_redirect");
+
+                    b.Property<int?>("HttpsStatus")
+                        .HasColumnType("integer")
+                        .HasColumnName("https_status");
+
+                    b.Property<Guid?>("IdentifierId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("identifier_id");
+
+                    b.Property<bool>("IsWildcard")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_wildcard");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("kind");
+
+                    b.Property<DateTimeOffset>("LastCheckedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_checked_at");
+
+                    b.Property<DateTimeOffset>("LastSeenAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_seen_at");
+
+                    b.Property<int>("MissedScans")
+                        .HasColumnType("integer")
+                        .HasColumnName("missed_scans");
+
+                    b.Property<DateTimeOffset?>("NewUntil")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("new_until");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organization_id");
+
+                    b.Property<string>("ProbeError")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("probe_error");
+
+                    b.Property<DateTimeOffset?>("ProbedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("probed_at");
+
+                    b.Property<string>("RootDomain")
+                        .IsRequired()
+                        .HasMaxLength(253)
+                        .HasColumnType("character varying(253)")
+                        .HasColumnName("root_domain");
+
+                    b.PrimitiveCollection<List<string>>("Sources")
+                        .IsRequired()
+                        .HasColumnType("text[]")
+                        .HasColumnName("sources");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("state");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<string>("Value")
+                        .IsRequired()
+                        .HasMaxLength(253)
+                        .HasColumnType("character varying(253)")
+                        .HasColumnName("value");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_assets");
+
+                    b.HasIndex("OrganizationId", "RootDomain")
+                        .HasDatabaseName("ix_assets_organization_root_domain");
+
+                    b.HasIndex("OrganizationId", "State")
+                        .HasDatabaseName("ix_assets_organization_state");
+
+                    b.HasIndex("OrganizationId", "Kind", "Value")
+                        .IsUnique()
+                        .HasDatabaseName("ux_assets_organization_kind_value");
+
+                    b.ToTable("assets", "results", t =>
+                        {
+                            t.HasCheckConstraint("ck_assets_value_lower", "value = lower(value) AND root_domain = lower(root_domain)");
+                        });
+                });
+
+            modelBuilder.Entity("SolvoSky.Easm.Domain.Results.Finding", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AssetId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("asset_id");
+
+                    b.Property<DateTimeOffset?>("AutoResolvedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("auto_resolved_at");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("Fingerprint")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character(64)")
+                        .HasColumnName("fingerprint")
+                        .IsFixedLength();
+
+                    b.Property<DateTimeOffset>("FirstSeenAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("first_seen_at");
+
+                    b.Property<DateTimeOffset>("LastSeenAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_seen_at");
+
+                    b.Property<int>("MissedScans")
+                        .HasColumnType("integer")
+                        .HasColumnName("missed_scans");
+
+                    b.Property<string>("ModuleCode")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("module_code");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("note");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organization_id");
+
+                    b.Property<string>("Reference")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("reference");
+
+                    b.Property<int>("Severity")
+                        .HasColumnType("integer")
+                        .HasColumnName("severity");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.Property<DateTimeOffset?>("StatusChangedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("status_changed_at");
+
+                    b.Property<Guid?>("StatusChangedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("status_changed_by");
+
+                    b.Property<string>("SubModuleCode")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("sub_module_code");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("title");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("type");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_findings");
+
+                    b.HasIndex("AssetId")
+                        .HasDatabaseName("ix_findings_asset");
+
+                    b.HasIndex("OrganizationId", "Fingerprint")
+                        .IsUnique()
+                        .HasDatabaseName("ux_findings_organization_fingerprint");
+
+                    b.HasIndex("OrganizationId", "Reference")
+                        .IsUnique()
+                        .HasDatabaseName("ux_findings_organization_reference");
+
+                    b.HasIndex("OrganizationId", "ModuleCode", "SubModuleCode", "FirstSeenAt")
+                        .HasDatabaseName("ix_findings_module_first_seen");
+
+                    b.HasIndex("OrganizationId", "ModuleCode", "SubModuleCode", "Severity")
+                        .HasDatabaseName("ix_findings_module_severity");
+
+                    b.HasIndex("OrganizationId", "ModuleCode", "SubModuleCode", "Status")
+                        .HasDatabaseName("ix_findings_module_status");
+
+                    b.ToTable("findings", "results", t =>
+                        {
+                            t.HasCheckConstraint("ck_findings_severity", "severity BETWEEN 0 AND 4");
+                        });
+                });
+
+            modelBuilder.Entity("SolvoSky.Easm.Domain.Results.FindingCounter", b =>
+                {
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organization_id");
+
+                    b.Property<string>("SubModuleCode")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("sub_module_code");
+
+                    b.Property<long>("LastValue")
+                        .HasColumnType("bigint")
+                        .HasColumnName("last_value");
+
+                    b.HasKey("OrganizationId", "SubModuleCode")
+                        .HasName("pk_finding_counters");
+
+                    b.ToTable("finding_counters", "results", t =>
+                        {
+                            t.HasCheckConstraint("ck_finding_counters_last_value", "last_value >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("SolvoSky.Easm.Domain.Results.FindingEvent", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid?>("ActorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("actor_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<Guid>("FindingId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("finding_id");
+
+                    b.Property<string>("FromValue")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("from_value");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("kind");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organization_id");
+
+                    b.Property<string>("Text")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("text");
+
+                    b.Property<string>("ToValue")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("to_value");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_finding_events");
+
+                    b.HasIndex("FindingId", "CreatedAt")
+                        .HasDatabaseName("ix_finding_events_finding_created_at");
+
+                    b.ToTable("finding_events", "results");
+                });
+
+            modelBuilder.Entity("SolvoSky.Easm.Domain.Results.WhoisRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AssetId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("asset_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<bool?>("DnssecSigned")
+                        .HasColumnType("boolean")
+                        .HasColumnName("dnssec_signed");
+
+                    b.Property<string>("Domain")
+                        .IsRequired()
+                        .HasMaxLength(253)
+                        .HasColumnType("character varying(253)")
+                        .HasColumnName("domain");
+
+                    b.Property<DateTimeOffset?>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at");
+
+                    b.Property<DateTimeOffset>("FetchedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("fetched_at");
+
+                    b.PrimitiveCollection<List<string>>("NameServers")
+                        .IsRequired()
+                        .HasColumnType("text[]")
+                        .HasColumnName("name_servers");
+
+                    b.Property<DateTimeOffset?>("NameServersChangedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("name_servers_changed_at");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organization_id");
+
+                    b.PrimitiveCollection<List<string>>("PreviousNameServers")
+                        .IsRequired()
+                        .HasColumnType("text[]")
+                        .HasColumnName("previous_name_servers");
+
+                    b.Property<string>("PreviousRegistrar")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("previous_registrar");
+
+                    b.Property<bool?>("PrivacyEnabled")
+                        .HasColumnType("boolean")
+                        .HasColumnName("privacy_enabled");
+
+                    b.Property<DateTimeOffset?>("RegisteredAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("registered_at");
+
+                    b.Property<string>("Registrar")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("registrar");
+
+                    b.Property<DateTimeOffset?>("RegistrarChangedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("registrar_changed_at");
+
+                    b.Property<string>("RegistrarIanaId")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("registrar_iana_id");
+
+                    b.Property<DateTimeOffset?>("RegistryUpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("registry_updated_at");
+
+                    b.Property<string>("Server")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("server");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("source");
+
+                    b.PrimitiveCollection<List<string>>("StatusCodes")
+                        .IsRequired()
+                        .HasColumnType("text[]")
+                        .HasColumnName("status_codes");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_whois_records");
+
+                    b.HasIndex("AssetId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_whois_records_asset");
+
+                    b.HasIndex("OrganizationId", "ExpiresAt")
+                        .HasDatabaseName("ix_whois_records_organization_expires_at");
+
+                    b.ToTable("whois_records", "results");
+                });
+
             modelBuilder.Entity("SolvoSky.Easm.Domain.Scanning.ModuleScanSetting", b =>
                 {
                     b.Property<Guid>("Id")
@@ -5913,6 +6454,216 @@ namespace SolvoSky.Easm.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ux_module_scan_settings_organization_module");
 
                     b.ToTable("module_scan_settings", "scanning");
+                });
+
+            modelBuilder.Entity("SolvoSky.Easm.Domain.Scanning.ScanJob", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<int>("AssetsFound")
+                        .HasColumnType("integer")
+                        .HasColumnName("assets_found");
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("integer")
+                        .HasColumnName("attempts");
+
+                    b.Property<bool>("CancelRequested")
+                        .HasColumnType("boolean")
+                        .HasColumnName("cancel_requested");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("ErrorCode")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("error_code");
+
+                    b.Property<int>("FindingsOpened")
+                        .HasColumnType("integer")
+                        .HasColumnName("findings_opened");
+
+                    b.Property<int>("FindingsResolved")
+                        .HasColumnType("integer")
+                        .HasColumnName("findings_resolved");
+
+                    b.Property<DateTimeOffset?>("FinishedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("finished_at");
+
+                    b.Property<Guid?>("IdentifierId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("identifier_id");
+
+                    b.Property<DateTimeOffset?>("LockedUntil")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("locked_until");
+
+                    b.Property<string>("ModuleCode")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("module_code");
+
+                    b.Property<DateTimeOffset>("NextAttemptAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("next_attempt_at");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organization_id");
+
+                    b.Property<Guid?>("RequestedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("requested_by");
+
+                    b.Property<DateTimeOffset?>("StartedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("started_at");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.Property<string>("SubModuleCode")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("sub_module_code");
+
+                    b.Property<int>("TargetsDone")
+                        .HasColumnType("integer")
+                        .HasColumnName("targets_done");
+
+                    b.Property<int>("TargetsTotal")
+                        .HasColumnType("integer")
+                        .HasColumnName("targets_total");
+
+                    b.Property<string>("Trigger")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("trigger");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_scans");
+
+                    b.HasIndex("OrganizationId", "ModuleCode")
+                        .IsUnique()
+                        .HasDatabaseName("ux_scans_one_queued_per_module")
+                        .HasFilter("status = 'Queued'");
+
+                    b.HasIndex("Status", "NextAttemptAt")
+                        .HasDatabaseName("ix_scans_status_next_attempt_at");
+
+                    b.HasIndex("OrganizationId", "ModuleCode", "CreatedAt")
+                        .HasDatabaseName("ix_scans_organization_module_created_at");
+
+                    b.ToTable("scans", "scanning", t =>
+                        {
+                            t.HasCheckConstraint("ck_scans_attempts", "attempts >= 0 AND attempts <= 10");
+
+                            t.HasCheckConstraint("ck_scans_counts", "targets_done >= 0 AND targets_total >= 0 AND assets_found >= 0 AND findings_opened >= 0 AND findings_resolved >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("SolvoSky.Easm.Domain.Scanning.ScanStep", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<int>("DurationMs")
+                        .HasColumnType("integer")
+                        .HasColumnName("duration_ms");
+
+                    b.Property<string>("ErrorCode")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("error_code");
+
+                    b.Property<int>("Items")
+                        .HasColumnType("integer")
+                        .HasColumnName("items");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organization_id");
+
+                    b.Property<Guid>("ScanJobId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("scan_job_id");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.Property<string>("Step")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("step");
+
+                    b.Property<string>("Target")
+                        .IsRequired()
+                        .HasMaxLength(253)
+                        .HasColumnType("character varying(253)")
+                        .HasColumnName("target");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_scan_steps");
+
+                    b.HasIndex("ScanJobId", "CreatedAt")
+                        .HasDatabaseName("ix_scan_steps_scan_created_at");
+
+                    b.ToTable("scan_steps", "scanning");
                 });
 
             modelBuilder.Entity("SolvoSky.Easm.Domain.Scope.Identifier", b =>
@@ -6360,6 +7111,70 @@ namespace SolvoSky.Easm.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_takedowns_organizations_organization_id");
                 });
 
+            modelBuilder.Entity("SolvoSky.Easm.Domain.Results.Asset", b =>
+                {
+                    b.HasOne("SolvoSky.Easm.Domain.Tenancy.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_assets_organizations_organization_id");
+                });
+
+            modelBuilder.Entity("SolvoSky.Easm.Domain.Results.Finding", b =>
+                {
+                    b.HasOne("SolvoSky.Easm.Domain.Results.Asset", null)
+                        .WithMany()
+                        .HasForeignKey("AssetId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_findings_assets_asset_id");
+
+                    b.HasOne("SolvoSky.Easm.Domain.Tenancy.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_findings_organizations_organization_id");
+                });
+
+            modelBuilder.Entity("SolvoSky.Easm.Domain.Results.FindingCounter", b =>
+                {
+                    b.HasOne("SolvoSky.Easm.Domain.Tenancy.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_finding_counters_organizations_organization_id");
+                });
+
+            modelBuilder.Entity("SolvoSky.Easm.Domain.Results.FindingEvent", b =>
+                {
+                    b.HasOne("SolvoSky.Easm.Domain.Results.Finding", null)
+                        .WithMany()
+                        .HasForeignKey("FindingId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_finding_events_findings_finding_id");
+                });
+
+            modelBuilder.Entity("SolvoSky.Easm.Domain.Results.WhoisRecord", b =>
+                {
+                    b.HasOne("SolvoSky.Easm.Domain.Results.Asset", null)
+                        .WithMany()
+                        .HasForeignKey("AssetId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_whois_records_assets_asset_id");
+
+                    b.HasOne("SolvoSky.Easm.Domain.Tenancy.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_whois_records_organizations_organization_id");
+                });
+
             modelBuilder.Entity("SolvoSky.Easm.Domain.Scanning.ModuleScanSetting", b =>
                 {
                     b.HasOne("SolvoSky.Easm.Domain.Tenancy.Organization", null)
@@ -6368,6 +7183,26 @@ namespace SolvoSky.Easm.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_module_scan_settings_organizations_organization_id");
+                });
+
+            modelBuilder.Entity("SolvoSky.Easm.Domain.Scanning.ScanJob", b =>
+                {
+                    b.HasOne("SolvoSky.Easm.Domain.Tenancy.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_scans_organizations_organization_id");
+                });
+
+            modelBuilder.Entity("SolvoSky.Easm.Domain.Scanning.ScanStep", b =>
+                {
+                    b.HasOne("SolvoSky.Easm.Domain.Scanning.ScanJob", null)
+                        .WithMany()
+                        .HasForeignKey("ScanJobId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_scan_steps_scans_scan_job_id");
                 });
 
             modelBuilder.Entity("SolvoSky.Easm.Domain.Scope.Identifier", b =>

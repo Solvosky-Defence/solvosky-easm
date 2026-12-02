@@ -1,0 +1,58 @@
+namespace SolvoSky.Easm.Infrastructure.Scanning;
+
+/// <summary>
+/// Scanner settings (section <c>Scanning</c>). Every value has a safe default and is clamped, so a typo cannot
+/// turn the scanner into a flood. Data sources and resolvers are fixed in code, not configurable, so configuration
+/// can never point the scanner at an internal host (SSRF).
+/// </summary>
+public sealed class ScanningOptions
+{
+    public const string SectionName = "Scanning";
+
+    /// <summary>Whether this process (the Worker) picks up scans. The API only queues them.</summary>
+    public bool ProcessScans { get; set; } = true;
+
+    /// <summary>Scans run in parallel per Worker process (different organisations or modules).</summary>
+    public int MaxParallelScans { get; set; } = 2;
+
+    public int MaxSubdomainsPerDomain { get; set; } = 5000;
+
+    public int DomainTimeoutMinutes { get; set; } = 10;
+
+    public int DnsQueriesPerSecond { get; set; } = 50;
+
+    public int HttpProbesPerSecond { get; set; } = 20;
+
+    /// <summary>HTTP/HTTPS probe of resolved subdomains (ports 80 and 443 only).</summary>
+    public bool ProbeHttp { get; set; } = true;
+
+    /// <summary>How often the Worker queues Auto scans (hours between runs of a module set to Auto).</summary>
+    public int AutoScanIntervalHours { get; set; } = 24;
+
+    /// <summary>Optional Cert Spotter API key for higher limits. Secret store / user-secrets only, never appsettings.</summary>
+    public string? CertSpotterApiKey { get; set; }
+
+    /// <summary>
+    /// Also try a built-in list of common host names (www, mail, vpn, api, uat …) through the two DoH resolvers.
+    /// Finds hosts no public source knows; a few hundred DNS lookups per domain, paced like every other lookup.
+    /// </summary>
+    public bool CommonNames { get; set; } = true;
+
+    public string UserAgent { get; set; } = "SolvoSkyDefender-Scanner/1.0 (+https://solvosky.in/scanner)";
+
+    internal int SafeMaxSubdomains => Math.Clamp(MaxSubdomainsPerDomain, 10, 20_000);
+
+    internal TimeSpan SafeDomainTimeout => TimeSpan.FromMinutes(Math.Clamp(DomainTimeoutMinutes, 1, 60));
+
+    internal int SafeDnsRate => Math.Clamp(DnsQueriesPerSecond, 1, 200);
+
+    internal int SafeHttpRate => Math.Clamp(HttpProbesPerSecond, 1, 50);
+
+    internal int SafeParallelScans => Math.Clamp(MaxParallelScans, 1, 8);
+
+    internal TimeSpan SafeAutoInterval => TimeSpan.FromHours(Math.Clamp(AutoScanIntervalHours, 6, 24 * 7));
+
+    internal string SafeUserAgent => string.IsNullOrWhiteSpace(UserAgent) || UserAgent.Length > 200 || UserAgent.Any(char.IsControl)
+        ? "SolvoSkyDefender-Scanner/1.0"
+        : UserAgent.Trim();
+}

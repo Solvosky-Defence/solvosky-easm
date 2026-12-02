@@ -53,6 +53,15 @@ const STATUS_TONES: Record<string, BadgeTone> = {
   medium: 'medium',
   low: 'low',
   enabled: 'success',
+  succeeded: 'success',
+  partial: 'warning',
+  queued: 'info',
+  running: 'info',
+  failed: 'danger',
+  cancelled: 'neutral',
+  skipped: 'neutral',
+  retrying: 'warning',
+  stopping: 'warning',
 }
 
 /** Status / priority pill. The text always carries the meaning; colour only supports it. */

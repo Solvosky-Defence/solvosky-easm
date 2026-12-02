@@ -40,11 +40,28 @@ internal static class RateLimitingExtensions
         options.AddPolicy(RateLimitPolicies.Auth, http =>
             RateLimitPartition.GetFixedWindowLimiter($"auth:{http.GetClientIp()}", _ => FixedWindow(settings.Auth)));
 
-        // All controllers use this policy; sign-in endpoints ([AuthRateLimit]) get the strict per-IP auth window.
+        // All controllers use this policy; sign-in endpoints ([AuthRateLimit]) get the strict per-IP auth window,
+        // exports ([ExportRateLimit]) and scan starts ([ScanRateLimit]) their own per-user windows.
         options.AddPolicy(RateLimitPolicies.Api, http =>
-            http.GetEndpoint()?.Metadata.GetMetadata<AuthRateLimitAttribute>() is not null
-                ? RateLimitPartition.GetFixedWindowLimiter($"auth:{http.GetClientIp()}", _ => FixedWindow(settings.Auth))
-                : RateLimitPartition.GetTokenBucketLimiter($"api:{http.GetRateLimitIdentity()}", _ => TokenBucket(settings.Api)));
+        {
+            var metadata = http.GetEndpoint()?.Metadata;
+            if (metadata?.GetMetadata<AuthRateLimitAttribute>() is not null)
+            {
+                return RateLimitPartition.GetFixedWindowLimiter($"auth:{http.GetClientIp()}", _ => FixedWindow(settings.Auth));
+            }
+
+            if (metadata?.GetMetadata<ExportRateLimitAttribute>() is not null)
+            {
+                return RateLimitPartition.GetFixedWindowLimiter($"export:{http.GetRateLimitIdentity()}", _ => FixedWindow(settings.Export));
+            }
+
+            if (metadata?.GetMetadata<ScanRateLimitAttribute>() is not null)
+            {
+                return RateLimitPartition.GetFixedWindowLimiter($"scan:{http.GetRateLimitIdentity()}", _ => FixedWindow(settings.Scan));
+            }
+
+            return RateLimitPartition.GetTokenBucketLimiter($"api:{http.GetRateLimitIdentity()}", _ => TokenBucket(settings.Api));
+        });
 
         options.AddPolicy(RateLimitPolicies.Export, http =>
             RateLimitPartition.GetFixedWindowLimiter($"export:{http.GetRateLimitIdentity()}", _ => FixedWindow(settings.Export)));

@@ -8,6 +8,7 @@ using SolvoSky.Easm.Application.Common.Security;
 using SolvoSky.Easm.Application.Common.Time;
 using SolvoSky.Easm.Application.Identity;
 using SolvoSky.Easm.Application.Notifications;
+using SolvoSky.Easm.Application.Scanning;
 using SolvoSky.Easm.Domain.Audit;
 using SolvoSky.Easm.Domain.Identity;
 using SolvoSky.Easm.Domain.Notifications;
@@ -33,11 +34,14 @@ public sealed class AdminHandlerTests
     private readonly AdminContext _context;
     private readonly UserInvitations _invitations;
     private readonly FakeEmailOutbox _outbox = new();
+    private readonly FakeScanQueue _queue = new();
+    private readonly IdentifierOnboarding _onboarding;
 
     public AdminHandlerTests()
     {
         _context = new AdminContext(new FakeCurrentUser(AdminId), new FixedClock(Now), _store);
         _invitations = new UserInvitations(_store, new FakeHasher(), new FakeSettings(), _context, _outbox);
+        _onboarding = new IdentifierOnboarding(_store, _context, _queue);
     }
 
     private Organization AddOrganization(string name = "Acme", Allowances? allowances = null, SubscriptionTerm term = SubscriptionTerm.OneYear)
@@ -70,7 +74,7 @@ public sealed class AdminHandlerTests
     [Fact]
     public async Task CreateOrganization_StoresOrganisationHistoryIdentifiersAdminAndAudit()
     {
-        var result = await new CreateOrganizationHandler(_store, _context, _invitations).HandleAsync(NewRequest(), default);
+        var result = await new CreateOrganizationHandler(_store, _context, _invitations, _onboarding).HandleAsync(NewRequest(), default);
 
         var organization = _store.Organizations.Single();
         organization.Reference.ShouldBe(result.Reference);
@@ -79,7 +83,12 @@ public sealed class AdminHandlerTests
         organization.EndsOn.ShouldBe(Today.AddDays(SubscriptionTerms.TrialDays));
 
         _store.Identifiers.Select(i => i.Value).ShouldBe(new[] { "northstar.example.com", "Northstar Pay" });
-        _store.Identifiers.ShouldAllBe(i => i.Status == VerificationStatus.Pending && i.OrganizationId == organization.Id);
+        // Verified automatically (the Super Admin who added them is the reviewer) and scanned at once.
+        _store.Identifiers.ShouldAllBe(i => i.Status == VerificationStatus.Verified && i.OrganizationId == organization.Id
+            && i.ReviewedBy == AdminId && i.ReviewNote == IdentifierOnboarding.AutoVerifiedNote);
+        var domain = _store.Identifiers.Single(i => i.TypeCode == "domain");
+        _queue.Requests.Single().ShouldBe(new ScanRequest(organization.Id, "assetscope", null, ScanTrigger.Onboarding, AdminId, domain.Id));
+        _store.Audit.Single(a => a.Action == "organization.created").Summary.ShouldContain("2 verified automatically");
         _store.Events.Single().Action.ShouldBe(SubscriptionAction.Created);
 
         var admin = _store.Users.Single();
@@ -99,7 +108,7 @@ public sealed class AdminHandlerTests
     public async Task CreateOrganization_RejectsDuplicateNamesUnknownModulesAndBadIdentifiers()
     {
         AddOrganization("Northstar");
-        var handler = new CreateOrganizationHandler(_store, _context, _invitations);
+        var handler = new CreateOrganizationHandler(_store, _context, _invitations, _onboarding);
 
         (await Should.ThrowAsync<ConflictException>(() => handler.HandleAsync(NewRequest("NORTHSTAR"), default))).Code.ShouldBe("organization_name_taken");
         (await Should.ThrowAsync<BusinessRuleException>(() => handler.HandleAsync(NewRequest("Other") with { Modules = ["no-such-module"] }, default)))
@@ -118,7 +127,7 @@ public sealed class AdminHandlerTests
     public async Task CreateOrganization_EnforcesTheIdentifierAllowance()
     {
         var request = NewRequest() with { Allowances = new AllowancesDto(1, 1, 1) };
-        (await Should.ThrowAsync<BusinessRuleException>(() => new CreateOrganizationHandler(_store, _context, _invitations).HandleAsync(request, default)))
+        (await Should.ThrowAsync<BusinessRuleException>(() => new CreateOrganizationHandler(_store, _context, _invitations, _onboarding).HandleAsync(request, default)))
             .Code.ShouldBe("identifier_allowance_reached");
     }
 
@@ -234,19 +243,46 @@ public sealed class AdminHandlerTests
     }
 
     [Fact]
-    public async Task ScanRequests_NeedAnActiveSubscription_AndAModuleOfTheOrganisation()
+    public async Task ScanNow_RecordsTheRequest_AndQueuesAManualScan()
     {
         var organization = AddOrganization();
-        var handler = new RequestModuleScanHandler(_store, _context);
+        var handler = new StartScanHandler(_store, _context, _queue);
 
-        var result = await handler.HandleAsync(organization.Id, "AssetScope", default);
-        result.LastRequestedAt.ShouldBe(Now);
+        var result = await handler.HandleAsync(organization.Id, new StartScanRequest("AssetScope", "subdomain-mapper"), default);
+
+        result.Status.ShouldBe(ScanStatus.Queued);
+        result.ScanId.ShouldBe(_queue.NextId);
         _store.ScanSettings.Single().LastRequestedBy.ShouldBe(AdminId);
+        var request = _queue.Requests.Single();
+        request.ShouldBe(new ScanRequest(organization.Id, "assetscope", "subdomain-mapper", ScanTrigger.Manual, AdminId, null));
+    }
 
-        await Should.ThrowAsync<NotFoundException>(() => handler.HandleAsync(organization.Id, "mailshield", default));
+    [Fact]
+    public async Task ScanNow_RefusesModulesOutsideThePlan_AndUnknownSubModules()
+    {
+        var organization = AddOrganization();
+        var handler = new StartScanHandler(_store, _context, _queue);
 
-        organization.SetScanning(false);
-        (await Should.ThrowAsync<BusinessRuleException>(() => handler.HandleAsync(organization.Id, "assetscope", default))).Code.ShouldBe("scanning_blocked");
+        await Should.ThrowAsync<NotFoundException>(() => handler.HandleAsync(organization.Id, new StartScanRequest("mailshield", null), default));
+        await Should.ThrowAsync<NotFoundException>(() => handler.HandleAsync(organization.Id, new StartScanRequest("assetscope", "open-ports"), default));
+        _queue.Requests.ShouldBeEmpty();
+    }
+
+    [Theory]
+    [InlineData(ScanSkipReasons.OrganizationCannotScan, "scanning_blocked")]
+    [InlineData(ScanSkipReasons.NoVerifiedIdentifiers, ScanSkipReasons.NoVerifiedIdentifiers)]
+    [InlineData(ScanSkipReasons.DailyLimit, ScanSkipReasons.DailyLimit)]
+    [InlineData(ScanSkipReasons.KillSwitch, ScanSkipReasons.KillSwitch)]
+    public async Task ScanNow_ReportsWhyTheQueueSkippedIt(string reason, string code)
+    {
+        var organization = AddOrganization();
+        _queue.SkipWith = reason;
+
+        var exception = await Should.ThrowAsync<BusinessRuleException>(
+            () => new StartScanHandler(_store, _context, _queue).HandleAsync(organization.Id, new StartScanRequest("assetscope", null), default));
+
+        exception.Code.ShouldBe(code);
+        exception.Message.ShouldBe(ScanSkipMessages.For(reason));
     }
 
     [Fact]
@@ -369,10 +405,56 @@ public sealed class AdminHandlerTests
     // ── Identifiers ───────────────────────────────────────────────────────────────────────────────────
 
     [Fact]
+    public async Task AddedIdentifiers_AreVerifiedAutomatically_AndScannedOncePerModule()
+    {
+        var organization = AddOrganization(allowances: new Allowances(1, 1, 10));
+
+        await new AddIdentifiersHandler(_store, _context, _onboarding).HandleAsync(
+            organization.Id,
+            new AddIdentifiersRequest([new IdentifierInput("domain", "a.example.com"), new IdentifierInput("domain", "b.example.com"), new IdentifierInput("keyword", "Acme Pay")]),
+            default);
+
+        _store.Identifiers.ShouldAllBe(i => i.Status == VerificationStatus.Verified);
+        var request = _queue.Requests.Single(); // one scan per module, covering every verified domain
+        request.ModuleCode.ShouldBe("assetscope");
+        request.Trigger.ShouldBe(ScanTrigger.Onboarding);
+    }
+
+    [Fact]
+    public async Task ValuesOfAnotherOrganisation_AreHeldForReview_AndNotScanned()
+    {
+        var other = AddOrganization("Other");
+        _store.Identifiers.Add(Identifier.Submit(other.Id, "domain", "shared.example.com"));
+        var organization = AddOrganization();
+
+        await new AddIdentifiersHandler(_store, _context, _onboarding).HandleAsync(
+            organization.Id, new AddIdentifiersRequest([new IdentifierInput("domain", "shared.example.com")]), default);
+
+        var held = _store.Identifiers.Single(i => i.OrganizationId == organization.Id);
+        held.Status.ShouldBe(VerificationStatus.Pending);
+        held.ReviewNote.ShouldBe(IdentifierOnboarding.SharedValueNote);
+        _queue.Requests.ShouldBeEmpty();
+        _store.Audit.Last().Summary.ShouldContain("1 held for ownership review");
+    }
+
+    [Fact]
+    public async Task OrganisationsThatCannotScanYet_GetVerifiedIdentifiers_ButNoScanUntilTheyCan()
+    {
+        var organization = AddOrganization();
+        organization.SetScanning(false);
+
+        await new AddIdentifiersHandler(_store, _context, _onboarding).HandleAsync(
+            organization.Id, new AddIdentifiersRequest([new IdentifierInput("domain", "a.example.com")]), default);
+
+        _store.Identifiers.Single().Status.ShouldBe(VerificationStatus.Verified);
+        _queue.Requests.ShouldBeEmpty(); // the Worker's scheduler queues the first scan once scanning is enabled
+    }
+
+    [Fact]
     public async Task AddIdentifiers_RejectsDuplicatesAndRespectsTheAllowance()
     {
         var organization = AddOrganization(allowances: new Allowances(1, 1, 2));
-        var handler = new AddIdentifiersHandler(_store, _context);
+        var handler = new AddIdentifiersHandler(_store, _context, _onboarding);
 
         (await handler.HandleAsync(organization.Id, new AddIdentifiersRequest([new IdentifierInput("domain", "a.example.com")]), default)).Added.ShouldBe(1);
         await Should.ThrowAsync<ValidationException>(() => handler.HandleAsync(organization.Id, new AddIdentifiersRequest([new IdentifierInput("domain", "A.example.com")]), default));
@@ -389,7 +471,7 @@ public sealed class AdminHandlerTests
         var identifier = Identifier.Submit(organization.Id, "domain", "a.example.com");
         _store.Identifiers.Add(identifier);
 
-        await new ReviewIdentifierHandler(_store, _context).HandleAsync(identifier.Id, new ReviewIdentifierRequest(true, "PoA 2026/14"), default);
+        await new ReviewIdentifierHandler(_store, _context, _onboarding).HandleAsync(identifier.Id, new ReviewIdentifierRequest(true, "PoA 2026/14"), default);
         identifier.Status.ShouldBe(VerificationStatus.Verified);
         identifier.ReviewedBy.ShouldBe(AdminId);
 
@@ -462,9 +544,64 @@ public sealed class AdminHandlerTests
             hash == $"hash:{password}" ? PasswordVerification.Success : PasswordVerification.Failed;
     }
 
+    [Fact]
+    public async Task VerifyingADomain_QueuesTheFirstAssetScopeScan()
+    {
+        var organization = AddOrganization();
+        var domain = Identifier.Submit(organization.Id, "domain", "a.example.com");
+        _store.Identifiers.Add(domain);
+
+        await new ReviewIdentifierHandler(_store, _context, _onboarding).HandleAsync(domain.Id, new ReviewIdentifierRequest(true, null), default);
+
+        _queue.Requests.Single().ShouldBe(new ScanRequest(organization.Id, "assetscope", null, ScanTrigger.Onboarding, AdminId, domain.Id));
+    }
+
+    [Fact]
+    public async Task NoOnboardingScan_ForRejections_OtherTypes_OrOrganisationsThatCannotScan()
+    {
+        var organization = AddOrganization();
+        var rejected = Identifier.Submit(organization.Id, "domain", "a.example.com");
+        var keyword = Identifier.Submit(organization.Id, "keyword", "Acme Pay");
+        var paused = Identifier.Submit(organization.Id, "domain", "b.example.com");
+        _store.Identifiers.AddRange([rejected, keyword, paused]);
+        var handler = new ReviewIdentifierHandler(_store, _context, _onboarding);
+
+        await handler.HandleAsync(rejected.Id, new ReviewIdentifierRequest(false, "Not theirs"), default);
+        await handler.HandleAsync(keyword.Id, new ReviewIdentifierRequest(true, null), default);
+        organization.SetScanning(false);
+        await handler.HandleAsync(paused.Id, new ReviewIdentifierRequest(true, null), default);
+
+        _queue.Requests.ShouldBeEmpty();
+    }
+
+    private sealed class FakeScanQueue : IScanQueue
+    {
+        public List<ScanRequest> Requests { get; } = [];
+
+        public Guid NextId { get; } = Guid.NewGuid();
+
+        /// <summary>When set, every request is "skipped" with this reason (as the real pre-checks would).</summary>
+        public string? SkipWith { get; set; }
+
+        public Task<ScanQueueResult> EnqueueAsync(ScanRequest request, CancellationToken cancellationToken)
+        {
+            if (SkipWith is not null)
+            {
+                return Task.FromResult(new ScanQueueResult(Guid.NewGuid(), ScanStatus.Skipped, SkipWith, false));
+            }
+
+            Requests.Add(request);
+            return Task.FromResult(new ScanQueueResult(NextId, ScanStatus.Queued, null, false));
+        }
+
+        public Task<bool> CancelAsync(Guid organizationId, Guid scanId, CancellationToken cancellationToken) => Task.FromResult(false);
+    }
+
     private sealed class FakeSettings : IPlatformSettings
     {
         public Task<int> GetIntAsync(string key, int defaultValue, CancellationToken cancellationToken) => Task.FromResult(defaultValue);
+
+        public Task<bool> GetBoolAsync(string key, bool defaultValue, CancellationToken cancellationToken) => Task.FromResult(defaultValue);
     }
 
     /// <summary>In-memory IAdminStore with the same semantics as the EF implementation (soft delete = removed from lists).</summary>
@@ -536,6 +673,12 @@ public sealed class AdminHandlerTests
 
         public Task<IReadOnlySet<string>> GetIdentifierKeysAsync(Guid organizationId, CancellationToken cancellationToken) =>
             Task.FromResult<IReadOnlySet<string>>(LiveIdentifiers().Where(i => i.OrganizationId == organizationId).Select(i => $"{i.TypeCode}|{i.Value}").ToHashSet());
+
+        public Task<IReadOnlySet<string>> GetIdentifierKeysOfOtherOrganizationsAsync(Guid organizationId, IReadOnlyCollection<string> values, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlySet<string>>(LiveIdentifiers()
+                .Where(i => i.OrganizationId != organizationId && i.Status != VerificationStatus.Rejected && values.Contains(i.Value))
+                .Select(i => $"{i.TypeCode}|{i.Value}")
+                .ToHashSet());
 
         public Task<IReadOnlyList<IdentifierTypeRule>> GetIdentifierTypesAsync(CancellationToken cancellationToken) =>
             Task.FromResult<IReadOnlyList<IdentifierTypeRule>>(Types);

@@ -532,3 +532,5 @@ db-backups/
 *.har
 # Local tool settings that may hold tokens or approvals
 .claude/settings.local.json
+
+_to_delete/

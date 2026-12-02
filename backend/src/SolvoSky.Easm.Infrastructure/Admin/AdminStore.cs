@@ -83,6 +83,25 @@ internal sealed class AdminStore(EasmDbContext db, AdminReferenceData referenceD
         return keys.ToHashSet(StringComparer.Ordinal);
     }
 
+    public async Task<IReadOnlySet<string>> GetIdentifierKeysOfOtherOrganizationsAsync(Guid organizationId, IReadOnlyCollection<string> values, CancellationToken cancellationToken)
+    {
+        if (values.Count == 0)
+        {
+            return new HashSet<string>(StringComparer.Ordinal);
+        }
+
+        var list = values.Distinct(StringComparer.Ordinal).ToList();
+        var keys = await db.Identifiers
+            .IgnoreQueryFilters()
+            .Where(i => i.OrganizationId != organizationId && !i.IsDeleted && i.Status != VerificationStatus.Rejected && list.Contains(i.Value)
+                // Identifiers of deleted organisations are kept for history but no longer belong to anyone.
+                // (IgnoreQueryFilters on the root applies to this sub-query too; the deleted flag is checked explicitly.)
+                && db.Organizations.Any(o => o.Id == i.OrganizationId && !o.IsDeleted))
+            .Select(i => i.TypeCode + "|" + i.Value)
+            .ToListAsync(cancellationToken);
+        return keys.ToHashSet(StringComparer.Ordinal);
+    }
+
     public Task<IReadOnlyList<IdentifierTypeRule>> GetIdentifierTypesAsync(CancellationToken cancellationToken) =>
         referenceData.GetIdentifierTypesAsync(cancellationToken);
 

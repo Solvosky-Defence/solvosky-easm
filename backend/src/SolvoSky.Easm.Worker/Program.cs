@@ -2,10 +2,14 @@ using Serilog;
 using Serilog.Formatting.Compact;
 
 using SolvoSky.Easm.Application;
+using SolvoSky.Easm.Application.Common.Security;
 using SolvoSky.Easm.Infrastructure;
+using SolvoSky.Easm.Infrastructure.Scanning;
+using SolvoSky.Easm.Worker.Scanning;
 
 // Background processing host: scans, schedules and report generation run here, never inside API requests
-// (ADR 0001, SRS FR-SCN-02). Hangfire and the scan orchestration are added in Phase E.
+// (ADR 0001, SRS FR-SCN-02). Scans use the PostgreSQL scan queue (scanning.scans, FOR UPDATE SKIP LOCKED);
+// see docs/scanning.md.
 Log.Logger = new LoggerConfiguration().WriteTo.Console().CreateLogger();
 
 try
@@ -13,6 +17,7 @@ try
     var builder = Host.CreateApplicationBuilder(args);
     var environmentName = builder.Environment.EnvironmentName;
     var isDevelopment = builder.Environment.IsDevelopment();
+    var contentRoot = builder.Environment.ContentRootPath;
 
     builder.Services.AddSerilog((services, configuration) =>
     {
@@ -26,7 +31,14 @@ try
 
         if (isDevelopment)
         {
-            configuration.WriteTo.Console(outputTemplate: "[{Timestamp:HH:mm:ss} {Level:u3}] {SourceContext}: {Message:lj}{NewLine}{Exception}");
+            const string template = "[{Timestamp:HH:mm:ss} {Level:u3}] {SourceContext}: {Message:lj}{NewLine}{Exception}";
+            configuration
+                .WriteTo.Console(outputTemplate: template)
+                .WriteTo.File(
+                    Path.Combine(contentRoot, "logs", "worker-.log"),
+                    rollingInterval: RollingInterval.Day,
+                    retainedFileCountLimit: 7,
+                    outputTemplate: template);
         }
         else
         {
@@ -34,9 +46,20 @@ try
         }
     });
 
+    // Each job scope works on exactly one organisation, set by the job before any tenant-owned query.
+    // Registered before AddInfrastructure, which only adds its "no organisation" default when none exists.
+    builder.Services.AddScoped<JobOrganizationContext>();
+    builder.Services.AddScoped<ICurrentOrganization>(sp => sp.GetRequiredService<JobOrganizationContext>());
+
+    builder.Services.Configure<ScanningOptions>(builder.Configuration.GetSection(ScanningOptions.SectionName));
+
     builder.Services
         .AddApplication()
-        .AddInfrastructure(builder.Configuration, environmentName);
+        .AddInfrastructure(builder.Configuration, environmentName)
+        .AddScanEngine();
+
+    builder.Services.AddHostedService<ScanProcessingService>();
+    builder.Services.AddHostedService<AutoScanService>();
 
     var host = builder.Build();
     await host.RunAsync();

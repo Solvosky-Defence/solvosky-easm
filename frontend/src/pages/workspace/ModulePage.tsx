@@ -1,9 +1,10 @@
-import { Download, FlaskConical, Info } from 'lucide-react'
-import { useCallback, useMemo, useState } from 'react'
+import { Download } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Navigate, useParams } from 'react-router'
 import { BarChart, DonutChart, LineChart } from '../../components/charts/Charts'
 import type { ChartDatum } from '../../components/charts/Charts'
-import { EmptyState, ErrorState, LoadingState } from '../../components/feedback/States'
+import { EmptyState, ErrorState } from '../../components/feedback/States'
+import { ChartSkeleton, ModulePageSkeleton } from '../../components/ui/Skeleton'
 import { Badge } from '../../components/ui/Badge'
 import { Button } from '../../components/ui/Button'
 import { Panel } from '../../components/ui/Panel'
@@ -12,31 +13,45 @@ import { moduleAccent, moduleIcon } from '../../config/module-icons'
 import { findModulePage, useModuleRegistry } from '../../features/catalog/api'
 import type { ColumnDefinition } from '../../features/catalog/api'
 import { FindingDrawer } from '../../features/modules/FindingDrawer'
-import { ModuleTable } from '../../features/modules/ModuleTable'
+import { FindingEvidence } from '../../features/modules/FindingEvidence'
 import {
-  CommentsDialog,
-  RevealDialog,
-  TakedownDialog,
-  TextDialog,
-} from '../../features/modules/RowDialogs'
-import { buildSampleRows } from '../../features/modules/sample-data'
+  SORTABLE_KEYS,
+  downloadFindingsCsv,
+  toActivity,
+  toApiSeverity,
+  toApiStatus,
+  toResultRow,
+  useAddFindingComment,
+  useChangeFindingStatus,
+  useFindingEvents,
+  useFindingSummary,
+  useFindings,
+} from '../../features/modules/findings-api'
+import type {
+  CountItem,
+  FindingParams,
+  FindingSummary,
+  ScanBrief,
+} from '../../features/modules/findings-api'
+import { MODULE_PAGE_SIZE, ModuleTable } from '../../features/modules/ModuleTable'
+import type { ModuleTableQuery } from '../../features/modules/ModuleTable'
+import { CommentsDialog, RevealDialog, TextDialog } from '../../features/modules/RowDialogs'
 import type {
   ChartSpec,
   ColumnSpec,
   FindingStatus,
   KpiSpec,
   ResultRow,
-  RowActivity,
+  Severity,
 } from '../../features/modules/types'
 import { moduleRisk, riskStyles } from '../../features/modules/risk'
 import { hasModule } from '../../features/workspace/access'
 import { useMe } from '../../features/workspace/api'
 import { moduleView } from '../../features/modules/view-specs'
+import { describeError } from '../../lib/api/errors'
 import { cn } from '../../lib/cn'
+import { formatIst } from '../../lib/datetime'
 import { PageHeader } from '../PageHeader'
-
-/** Sample rows are a development-only design preview; production builds never contain the toggle. */
-const PREVIEW_AVAILABLE = import.meta.env.DEV
 
 /**
  * Module sub-page: /app/m/:moduleKey/:subKey – names and status from the registry (SRS FR-DYN-01),
@@ -47,7 +62,7 @@ export function ModulePage() {
   const { data: modules, isPending, error, refetch } = useModuleRegistry()
   const me = useMe()
 
-  if (isPending || me.isPending) return <LoadingState />
+  if (isPending || me.isPending) return <ModulePageSkeleton />
   if (error) return <ErrorState error={error} onRetry={() => void refetch()} />
   if (me.error) return <ErrorState error={me.error} onRetry={() => void me.refetch()} />
 
@@ -80,38 +95,47 @@ export function ModulePage() {
 
   return (
     <ModuleView
-      // Remount per page so search, paging and preview edits do not leak between sub-pages.
+      // Remount per page so search and paging do not leak between sub-pages.
       key={`${module.routeKey}/${subModule?.routeKey ?? ''}`}
       moduleKey={module.routeKey}
+      moduleCode={module.code}
       moduleName={module.name}
       iconKey={module.iconKey}
       subKey={subModule?.routeKey}
+      subCode={subModule?.code}
       subName={subModule?.name}
       apiColumns={subModule?.columns}
       comingSoon={module.status === 'ComingSoon' || subModule?.status === 'ComingSoon'}
       beta={module.status === 'Beta' || subModule?.status === 'Beta'}
+      permissions={me.data?.permissions ?? []}
     />
   )
 }
 
 function ModuleView({
   moduleKey,
+  moduleCode,
   moduleName,
   iconKey,
   subKey,
+  subCode,
   subName,
   apiColumns,
   comingSoon,
   beta,
+  permissions,
 }: {
   moduleKey: string
+  moduleCode: string
   moduleName: string
   iconKey: string
   subKey?: string
+  subCode?: string
   subName?: string
   apiColumns?: ColumnDefinition[]
   comingSoon: boolean
   beta: boolean
+  permissions: string[]
 }) {
   const spec = useMemo(
     () => moduleView(moduleKey, subKey, apiColumns),
@@ -119,53 +143,84 @@ function ModuleView({
   )
   const accent = moduleAccent(iconKey)
   const title = subName ?? moduleName
-
-  const [preview, setPreview] = useState(PREVIEW_AVAILABLE)
-  const sampleRows = useMemo(() => buildSampleRows(spec), [spec])
-  const [statusOverrides, setStatusOverrides] = useState<Record<string, FindingStatus>>({})
-  const [activity, setActivity] = useState<Record<string, RowActivity[]>>({})
   const [openId, setOpenId] = useState<string | null>(null)
   const [dialog, setDialog] = useState<Dialog | null>(null)
+  const [actionError, setActionError] = useState<string | null>(null)
 
-  // Real results come from the findings API in Phase F; until then only the preview has rows.
-  const rows: ResultRow[] = useMemo(
-    () =>
-      preview
-        ? sampleRows.map((row) => ({ ...row, status: statusOverrides[row.id] ?? row.status }))
-        : [],
-    [preview, sampleRows, statusOverrides],
+  // Every value on this page comes from the findings API (scan results); nothing is made up.
+  const live = !comingSoon && !!subCode
+  const [tableQuery, setTableQuery] = useState<ModuleTableQuery>({
+    search: '',
+    status: '',
+    severity: '',
+    sort: null,
+    page: 1,
+    pageSize: MODULE_PAGE_SIZE,
+  })
+  const [search, setSearch] = useState('')
+  useEffect(() => {
+    const id = window.setTimeout(() => setSearch(tableQuery.search.trim()), 300)
+    return () => window.clearTimeout(id)
+  }, [tableQuery.search])
+
+  const params = useMemo<FindingParams>(
+    () => ({
+      page: tableQuery.page,
+      pageSize: tableQuery.pageSize,
+      search: search || undefined,
+      sort: tableQuery.sort
+        ? `${tableQuery.sort.dir === 'desc' ? '-' : ''}${tableQuery.sort.key}`
+        : undefined,
+      status: tableQuery.status ? toApiStatus(tableQuery.status as FindingStatus) : undefined,
+      severity: tableQuery.severity ? toApiSeverity(tableQuery.severity as Severity) : undefined,
+    }),
+    [tableQuery, search],
   )
-  const readOnly = !preview
+  const findings = useFindings(moduleCode, subCode ?? '', params, live)
+  const summary = useFindingSummary(moduleCode, subCode ?? '', live)
+  const changeStatus = useChangeFindingStatus()
+  const addComment = useAddFindingComment()
+  const rows: ResultRow[] = useMemo(
+    () => (findings.data?.items ?? []).map(toResultRow),
+    [findings.data],
+  )
 
-  const addActivity = useCallback((id: string, entry: Omit<RowActivity, 'at'>) => {
-    const at = new Date().toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })
-    setActivity((current) => ({ ...current, [id]: [...(current[id] ?? []), { ...entry, at }] }))
-  }, [])
+  const canTriage = permissions.includes('findings.status.change')
+  const canComment = permissions.includes('findings.comment')
+  const canExport = permissions.includes('reports.generate')
+  const readOnly = !canTriage
 
   const setStatus = useCallback(
     (id: string, status: FindingStatus) => {
-      const before = rows.find((r) => r.id === id)?.status
-      if (before === status) return
-      setStatusOverrides((current) => ({ ...current, [id]: status }))
-      addActivity(id, { kind: 'status', text: `Status changed from ${before ?? '—'} to ${status}` })
+      const row = rows.find((r) => r.id === id)
+      const findingId = row ? String(row.findingId ?? '') : ''
+      if (!row || row.status === status || !findingId) return
+      setActionError(null)
+      changeStatus.mutate(
+        { id: findingId, status },
+        { onError: (e) => setActionError(describeError(e)) },
+      )
     },
-    [rows, addActivity],
+    [rows, changeStatus],
   )
   const closeDrawer = useCallback(() => setOpenId(null), [])
   const closeDialog = useCallback(() => setDialog(null), [])
   const openRow = rows.find((r) => r.id === openId) ?? null
   const commentCounts = useMemo(
-    () =>
-      Object.fromEntries(
-        Object.entries(activity).map(([id, items]) => [
-          id,
-          items.filter((i) => i.kind === 'comment').length,
-        ]),
-      ),
-    [activity],
+    () => Object.fromEntries(rows.map((r) => [r.id, Number(r.comments ?? 0)])),
+    [rows],
   )
   const risk = moduleRisk(rows)
   const subjectOf = (row: ResultRow) => subjectText(row, spec.table.columns)
+  const lastScan = live ? summary.data?.lastScan : undefined
+
+  const exportCsv = () => {
+    if (!subCode) return
+    setActionError(null)
+    downloadFindingsCsv(moduleCode, subCode, params).catch((e: unknown) =>
+      setActionError(describeError(e)),
+    )
+  }
 
   return (
     <>
@@ -178,7 +233,11 @@ function ModuleView({
         icon={moduleIcon(iconKey)}
         accent={accent}
         title={title}
-        description={`${moduleName} · Organisation workspace`}
+        description={
+          lastScan
+            ? `${moduleName} · ${scanLine(lastScan)}`
+            : `${moduleName} · Organisation workspace`
+        }
         badge={
           <>
             {comingSoon ? (
@@ -192,7 +251,7 @@ function ModuleView({
                   'rounded-md border px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider',
                   riskStyles[risk],
                 )}
-                title="Highest severity among open results"
+                title="Highest severity among open results on this page"
               >
                 {risk} risk
               </span>
@@ -200,47 +259,41 @@ function ModuleView({
           </>
         }
         actions={
-          <>
-            {PREVIEW_AVAILABLE && (
-              <button
-                type="button"
-                onClick={() => setPreview((v) => !v)}
-                aria-pressed={preview}
-                className={cn(
-                  'inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-[12px] font-medium transition-colors',
-                  preview
-                    ? 'border-amber/40 bg-amber/12 text-amber'
-                    : 'border-border bg-surface text-muted-foreground hover:bg-accent',
-                )}
-                title="Development only: fill the page with fictional rows to review the design"
-              >
-                <FlaskConical className="size-3.5" aria-hidden="true" />
-                Sample data {preview ? 'on' : 'off'}
-              </button>
-            )}
-            <Button variant="outline" size="sm" disabled title="Reports arrive in Phase H">
-              <Download className="size-4" aria-hidden="true" />
-              Export Report
-            </Button>
-          </>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={!live || !canExport || (findings.data?.totalCount ?? 0) === 0}
+            onClick={exportCsv}
+            title={
+              canExport
+                ? 'Download the table as CSV (current search and filters)'
+                : 'You do not have permission to export'
+            }
+          >
+            <Download className="size-4" aria-hidden="true" />
+            Export CSV
+          </Button>
         }
       />
 
-      {preview && (
-        <p className="mb-4 flex items-center gap-2 rounded-lg border border-amber/30 bg-amber/10 px-3 py-2 text-xs text-amber">
-          <Info className="size-3.5 shrink-0" aria-hidden="true" />
-          Design preview with fictional sample data (example.com names and documentation IPs).
-          Comments and status changes stay on this page only. Not shown in production builds.
+      {actionError && (
+        <p
+          role="alert"
+          className="mb-4 rounded-lg border border-critical/30 bg-critical/10 px-3 py-2 text-xs text-critical"
+        >
+          {actionError}
         </p>
       )}
 
-      {comingSoon && !preview ? (
+      {comingSoon ? (
         <div className="panel">
           <EmptyState
             title="This module is coming soon"
             description="It is listed so you can see the full product. It becomes available in a later release."
           />
         </div>
+      ) : findings.error && !findings.data ? (
+        <ErrorState error={findings.error} onRetry={() => void findings.refetch()} />
       ) : (
         <div className="space-y-4">
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
@@ -248,9 +301,14 @@ function ModuleView({
               <StatCard
                 key={kpi.label}
                 label={kpi.label}
-                value={rows.length > 0 ? measure(kpi, rows) : undefined}
+                value={
+                  summary.data && summary.data.total > 0
+                    ? measureSummary(kpi, summary.data)
+                    : undefined
+                }
                 description={kpi.hint}
                 accent={kpi.accent}
+                loading={live && summary.isPending}
               />
             ))}
           </div>
@@ -258,10 +316,12 @@ function ModuleView({
           {spec.charts.length > 0 && (
             <div className={cn('grid gap-4', spec.charts.length > 1 && 'lg:grid-cols-2')}>
               {spec.charts.map((chart) => {
-                const data = groupCount(rows, chart.groupBy, chart.kind)
+                const data = summaryGroup(summary.data, chart.groupBy, chart.kind)
                 return (
                   <Panel key={chart.title} title={chart.title} subtitle={chart.subtitle}>
-                    {chart.kind === 'donut' ? (
+                    {live && summary.isPending ? (
+                      <ChartSkeleton kind={chart.kind} />
+                    ) : chart.kind === 'donut' ? (
                       <DonutChart data={data} title={chart.title} />
                     ) : chart.kind === 'line' ? (
                       <LineChart data={data} title={chart.title} />
@@ -282,12 +342,15 @@ function ModuleView({
             onStatusChange={setStatus}
             onOpen={(row) => setOpenId(row.id)}
             onComments={(row) => setDialog({ type: 'comments', row })}
-            onTakedown={
-              spec.table.takedown ? (row) => setDialog({ type: 'takedown', row }) : undefined
-            }
             onReveal={(row, field) => setDialog({ type: 'reveal', row, field })}
             onViewText={(heading, text) => setDialog({ type: 'text', title: heading, text })}
+            loading={live && (findings.isPending || findings.isFetching)}
             emptyTitle="No results yet – they appear after the first scan of your verified identifiers"
+            server={{
+              total: findings.data?.totalCount ?? 0,
+              onQueryChange: setTableQuery,
+              sortableKeys: SORTABLE_KEYS,
+            }}
           />
         </div>
       )}
@@ -300,29 +363,21 @@ function ModuleView({
         onComments={(row) => setDialog({ type: 'comments', row })}
         onViewText={(heading, text) => setDialog({ type: 'text', title: heading, text })}
         readOnly={readOnly}
-      />
+      >
+        {openRow?.findingId ? <FindingEvidence findingId={String(openRow.findingId)} /> : null}
+      </FindingDrawer>
 
       {dialog?.type === 'comments' && (
-        <CommentsDialog
+        <LiveCommentsDialog
           row={dialog.row}
           subject={subjectOf(dialog.row)}
-          activity={activity[dialog.row.id] ?? []}
-          readOnly={readOnly}
-          onAdd={(text) => addActivity(dialog.row.id, { kind: 'comment', text })}
-          onClose={closeDialog}
-        />
-      )}
-      {dialog?.type === 'takedown' && (
-        <TakedownDialog
-          row={dialog.row}
-          subject={subjectOf(dialog.row)}
-          onConfirm={(note) => {
-            addActivity(dialog.row.id, {
-              kind: 'takedown',
-              text: `Takedown requested (preview – not sent)${note ? `: ${note}` : ''}`,
-            })
-            closeDialog()
-          }}
+          readOnly={!canComment}
+          onAdd={(text) =>
+            addComment.mutate(
+              { id: String(dialog.row.findingId ?? ''), text },
+              { onError: (e) => setActionError(describeError(e)) },
+            )
+          }
           onClose={closeDialog}
         />
       )}
@@ -336,9 +391,77 @@ function ModuleView({
   )
 }
 
+/** Comments & History of a live result: history from the API, comments saved through it. */
+function LiveCommentsDialog({
+  row,
+  subject,
+  readOnly,
+  onAdd,
+  onClose,
+}: {
+  row: ResultRow
+  subject: string
+  readOnly: boolean
+  onAdd: (text: string) => void
+  onClose: () => void
+}) {
+  const events = useFindingEvents(String(row.findingId ?? '') || null)
+  const activity = useMemo(() => toActivity(events.data ?? []), [events.data])
+  return (
+    <CommentsDialog
+      row={row}
+      subject={subject}
+      activity={activity}
+      readOnly={readOnly}
+      onAdd={onAdd}
+      onClose={onClose}
+    />
+  )
+}
+
+/** "Last scanned …" line under the page title. */
+function scanLine(scan: ScanBrief): string {
+  if (scan.status === 'Queued') return 'Scan queued'
+  if (scan.status === 'Running') return `Scanning now (${scan.progressPercent}%)`
+  const when = formatIst(scan.finishedAt ?? scan.createdAt)
+  return scan.status === 'Succeeded'
+    ? `Last scanned ${when}`
+    : `Last scan ${scan.status.toLowerCase()} ${when}`
+}
+
+/** KPI value from the API summary (counts worked out on the server). */
+function measureSummary(kpi: KpiSpec, summary: FindingSummary): number {
+  const m = kpi.measure
+  const group = (key: string) => summary.groups[key] ?? []
+  const sum = (items: CountItem[]) => items.reduce((total, item) => total + item.value, 0)
+  switch (m.type) {
+    case 'count':
+      return summary.total
+    case 'severity':
+      return sum(group('severity').filter((g) => (m.values as string[]).includes(g.name)))
+    case 'status':
+      return sum(group('status').filter((g) => (m.values as string[]).includes(g.name)))
+    case 'distinct':
+      return group(m.key).filter((g) => g.name !== 'Unknown').length
+    case 'where':
+      return sum(group(m.key).filter((g) => g.name === m.equals))
+  }
+}
+
+function summaryGroup(
+  summary: FindingSummary | undefined,
+  key: string,
+  kind: ChartSpec['kind'] = 'bar',
+): ChartDatum[] {
+  const data = (summary?.groups[key] ?? []).map((g) => ({ name: g.name, value: g.value }))
+  if (kind === 'line') return data.sort((a, b) => a.name.localeCompare(b.name)).slice(-14)
+  return key === 'severity'
+    ? data.sort((a, b) => severityOrder.indexOf(a.name) - severityOrder.indexOf(b.name))
+    : data.sort((a, b) => b.value - a.value).slice(0, 8)
+}
+
 type Dialog =
   | { type: 'comments'; row: ResultRow }
-  | { type: 'takedown'; row: ResultRow }
   | { type: 'reveal'; row: ResultRow; field: string }
   | { type: 'text'; title: string; text: string }
 
@@ -355,34 +478,4 @@ function subjectText(row: ResultRow, columns: ColumnSpec[]): string {
       : String(value)
 }
 
-function measure(kpi: KpiSpec, rows: ResultRow[]): number {
-  const m = kpi.measure
-  switch (m.type) {
-    case 'count':
-      return rows.length
-    case 'severity':
-      return rows.filter((r) => m.values.includes(r.severity)).length
-    case 'status':
-      return rows.filter((r) => m.values.includes(r.status)).length
-    case 'distinct':
-      return new Set(rows.map((r) => String(r[m.key] ?? ''))).size
-    case 'where':
-      return rows.filter((r) => String(r[m.key] ?? '') === m.equals).length
-  }
-}
-
 const severityOrder = ['critical', 'high', 'medium', 'low', 'info']
-
-function groupCount(rows: ResultRow[], key: string, kind: ChartSpec['kind'] = 'bar'): ChartDatum[] {
-  const counts = new Map<string, number>()
-  for (const row of rows) {
-    const raw = row[key]
-    const values = Array.isArray(raw) ? raw : [String(raw ?? 'Unknown')]
-    for (const value of values) counts.set(value, (counts.get(value) ?? 0) + 1)
-  }
-  const data = [...counts.entries()].map(([name, value]) => ({ name, value }))
-  if (kind === 'line') return data.sort((a, b) => a.name.localeCompare(b.name)).slice(-14)
-  return key === 'severity'
-    ? data.sort((a, b) => severityOrder.indexOf(a.name) - severityOrder.indexOf(b.name))
-    : data.sort((a, b) => b.value - a.value).slice(0, 8)
-}

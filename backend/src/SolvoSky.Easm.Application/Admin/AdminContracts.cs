@@ -53,6 +53,12 @@ public interface IAdminStore
     /// <summary>Keys "typeCode|value" of the organisation's current (not removed) identifiers.</summary>
     Task<IReadOnlySet<string>> GetIdentifierKeysAsync(Guid organizationId, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Keys ("type|value") among <paramref name="values"/> that another, not deleted organisation already has (not
+    /// removed, not rejected). Used to hold such identifiers for a manual ownership review instead of verifying them automatically.
+    /// </summary>
+    Task<IReadOnlySet<string>> GetIdentifierKeysOfOtherOrganizationsAsync(Guid organizationId, IReadOnlyCollection<string> values, CancellationToken cancellationToken);
+
     Task<IReadOnlyList<IdentifierTypeRule>> GetIdentifierTypesAsync(CancellationToken cancellationToken);
 
     /// <summary>Codes of catalogue modules that may be subscribed to (not hidden).</summary>

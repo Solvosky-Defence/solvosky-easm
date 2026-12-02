@@ -77,7 +77,7 @@ export interface ChartSpec {
 }
 
 export interface ModuleViewSpec {
-  /** Prefix for sample IDs, e.g. "SW-OP" → SW-OP-1001. */
+  /** Alert ID prefix of the sub-module, e.g. "AS-SD" → AS-SD-2612-0001. */
   idPrefix: string
   kpis: KpiSpec[]
   charts: ChartSpec[]
