@@ -3,7 +3,7 @@ using System.Net;
 using System.Text;
 using System.Text.RegularExpressions;
 
-namespace SolvoSky.Easm.Infrastructure.Scanning.Discovery;
+namespace SolvoSky.Easm.Infrastructure.Modules.AssetScope.SubdomainMapper.Discovery;
 
 /// <summary>
 /// Free passive sources besides Certificate Transparency: passive DNS, web archives and search indexes. They find

@@ -13,6 +13,8 @@ https://github.com/Solvosky-Defence/solvosky-easm
 4. Frontend: `npm run lint`, `npm run format:check`, `npm run build`, `npm test`
 
 ## Completed
+- **Findings core v2 – data history** (2026-12-02, additive, existing data and APIs unchanged): finding key (many findings per asset), JSON evidence per finding, finding↔scan links, asset change history (snapshot only on change; 1-year retention job in the Worker; UPDATE blocked by trigger), new asset kinds (IpAddress, Service, MailDomain, Url, Certificate, Application), `GET /findings/{id}/history`, "Change history" in the drawer. Needs the generated migration `FindingHistory` (see docs/setup.md).
+- **Backend organised per module** (2026-12-02): AssetScope code in `Modules/AssetScope/` in Api, Application and Infrastructure (own controllers per sub-module with their own Swagger group, scanners, rules, data sources, table columns, DI registration); shared scan engine and findings core unchanged; CPanel controllers one file each; same URLs (no frontend change). Pattern and "adding a module" checklist in `docs/foundation/01-solution-structure.md`.
 - Laptop software installed and verified (PowerShell 7.7, Git, .NET 10 SDK, Node 26 LTS, VS Code, Visual Studio 2026, Postman, WSL 2, Docker)
 - GitHub repository with `main` + `develop` branches and base files
 - Backend solution skeleton (`backend/SolvoSky.Easm.slnx`) – ADR 0001

@@ -1,55 +1,22 @@
 using System.Diagnostics;
-using System.Net;
 using System.Security.Cryptography;
 
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
-using SolvoSky.Easm.Application.Admin;
 using SolvoSky.Easm.Application.Common.Time;
 using SolvoSky.Easm.Application.Common.Validation;
 using SolvoSky.Easm.Application.Scanning;
 using SolvoSky.Easm.Domain.Results;
 using SolvoSky.Easm.Domain.Scanning;
+using SolvoSky.Easm.Infrastructure.Modules.AssetScope.SubdomainMapper.Discovery;
 using SolvoSky.Easm.Infrastructure.Persistence;
-using SolvoSky.Easm.Infrastructure.Scanning.Discovery;
+using SolvoSky.Easm.Infrastructure.Scanning;
 using SolvoSky.Easm.Infrastructure.Scanning.Dns;
 using SolvoSky.Easm.Infrastructure.Scanning.Http;
-using SolvoSky.Easm.Infrastructure.Scanning.Rules;
-using SolvoSky.Easm.Infrastructure.Scanning.Whois;
 
-namespace SolvoSky.Easm.Infrastructure.Scanning;
-
-/// <summary>A verified domain identifier to scan.</summary>
-internal sealed record ScanTarget(Guid IdentifierId, string Domain);
-
-/// <summary>State of one scan run shared by its sub-module scanners.</summary>
-internal sealed class ScanRunContext(ScanJob job, IReadOnlyList<ScanTarget> targets)
-{
-    public ScanJob Job { get; } = job;
-
-    public IReadOnlyList<ScanTarget> Targets { get; } = targets;
-
-    public bool Partial { get; private set; }
-
-    public string? PartialReason { get; private set; }
-
-    public void MarkPartial(string reason)
-    {
-        Partial = true;
-        PartialReason ??= reason;
-    }
-}
-
-internal interface IModuleScanner
-{
-    string ModuleCode { get; }
-
-    string SubModuleCode { get; }
-
-    Task RunAsync(ScanRunContext run, CancellationToken cancellationToken);
-}
+namespace SolvoSky.Easm.Infrastructure.Modules.AssetScope.SubdomainMapper;
 
 /// <summary>
 /// Subdomain Mapper (AssetScope). Per verified domain:
@@ -68,11 +35,13 @@ internal sealed partial class SubdomainMapperScanner(
     IEnumerable<ISubdomainSource> sources,
     IDnsOverHttps doh,
     FindingWriter findings,
+    AssetObservationWriter observations,
     IClock clock,
     IOptions<ScanningOptions> options,
     ILogger<SubdomainMapperScanner> logger) : IModuleScanner
 {
     private const string FindingType = "subdomain";
+    private const string ObservationKind = "subdomain";
     private const int ResolveParallelism = 16;
     // Probes are still paced by HttpProbesPerSecond; the higher parallelism only stops slow or firewalled hosts
     // (8 s timeout each) from holding up the others.
@@ -280,6 +249,7 @@ internal sealed partial class SubdomainMapperScanner(
         var seen = new List<Asset>();
         var gone = new List<Asset>();
         var newAssets = 0;
+        var before = new Dictionary<Guid, string>(); // change history: what each existing asset looked like before
         foreach (var (name, resolution) in resolutions)
         {
             known.TryGetValue(name, out var asset);
@@ -294,6 +264,11 @@ internal sealed partial class SubdomainMapperScanner(
                     if (asset is null && elsewhere.TryGetValue(name, out var shared))
                     {
                         asset = shared;
+                    }
+
+                    if (asset is not null)
+                    {
+                        before.TryAdd(asset.Id, Snapshot(asset));
                     }
 
                     if (asset is null)
@@ -316,6 +291,7 @@ internal sealed partial class SubdomainMapperScanner(
                     break;
 
                 case ResolutionKind.NotFound when asset is not null:
+                    before.TryAdd(asset.Id, Snapshot(asset));
                     asset.ObserveMissing(now);
                     gone.Add(asset);
                     break;
@@ -352,6 +328,12 @@ internal sealed partial class SubdomainMapperScanner(
                     Interlocked.Increment(ref probed);
                 }).ConfigureAwait(false);
             Step(run, "probe", root, ScanStepStatus.Succeeded, probed, watch.Elapsed, null);
+        }
+
+        // Change history: one row per asset whose DNS or web answer changed (and one for each new asset).
+        foreach (var asset in seen.Concat(gone).DistinctBy(a => a.Id))
+        {
+            observations.Record(asset, ObservationKind, before.GetValueOrDefault(asset.Id), Snapshot(asset));
         }
 
         // 6 Findings: one per subdomain, the worst rule decides (existing findings loaded in one query).
@@ -426,6 +408,23 @@ internal sealed partial class SubdomainMapperScanner(
         return resolution.Addresses.Count > 0 && resolution.Addresses.All(a => wildcard.Addresses.Contains(a.ToString()));
     }
 
+    /// <summary>Observed values of a subdomain for the change history (no timestamps, no counters).</summary>
+    internal static string Snapshot(Asset asset) => AssetObservationWriter.Snapshot(new
+    {
+        resolving = asset.State != AssetState.Inactive,
+        addresses = asset.Addresses,
+        cname = asset.CnameChain,
+        wildcard = asset.IsWildcard,
+        danglingCname = asset.DanglingCname,
+        nonPublicAddress = asset.HasNonPublicAddress,
+        http = asset.HttpStatus,
+        https = asset.HttpsStatus,
+        httpsRedirect = asset.HttpsRedirect,
+        title = asset.HttpTitle,
+        server = asset.HttpServer,
+        probeError = asset.ProbeError,
+    });
+
     private static string RandomLabel() => "ssd-" + Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(8));
 
     private void Step(ScanRunContext run, string step, string target, ScanStepStatus status, int items, TimeSpan duration, string? error) =>
@@ -436,120 +435,4 @@ internal sealed partial class SubdomainMapperScanner(
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Scan {ScanId}: {Domain} hit the per-domain time limit; saved what was proven")]
     private static partial void LogDomainTimeout(ILogger logger, Guid scanId, string domain);
-}
-
-/// <summary>
-/// WHOIS WatchGuard (AssetScope). One lookup per verified domain from the authoritative registry (RDAP, port-43
-/// fallback). A lookup newer than 12 hours is reused for Auto/Onboarding scans; the rules are always re-applied
-/// because remaining days change daily. "Not registered" is only concluded when the registry says so AND both
-/// resolvers confirm the domain has no delegation.
-/// </summary>
-internal sealed partial class WhoisWatchGuardScanner(
-    EasmDbContext db,
-    IWhoisLookup whois,
-    IDnsOverHttps doh,
-    FindingWriter findings,
-    IClock clock,
-    ILogger<WhoisWatchGuardScanner> logger) : IModuleScanner
-{
-    private const string FindingType = "domain-registration";
-    private static readonly TimeSpan ReuseFor = TimeSpan.FromHours(12);
-
-    public string ModuleCode => ScanModules.AssetScope;
-
-    public string SubModuleCode => ScanModules.WhoisWatchGuard;
-
-    public async Task RunAsync(ScanRunContext run, CancellationToken cancellationToken)
-    {
-        ArgumentNullException.ThrowIfNull(run);
-        using var pacer = new Pacer(5);
-        var verifier = new DnsVerifier(doh, pacer);
-
-        foreach (var target in run.Targets)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            await ScanDomainAsync(run, target, verifier, cancellationToken).ConfigureAwait(false);
-            run.Job.TargetDone();
-            await db.SaveWithScanJobAsync(run.Job, cancellationToken).ConfigureAwait(false);
-            db.ChangeTracker.Clear();
-            db.Attach(run.Job);
-        }
-    }
-
-    private async Task ScanDomainAsync(ScanRunContext run, ScanTarget target, DnsVerifier verifier, CancellationToken cancellationToken)
-    {
-        var now = clock.UtcNow;
-        var domain = target.Domain;
-        var watch = Stopwatch.StartNew();
-
-        var asset = await db.Assets.SingleOrDefaultAsync(a => a.Kind == AssetKind.Domain && a.Value == domain, cancellationToken).ConfigureAwait(false);
-        var newAsset = asset is null;
-        if (asset is null)
-        {
-            asset = Asset.Discover(run.Job.OrganizationId, AssetKind.Domain, domain, domain, target.IdentifierId, baseline: true, now);
-            db.Assets.Add(asset);
-        }
-
-        var record = await db.WhoisRecords.SingleOrDefaultAsync(w => w.AssetId == asset.Id, cancellationToken).ConfigureAwait(false);
-        var reuse = record is not null && run.Job.Trigger != ScanTrigger.Manual && now - record.FetchedAt < ReuseFor;
-
-        RuleResult rule;
-        if (reuse)
-        {
-            rule = WhoisRules.Evaluate(record!, record!.RemainingDays(IstCalendar.Today(clock), IstCalendar.Offset), now);
-            Step(run, domain, ScanStepStatus.Skipped, 0, watch.Elapsed, "reused_recent_lookup");
-        }
-        else
-        {
-            var result = await whois.LookupAsync(domain, cancellationToken).ConfigureAwait(false);
-            switch (result.Outcome)
-            {
-                case WhoisOutcome.Found when result.Snapshot is not null:
-                    if (record is null)
-                    {
-                        record = WhoisRecord.Create(run.Job.OrganizationId, asset.Id, domain);
-                        db.WhoisRecords.Add(record);
-                    }
-
-                    record.Apply(result.Snapshot, now);
-                    rule = WhoisRules.Evaluate(record, record.RemainingDays(IstCalendar.Today(clock), IstCalendar.Offset), now);
-                    Step(run, domain, ScanStepStatus.Succeeded, 1, watch.Elapsed, null);
-                    break;
-
-                case WhoisOutcome.NotFound:
-                    // Proof needs a second, independent signal: no delegation in DNS on both resolvers.
-                    var nameServers = await verifier.LookupNamesAsync(domain, DnsRecordType.NS, cancellationToken).ConfigureAwait(false);
-                    var apex = await verifier.ResolveAsync(domain, cancellationToken).ConfigureAwait(false);
-                    if (nameServers.Count == 0 && apex.Kind == ResolutionKind.NotFound)
-                    {
-                        rule = WhoisRules.NotRegistered();
-                        Step(run, domain, ScanStepStatus.Succeeded, 1, watch.Elapsed, "not_registered");
-                    }
-                    else
-                    {
-                        run.MarkPartial("registry_dns_disagree");
-                        Step(run, domain, ScanStepStatus.Failed, 0, watch.Elapsed, "registry_dns_disagree");
-                        return;
-                    }
-
-                    break;
-
-                default:
-                    // No authoritative answer: keep the previous data and finding exactly as they are.
-                    run.MarkPartial(result.ErrorCode ?? "whois_unavailable");
-                    Step(run, domain, ScanStepStatus.Failed, 0, watch.Elapsed, result.ErrorCode);
-                    LogUnavailable(logger, run.Job.Id, domain, result.ErrorCode ?? "unknown");
-                    return;
-            }
-        }
-
-        var opened = await findings.UpsertAsync(ModuleCode, SubModuleCode, FindingType, asset, domain, rule, cancellationToken).ConfigureAwait(false);
-        run.Job.Count(newAsset ? 1 : 0, opened, 0);
-    }
-
-    private void Step(ScanRunContext run, string target, ScanStepStatus status, int items, TimeSpan duration, string? error) =>
-        db.ScanSteps.Add(ScanStep.Record(run.Job, "whois", target, status, items, duration, error));
-
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Scan {ScanId}: no authoritative registration data for {Domain} ({Code}); previous data kept")]
-    private static partial void LogUnavailable(ILogger logger, Guid scanId, string domain, string code);
 }

@@ -1,8 +1,10 @@
 using SolvoSky.Easm.Domain.Results;
-using SolvoSky.Easm.Infrastructure.Scanning.Discovery;
-using SolvoSky.Easm.Infrastructure.Scanning.Rules;
+using SolvoSky.Easm.Infrastructure.Modules.AssetScope.SubdomainMapper;
+using SolvoSky.Easm.Infrastructure.Modules.AssetScope.SubdomainMapper.Discovery;
+using SolvoSky.Easm.Infrastructure.Modules.AssetScope.WhoisWatchGuard;
+using SolvoSky.Easm.Infrastructure.Scanning;
 
-namespace SolvoSky.Easm.UnitTests.Scanning;
+namespace SolvoSky.Easm.UnitTests.Modules.AssetScope;
 
 /// <summary>AssetScope finding rules (plan "Subdomain Mapper – logic" and "WHOIS WatchGuard – logic"): worst rule wins.</summary>
 public sealed class AssetScopeRulesTests

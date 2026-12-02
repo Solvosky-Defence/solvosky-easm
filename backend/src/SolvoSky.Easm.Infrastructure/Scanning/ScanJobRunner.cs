@@ -53,6 +53,8 @@ internal sealed partial class ScanJobRunner(
     EasmDbContext db,
     JobOrganizationContext organizationContext,
     IEnumerable<IModuleScanner> scanners,
+    FindingWriter findingWriter,
+    AssetObservationWriter observationWriter,
     IPlatformSettings settings,
     IAppCache cache,
     IClock clock,
@@ -115,6 +117,10 @@ internal sealed partial class ScanJobRunner(
         job.SetTargets(targets.Count * selected.Count);
         await db.SaveWithScanJobAsync(job, stoppingToken).ConfigureAwait(false);
         LogStarted(logger, job.Id, job.OrganizationId, job.ModuleCode, targets.Count);
+
+        // History of this run: findings seen (finding_scans) and asset changes (asset_observations) link to the scan.
+        observationWriter.BeginScan(job.Id);
+        await findingWriter.BeginScanAsync(job.Id, stoppingToken).ConfigureAwait(false);
 
         using var cancel = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken);
         var heartbeat = HeartbeatAsync(job.Id, cancel);

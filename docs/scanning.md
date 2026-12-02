@@ -67,6 +67,7 @@ free Cert Spotter key and store it: `dotnet user-secrets set "Scanning:CertSpott
 | `DnsQueriesPerSecond` / `HttpProbesPerSecond` | 50 / 20 | per scan |
 | `ProbeHttp` | `true` | light probe of ports 80 and 443 |
 | `CommonNames` | `true` | also try ~570 common host names (vpn, mail, uat, api …) through DoH |
+| `HistoryRetentionDays` | 365 | 30–3650; change history and scan links older than this are deleted daily |
 | `AutoScanIntervalHours` | 24 | 6–168 |
 | `CertSpotterApiKey` | – | optional; **user-secrets / secret store only** |
 
@@ -75,6 +76,18 @@ unexpired certificates only) and Cert Spotter. Passive DNS / archives / indexes 
 failed step but does not make the scan Partial): HackerTarget, AlienVault OTX, Anubis, Wayback Machine, urlscan.io.
 DNS: apex, www, MX/NS hosts and the common-names list. Every hint must resolve on BOTH resolvers to be stored;
 historical names that no longer resolve are not shown. A guessed common name answered by wildcard DNS is dropped.
+
+**Findings and data history (shared by every module).**
+- A finding is identified by module, sub-module, type, asset and an optional **key** (e.g. `tcp/3389`,
+  `CVE-2024-1234`), so one asset can carry many findings; without a key the fingerprint is the original one.
+- **Evidence**: the latest scan's evidence per finding as JSON (`results.findings.evidence`, max 64 KB), for
+  modules that do not keep it on the asset.
+- **Finding history** (`results.finding_events`): created, severity/status changes, comments – append-only, kept forever.
+- **Scan links** (`results.finding_scans`): every scan that saw a finding ("seen in 12 scans").
+- **Asset change history** (`results.asset_observations`): a snapshot only when observed values change (Subdomain
+  Mapper: resolving, addresses, CNAME, HTTP/HTTPS, title, server; WHOIS: registrar, dates, status, name servers,
+  privacy, DNSSEC). Never updated (trigger); deleted after `HistoryRetentionDays` (365) except the latest per asset.
+- API: `GET /api/v1/findings/{id}/history`; shown as "Change history" in the details drawer.
 
 **Timing with several identifiers.** Identifiers of one scan are processed one after another (one database
 context), but the passive sources (crt.sh, Cert Spotter – usually the slowest step) of the next identifier already

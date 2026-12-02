@@ -1,6 +1,6 @@
-using SolvoSky.Easm.Infrastructure.Scanning.Discovery;
+using SolvoSky.Easm.Infrastructure.Modules.AssetScope.SubdomainMapper.Discovery;
 
-namespace SolvoSky.Easm.UnitTests.Scanning;
+namespace SolvoSky.Easm.UnitTests.Modules.AssetScope;
 
 /// <summary>The one parser behind HackerTarget, AlienVault, Anubis, Wayback and urlscan: host names inside the domain only.</summary>
 public sealed class PassiveSourceTests

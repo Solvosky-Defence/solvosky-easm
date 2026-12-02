@@ -125,6 +125,8 @@ internal sealed class FindingConfiguration : IEntityTypeConfiguration<Finding>
         builder.Property(f => f.Title).HasMaxLength(Finding.TitleMaxLength).IsRequired();
         builder.Property(f => f.Note).HasMaxLength(Finding.NoteMaxLength);
         builder.Property(f => f.Status).HasConversion<string>().HasMaxLength(20).IsRequired();
+        builder.Property(f => f.Key).HasMaxLength(Finding.KeyMaxLength).IsRequired(); // existing rows: ''
+        builder.Property(f => f.Evidence).HasColumnType("jsonb");
 
         // Alert IDs are numbered per organisation (FindingCounter), so they are unique within one organisation.
         builder.HasIndex(f => new { f.OrganizationId, f.Reference }).IsUnique().HasDatabaseName("ux_findings_organization_reference");
@@ -166,5 +168,43 @@ internal sealed class FindingEventConfiguration : IEntityTypeConfiguration<Findi
 
         builder.HasIndex(e => new { e.FindingId, e.CreatedAt }).HasDatabaseName("ix_finding_events_finding_created_at");
         builder.HasOne<Finding>().WithMany().HasForeignKey(e => e.FindingId).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+/// <summary>Change history of assets (append-only except retention; see <see cref="AssetObservation"/>).</summary>
+internal sealed class AssetObservationConfiguration : IEntityTypeConfiguration<AssetObservation>
+{
+    public void Configure(EntityTypeBuilder<AssetObservation> builder)
+    {
+        builder.ToTable("asset_observations", Schemas.Results);
+
+        builder.Property(o => o.Kind).HasMaxLength(AssetObservation.KindMaxLength).IsRequired();
+        builder.Property(o => o.Data).HasColumnType("jsonb").IsRequired();
+        builder.Property(o => o.Hash).HasMaxLength(AssetObservation.HashLength).IsFixedLength().IsRequired();
+
+        builder.HasIndex(o => new { o.AssetId, o.Kind, o.ObservedAt }).HasDatabaseName("ix_asset_observations_asset_kind_observed_at");
+        builder.HasIndex(o => new { o.OrganizationId, o.ObservedAt }).HasDatabaseName("ix_asset_observations_organization_observed_at");
+        builder.HasIndex(o => o.ObservedAt).HasDatabaseName("ix_asset_observations_observed_at"); // retention
+
+        builder.HasOne<Asset>().WithMany().HasForeignKey(o => o.AssetId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<ScanJob>().WithMany().HasForeignKey(o => o.ScanJobId).OnDelete(DeleteBehavior.SetNull);
+        builder.HasOne<Organization>().WithMany().HasForeignKey(o => o.OrganizationId).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+/// <summary>Which scans saw each finding (one row per finding and scan).</summary>
+internal sealed class FindingScanConfiguration : IEntityTypeConfiguration<FindingScan>
+{
+    public void Configure(EntityTypeBuilder<FindingScan> builder)
+    {
+        builder.ToTable("finding_scans", Schemas.Results);
+        builder.HasIndex(l => new { l.FindingId, l.ScanJobId }).IsUnique().HasDatabaseName("ux_finding_scans_finding_scan");
+
+        builder.HasIndex(l => l.ScanJobId).HasDatabaseName("ix_finding_scans_scan");
+        builder.HasIndex(l => l.SeenAt).HasDatabaseName("ix_finding_scans_seen_at"); // retention
+
+        builder.HasOne<Finding>().WithMany().HasForeignKey(l => l.FindingId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasOne<ScanJob>().WithMany().HasForeignKey(l => l.ScanJobId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasOne<Organization>().WithMany().HasForeignKey(l => l.OrganizationId).OnDelete(DeleteBehavior.Restrict);
     }
 }

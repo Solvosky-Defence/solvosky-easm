@@ -1,4 +1,4 @@
-namespace SolvoSky.Easm.Infrastructure.Scanning.Discovery;
+namespace SolvoSky.Easm.Infrastructure.Modules.AssetScope.SubdomainMapper.Discovery;
 
 /// <summary>
 /// Common host labels (572) tried for every domain when <c>Scanning:CommonNames</c> is on. They find hosts that

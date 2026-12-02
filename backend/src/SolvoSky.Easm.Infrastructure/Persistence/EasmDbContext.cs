@@ -64,6 +64,10 @@ public sealed class EasmDbContext(DbContextOptions<EasmDbContext> options, ICurr
 
     public DbSet<FindingEvent> FindingEvents => Set<FindingEvent>();
 
+    public DbSet<AssetObservation> AssetObservations => Set<AssetObservation>();
+
+    public DbSet<FindingScan> FindingScans => Set<FindingScan>();
+
     public DbSet<Takedown> Takedowns => Set<Takedown>();
 
     public DbSet<AuditEntry> AuditEntries => Set<AuditEntry>();

@@ -1,4 +1,5 @@
 using System.Linq.Expressions;
+using System.Text.Json;
 
 using Microsoft.EntityFrameworkCore;
 
@@ -166,6 +167,45 @@ internal sealed class FindingQueries(EasmDbContext db) : IFindingQueries
         }
 
         return new FindingDetailSource(row, item.Type, item.AutoResolvedAt, item.StatusChangedAt, item.ChangedBy, asset, whois);
+    }
+
+    public async Task<FindingHistoryDto?> HistoryAsync(Guid findingId, int maxChanges, CancellationToken cancellationToken)
+    {
+        var finding = await db.Findings.AsNoTracking()
+            .Where(f => f.Id == findingId)
+            .Select(f => new { f.AssetId, f.Key, f.Evidence })
+            .SingleOrDefaultAsync(cancellationToken)
+            .ConfigureAwait(false);
+        if (finding is null)
+        {
+            return null;
+        }
+
+        var scans = db.FindingScans.AsNoTracking().Where(l => l.FindingId == findingId);
+        var seenInScans = await scans.CountAsync(cancellationToken).ConfigureAwait(false);
+        var firstSeen = await scans.MinAsync(l => (DateTimeOffset?)l.SeenAt, cancellationToken).ConfigureAwait(false);
+
+        var changes = await db.AssetObservations.AsNoTracking()
+            .Where(o => o.AssetId == finding.AssetId)
+            .OrderByDescending(o => o.ObservedAt)
+            .Take(Math.Clamp(maxChanges, 1, 1000))
+            .Select(o => new { o.Id, o.Kind, o.Data, o.ScanJobId, o.ObservedAt })
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        return new FindingHistoryDto(
+            finding.Key,
+            finding.Evidence is null ? null : ParseJson(finding.Evidence),
+            seenInScans,
+            firstSeen,
+            changes.Select(c => new AssetChangeDto(c.Id, c.Kind, ParseJson(c.Data), c.ScanJobId, c.ObservedAt)).ToList());
+    }
+
+    /// <summary>Stored JSON (written by our serializer) as a detached element for the response.</summary>
+    private static JsonElement ParseJson(string json)
+    {
+        using var document = JsonDocument.Parse(json);
+        return document.RootElement.Clone();
     }
 
     public async Task<IReadOnlyList<FindingEventDto>> EventsAsync(Guid findingId, CancellationToken cancellationToken) =>

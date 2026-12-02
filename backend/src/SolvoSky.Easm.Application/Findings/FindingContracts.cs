@@ -1,3 +1,5 @@
+using System.Text.Json;
+
 using FluentValidation;
 
 using SolvoSky.Easm.Application.Common.Paging;
@@ -6,8 +8,8 @@ using SolvoSky.Easm.Domain.Scanning;
 
 namespace SolvoSky.Easm.Application.Findings;
 
-// Findings API (AssetScope plan, "Customer workspace"). Routes are generic ({module}/{subModule}), so later
-// modules need no new endpoints: each sub-module only adds its column shaping in FindingColumns.
+// Findings API (AssetScope plan, "Customer workspace"). Shared by every module: each sub-module has its own
+// controller (Api/Controllers/Modules/…) and column shaping (Application/Modules/…), and uses these contracts.
 
 /// <summary>Renewal window of a domain (WHOIS WatchGuard): Critical &lt; 30 days (or expired), Warning &lt; 60 days.</summary>
 public enum ExpiryBand
@@ -170,6 +172,20 @@ public sealed record FindingDetailSource(
     AssetEvidenceDto Asset,
     WhoisEvidenceDto? Whois);
 
+/// <summary>One change of the finding's asset, as observed by a scan (values of that scan, module-shaped JSON).</summary>
+public sealed record AssetChangeDto(Guid Id, string Kind, JsonElement Data, Guid? ScanId, DateTimeOffset ObservedAt);
+
+/// <summary>
+/// Data history of a finding: its key and latest evidence, how many scans saw it (within the retention period) and
+/// the change history of its asset, newest first.
+/// </summary>
+public sealed record FindingHistoryDto(
+    string Key,
+    JsonElement? Evidence,
+    int SeenInScans,
+    DateTimeOffset? FirstScanSeenAt,
+    IReadOnlyList<AssetChangeDto> Changes);
+
 /// <summary>History entry. <see cref="ActorName"/> is null for changes made by the scanner.</summary>
 public sealed record FindingEventDto(Guid Id, FindingEventKind Kind, string? ActorName, string? From, string? To, string? Text, DateTimeOffset At);
 
@@ -216,6 +232,9 @@ public interface IFindingQueries
     Task<FindingDetailSource?> GetAsync(Guid findingId, DateOnly today, CancellationToken cancellationToken);
 
     Task<IReadOnlyList<FindingEventDto>> EventsAsync(Guid findingId, CancellationToken cancellationToken);
+
+    /// <summary>Data history of a finding (null when not found in the current organisation).</summary>
+    Task<FindingHistoryDto?> HistoryAsync(Guid findingId, int maxChanges, CancellationToken cancellationToken);
 
     Task<IReadOnlyList<ScanBriefDto>> RecentScansAsync(string? moduleCode, int take, CancellationToken cancellationToken);
 }

@@ -38,6 +38,14 @@ public sealed class ScanningOptions
     /// </summary>
     public bool CommonNames { get; set; } = true;
 
+    /// <summary>
+    /// Days of change history kept (asset observations, finding-scan links). The latest observation of each asset is
+    /// always kept. Finding status history and comments are never deleted.
+    /// </summary>
+    public int HistoryRetentionDays { get; set; } = 365;
+
+    internal TimeSpan SafeHistoryRetention => TimeSpan.FromDays(Math.Clamp(HistoryRetentionDays, 30, 3650));
+
     public string UserAgent { get; set; } = "SolvoSkyDefender-Scanner/1.0 (+https://solvosky.in/scanner)";
 
     internal int SafeMaxSubdomains => Math.Clamp(MaxSubdomainsPerDomain, 10, 20_000);

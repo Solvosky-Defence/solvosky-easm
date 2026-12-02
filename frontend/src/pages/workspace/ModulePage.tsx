@@ -13,7 +13,7 @@ import { moduleAccent, moduleIcon } from '../../config/module-icons'
 import { findModulePage, useModuleRegistry } from '../../features/catalog/api'
 import type { ColumnDefinition } from '../../features/catalog/api'
 import { FindingDrawer } from '../../features/modules/FindingDrawer'
-import { FindingEvidence } from '../../features/modules/FindingEvidence'
+import { FindingEvidence, FindingHistorySection } from '../../features/modules/FindingEvidence'
 import {
   SORTABLE_KEYS,
   downloadFindingsCsv,
@@ -364,7 +364,12 @@ function ModuleView({
         onViewText={(heading, text) => setDialog({ type: 'text', title: heading, text })}
         readOnly={readOnly}
       >
-        {openRow?.findingId ? <FindingEvidence findingId={String(openRow.findingId)} /> : null}
+        {openRow?.findingId ? (
+          <>
+            <FindingEvidence findingId={String(openRow.findingId)} />
+            <FindingHistorySection findingId={String(openRow.findingId)} />
+          </>
+        ) : null}
       </FindingDrawer>
 
       {dialog?.type === 'comments' && (
