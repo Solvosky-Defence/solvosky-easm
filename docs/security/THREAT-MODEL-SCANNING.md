@@ -29,6 +29,8 @@ Method: STRIDE per element; each control is mapped to the code or test that enfo
 - Ownership is no longer checked per identifier (decision 2026-12-02): we rely on the Super Admin entering only
   identifiers the customer's contract covers. A typo or a wrong domain is scanned passively until removed. Optional
   follow-up: automatic proof of control (DNS TXT record) before Active scanning modules are added.
+- IP geolocation (ipapi.co) receives only public IP addresses found by scans – never host names, organisation names or
+  user data; results are cached so each address is sent at most once a month.
 - Passive sources are third parties (crt.sh, Cert Spotter, HackerTarget, AlienVault OTX, Anubis, Wayback Machine, urlscan.io): they learn which domains we look up. Acceptable because
   certificate transparency data is public; revisit if a customer objects.
 - Scanners run inside the Worker process, not in separate containers. T2/T3 controls are in code; container isolation

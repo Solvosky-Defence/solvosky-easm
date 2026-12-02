@@ -70,6 +70,22 @@ export function AdminOverviewPage() {
         }
       />
 
+      {overview.error && (
+        <p
+          role="alert"
+          className="mb-4 rounded-lg border border-critical/30 bg-critical/10 px-3 py-2 text-xs text-critical"
+        >
+          The overview could not be loaded.{' '}
+          <button
+            type="button"
+            onClick={() => void overview.refetch()}
+            className="font-semibold underline underline-offset-2"
+          >
+            Retry
+          </button>
+        </p>
+      )}
+
       <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
           loading={overview.isLoading}
@@ -159,6 +175,11 @@ export function AdminOverviewPage() {
                 </div>
               </li>
             ))}
+            {overview.error && (
+              <li className="px-5 py-8 text-center text-sm text-muted-foreground">
+                Activity could not be loaded.
+              </li>
+            )}
             {o && o.recentActivity.length === 0 && (
               <li className="px-5 py-8 text-center text-sm text-muted-foreground">
                 No activity yet.

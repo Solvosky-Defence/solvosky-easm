@@ -404,6 +404,46 @@ public sealed class AssetScopeApiTests(PostgresApiFactory factory) : IClassFixtu
     }
 
     [Fact]
+    public async Task ThreatMap_ShowsOnlyTheOwnOrganisationsLocatedAddresses()
+    {
+        await using var app = NoMfa(factory);
+        using var superAdmin = Client(app, await SuperAdminTokenAsync(factory, app));
+        var a = await CreateOrganizationAsync(app, superAdmin, AssetScope);
+        var b = await CreateOrganizationAsync(app, superAdmin, AssetScope);
+        var ip = $"9.{Random.Shared.Next(1, 255)}.{Random.Shared.Next(1, 255)}.{Random.Shared.Next(1, 255)}"; // public range
+
+        await factory.WithDbAsync(async db =>
+        {
+            var now = DateTimeOffset.UtcNow;
+            var host = Asset.Discover(a.Id, AssetKind.Subdomain, $"map.{a.Domain}", a.Domain, null, baseline: true, now);
+            host.ObserveResolved(["crtsh"], [ip], [], false, false, false, now);
+            db.Assets.Add(host);
+            db.Findings.Add(Finding.Open(a.Id, Reference("AS-SD"), "assetscope", "subdomain-mapper", "subdomain", host.Id,
+                Fingerprint(host.Value), host.Value, "Non-production / admin host exposed", FindingSeverity.Medium, now));
+            if (!await db.IpLocations.AnyAsync(l => l.Ip == ip))
+            {
+                var location = IpLocation.For(ip);
+                location.Apply("test", "IN", "India", "Maharashtra", "Mumbai", 19.076, 72.8777, "AS0", "Example Net", now);
+                db.IpLocations.Add(location);
+            }
+
+            await db.SaveChangesAsync();
+            return 0;
+        });
+
+        using var adminA = Client(app, a.AdminToken);
+        var map = await JsonAsync(await adminA.GetAsync("/api/v1/dashboard/threat-map"));
+        var point = map.GetProperty("points").EnumerateArray().Single(p => p.GetProperty("ips").EnumerateArray().Any(x => x.GetString() == ip));
+        point.GetProperty("city").GetString().ShouldBe("Mumbai");
+        point.GetProperty("openFindings").GetInt32().ShouldBe(1);
+        point.GetProperty("maxSeverity").GetString().ShouldBe("Medium");
+
+        using var adminB = Client(app, b.AdminToken);
+        var other = await JsonAsync(await adminB.GetAsync("/api/v1/dashboard/threat-map"));
+        other.GetProperty("points").EnumerateArray().Any(p => p.GetProperty("ips").EnumerateArray().Any(x => x.GetString() == ip)).ShouldBeFalse();
+    }
+
+    [Fact]
     public async Task KillSwitch_StopsEveryScan()
     {
         await using var app = NoMfa(factory);

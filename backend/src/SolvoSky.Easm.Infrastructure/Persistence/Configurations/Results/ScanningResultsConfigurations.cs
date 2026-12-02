@@ -208,3 +208,25 @@ internal sealed class FindingScanConfiguration : IEntityTypeConfiguration<Findin
         builder.HasOne<Organization>().WithMany().HasForeignKey(l => l.OrganizationId).OnDelete(DeleteBehavior.Restrict);
     }
 }
+
+/// <summary>IP geolocation cache (reference data shared by all organisations; no customer data).</summary>
+internal sealed class IpLocationConfiguration : IEntityTypeConfiguration<IpLocation>
+{
+    public void Configure(EntityTypeBuilder<IpLocation> builder)
+    {
+        builder.ToTable("ip_locations", Schemas.Results, table =>
+            table.HasCheckConstraint("ck_ip_locations_point", "(latitude IS NULL OR latitude BETWEEN -90 AND 90) AND (longitude IS NULL OR longitude BETWEEN -180 AND 180)"));
+
+        builder.Property(l => l.Ip).HasMaxLength(IpLocation.IpMaxLength).IsRequired();
+        builder.Property(l => l.CountryCode).HasMaxLength(2);
+        builder.Property(l => l.Country).HasMaxLength(IpLocation.TextMaxLength);
+        builder.Property(l => l.Region).HasMaxLength(IpLocation.TextMaxLength);
+        builder.Property(l => l.City).HasMaxLength(IpLocation.TextMaxLength);
+        builder.Property(l => l.Asn).HasMaxLength(20);
+        builder.Property(l => l.Network).HasMaxLength(IpLocation.NetworkMaxLength);
+        builder.Property(l => l.Source).HasMaxLength(IpLocation.SourceMaxLength).IsRequired();
+
+        builder.HasIndex(l => l.Ip).IsUnique().HasDatabaseName("ux_ip_locations_ip");
+        builder.HasIndex(l => l.LookedUpAt).HasDatabaseName("ix_ip_locations_looked_up_at");
+    }
+}

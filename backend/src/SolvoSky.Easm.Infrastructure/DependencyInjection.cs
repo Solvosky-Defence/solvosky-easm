@@ -11,6 +11,7 @@ using SolvoSky.Easm.Application.Catalog;
 using SolvoSky.Easm.Application.Common.Caching;
 using SolvoSky.Easm.Application.Common.Security;
 using SolvoSky.Easm.Application.Common.Time;
+using SolvoSky.Easm.Application.Dashboard;
 using SolvoSky.Easm.Application.Findings;
 using SolvoSky.Easm.Application.Identity;
 using SolvoSky.Easm.Application.Notifications;
@@ -19,6 +20,7 @@ using SolvoSky.Easm.Application.Workspace;
 using SolvoSky.Easm.Infrastructure.Admin;
 using SolvoSky.Easm.Infrastructure.Caching;
 using SolvoSky.Easm.Infrastructure.Catalog;
+using SolvoSky.Easm.Infrastructure.Dashboard;
 using SolvoSky.Easm.Infrastructure.Findings;
 using SolvoSky.Easm.Infrastructure.Identity;
 using SolvoSky.Easm.Infrastructure.Modules.AssetScope;
@@ -26,6 +28,7 @@ using SolvoSky.Easm.Infrastructure.Notifications;
 using SolvoSky.Easm.Infrastructure.Persistence;
 using SolvoSky.Easm.Infrastructure.Scanning;
 using SolvoSky.Easm.Infrastructure.Scanning.Dns;
+using SolvoSky.Easm.Infrastructure.Scanning.Geo;
 using SolvoSky.Easm.Infrastructure.Security;
 using SolvoSky.Easm.Infrastructure.Time;
 using SolvoSky.Easm.Infrastructure.Workspace;
@@ -61,6 +64,7 @@ public static class DependencyInjection
         services.AddScoped<IScanQueue, ScanQueue>();
         services.AddScoped<IScanAdministration, ScanAdministration>();
         services.AddScoped<IFindingQueries, FindingQueries>();
+        services.AddScoped<IDashboardQueries, DashboardQueries>();
         services.AddScoped<IFindingStore, FindingStore>();
 
         return services;
@@ -82,6 +86,9 @@ public static class DependencyInjection
         services.AddScoped<FindingWriter>();
         services.AddScoped<AssetObservationWriter>();
         services.AddScoped<HistoryRetention>();
+        services.AddScannerHttpClient(IpApiGeolocator.HttpClientName, TimeSpan.FromSeconds(20));
+        services.AddScoped<IIpGeolocator, IpApiGeolocator>();
+        services.AddScoped<IpGeolocationRefresher>();
         services.AddScoped<IScanJobProcessor, ScanJobRunner>();
         services.AddScoped<AutoScanScheduler>();
 

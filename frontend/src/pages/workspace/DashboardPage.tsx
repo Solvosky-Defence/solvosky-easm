@@ -1,4 +1,4 @@
-import { ArrowUpRight, Download, Globe2 } from 'lucide-react'
+import { ArrowUpRight, Download } from 'lucide-react'
 import { Link } from 'react-router'
 import { ErrorState } from '../../components/feedback/States'
 import { Skeleton, SkeletonGroup } from '../../components/ui/Skeleton'
@@ -7,6 +7,7 @@ import { Button } from '../../components/ui/Button'
 import { Panel } from '../../components/ui/Panel'
 import { accentClasses, moduleAccent, moduleIcon } from '../../config/module-icons'
 import type { Accent } from '../../config/module-icons'
+import { ThreatMap } from '../../features/dashboard/ThreatMap'
 import { useMe, useWorkspaceModules } from '../../features/workspace/api'
 import { cn } from '../../lib/cn'
 import { PageHeader } from '../PageHeader'
@@ -74,18 +75,9 @@ export function DashboardPage() {
         </Panel>
       </div>
 
-      <Panel
-        className="mt-4"
-        title="Global Threat Map"
-        subtitle="Where your exposed assets and threats are located"
-      >
-        <div className="grid min-h-48 place-items-center rounded-lg border border-dashed border-border bg-surface-2/50 text-center">
-          <div className="space-y-2">
-            <Globe2 className="mx-auto size-8 text-cyan" aria-hidden="true" />
-            <p className="text-sm text-muted-foreground">Planned for Phase F</p>
-          </div>
-        </div>
-      </Panel>
+      <div className="mt-4">
+        <ThreatMap />
+      </div>
 
       <h2 className="mb-3 mt-6 text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
         Security modules
