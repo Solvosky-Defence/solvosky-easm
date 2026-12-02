@@ -7,25 +7,27 @@ import {
   EyeOff,
   Info,
   KeyRound,
-  LoaderCircle,
   LockKeyhole,
   ShieldCheck,
   UserRound,
 } from 'lucide-react'
 import { QRCodeSVG } from 'qrcode.react'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { FormEvent, InputHTMLAttributes, ReactNode } from 'react'
-import { Navigate, useLocation, useNavigate } from 'react-router'
+import type { FormEvent } from 'react'
+import { Link, Navigate, useLocation, useNavigate } from 'react-router'
 import { Button } from '../../components/ui/Button'
 import {
   beginMfaEnrolment,
   confirmMfaEnrolment,
+  requestLostAuthenticatorCode,
   setInitialPassword,
   signInWithPassword,
+  verifyLostAuthenticatorCode,
   verifyMfa,
 } from '../../features/auth/api'
 import type {
   LoginSurface,
+  LostAuthenticatorChallenge,
   MfaEnrolment,
   SessionResponse,
   StepResult,
@@ -34,19 +36,16 @@ import { useAuth } from '../../features/auth/auth-context'
 import { Turnstile } from '../../features/auth/Turnstile'
 import { toApiError } from '../../lib/api/errors'
 import { cn } from '../../lib/cn'
+import { inputClass, messageFor, PASSWORD_MIN_LENGTH } from './auth-helpers'
+import { ErrorBox, Field, IconInput, NewPasswordFields, SubmitButton } from './auth-ui'
 
 type Step =
   | { kind: 'credentials' }
   | { kind: 'mfa'; stepToken: string }
+  | { kind: 'lostAuthenticator'; stepToken: string }
   | { kind: 'setPassword'; stepToken: string }
   | { kind: 'enrolMfa'; stepToken: string }
   | { kind: 'recoveryCodes'; session: SessionResponse }
-
-const PASSWORD_RULES = [
-  'At least 12 characters – a passphrase of several words works well',
-  'Not a common or previously leaked password',
-  'Does not contain your email name or organisation name',
-]
 
 /**
  * Sign-in for both surfaces (Login & User Management spec 3.1/3.2/3.4):
@@ -118,7 +117,19 @@ export function LoginPage({ surface }: { surface: LoginSurface }) {
 
       {step.kind === 'credentials' && <CredentialsStep surface={surface} onStep={onStep} />}
       {step.kind === 'mfa' && (
-        <MfaStep stepToken={step.stepToken} onDone={finish} onRestart={restart} />
+        <MfaStep
+          stepToken={step.stepToken}
+          onDone={finish}
+          onRestart={restart}
+          onLost={
+            surface === 'Customer'
+              ? () => setStep({ kind: 'lostAuthenticator', stepToken: step.stepToken })
+              : undefined
+          }
+        />
+      )}
+      {step.kind === 'lostAuthenticator' && (
+        <LostAuthenticatorStep stepToken={step.stepToken} onStep={onStep} onRestart={restart} />
       )}
       {step.kind === 'setPassword' && (
         <SetPasswordStep stepToken={step.stepToken} onStep={onStep} onRestart={restart} />
@@ -143,101 +154,13 @@ export function LoginPage({ surface }: { surface: LoginSurface }) {
 const TITLES: Record<Step['kind'], string> = {
   credentials: 'Sign in',
   mfa: 'Two-step verification',
+  lostAuthenticator: 'Lost your authenticator?',
   setPassword: 'Create your password',
   enrolMfa: 'Set up your authenticator',
   recoveryCodes: 'Save your recovery codes',
 }
 
 // ─────────────────────────────── shared bits ───────────────────────────────
-
-const inputClass =
-  'h-12 w-full rounded-xl border border-input bg-surface px-4 text-[15px] placeholder:text-muted-foreground/80 transition-colors focus:border-primary focus:outline-none focus:ring-4 focus:ring-primary/10 disabled:opacity-60'
-
-/** Input with an icon on the left (and optionally a button on the right), as in the brand sign-in design. */
-function IconInput({
-  icon: Icon,
-  trailing,
-  className,
-  ...props
-}: InputHTMLAttributes<HTMLInputElement> & { icon: typeof UserRound; trailing?: ReactNode }) {
-  return (
-    <div className="relative">
-      <Icon
-        className="pointer-events-none absolute left-4 top-1/2 size-5 -translate-y-1/2 text-muted-foreground"
-        aria-hidden="true"
-        strokeWidth={1.75}
-      />
-      <input
-        className={cn(inputClass, 'pl-12', trailing ? 'pr-12' : undefined, className)}
-        {...props}
-      />
-      {trailing}
-    </div>
-  )
-}
-
-function Field({
-  label,
-  children,
-  hint,
-}: {
-  label: string
-  children: ReactNode
-  hint?: ReactNode
-}) {
-  return (
-    <label className="block space-y-1.5">
-      <span className="text-xs font-medium">{label}</span>
-      {children}
-      {hint}
-    </label>
-  )
-}
-
-function ErrorBox({ message }: { message: string | null }) {
-  if (!message) return null
-  return (
-    <p
-      role="alert"
-      className="rounded-lg border border-critical/30 bg-critical/10 px-3 py-2 text-xs text-critical"
-    >
-      {message}
-    </p>
-  )
-}
-
-function SubmitButton({
-  busy,
-  children,
-  disabled,
-}: {
-  busy: boolean
-  children: ReactNode
-  disabled?: boolean
-}) {
-  return (
-    <button
-      type="submit"
-      disabled={busy || disabled}
-      className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-b from-[#e8262e] to-[#b3121a] text-[16px] font-semibold text-white shadow-[0_10px_24px_-10px_rgba(200,22,30,0.8)] transition hover:brightness-110 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/25 disabled:cursor-not-allowed disabled:opacity-55"
-    >
-      {busy && <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />}
-      {children}
-    </button>
-  )
-}
-
-function messageFor(error: unknown): string {
-  const apiError = toApiError(error)
-  if (apiError.status === 429) {
-    return apiError.retryAfterSeconds
-      ? `Too many attempts. Try again in ${apiError.retryAfterSeconds} seconds.`
-      : 'Too many attempts. Please wait a moment and try again.'
-  }
-  if (apiError.status === 0) return 'Cannot reach the server. Check your connection and try again.'
-  if (apiError.status >= 500) return 'Something went wrong on our side. Please try again.'
-  return apiError.detail ?? apiError.title
-}
 
 function isExpiredStep(error: unknown): boolean {
   return toApiError(error).code === 'step_expired'
@@ -353,22 +276,27 @@ function CredentialsStep({
       </label>
 
       <div className="flex justify-end">
-        <button
-          type="button"
-          className="text-sm font-medium text-primary hover:underline"
-          onClick={() => setShowResetInfo((v) => !v)}
-          aria-expanded={showResetInfo}
-        >
-          Forgot Password?
-        </button>
+        {surface === 'Customer' ? (
+          <Link to="/forgot-password" className="text-sm font-medium text-primary hover:underline">
+            Forgot Password?
+          </Link>
+        ) : (
+          <button
+            type="button"
+            className="text-sm font-medium text-primary hover:underline"
+            onClick={() => setShowResetInfo((v) => !v)}
+            aria-expanded={showResetInfo}
+          >
+            Forgot Password?
+          </button>
+        )}
       </div>
 
-      {showResetInfo && (
+      {surface === 'CPanel' && showResetInfo && (
         <p className="flex gap-2 rounded-xl border border-border bg-surface-2 px-3 py-2.5 text-xs text-muted-foreground">
           <Info className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
-          {surface === 'CPanel'
-            ? 'Ask another Super Admin to reset your access. Self-service reset by email is coming soon.'
-            : 'Ask your organisation administrator to reset your access. Self-service reset by email is coming soon.'}
+          Super Admin passwords are not reset by email. Ask the platform operator to reset your
+          access.
         </p>
       )}
 
@@ -386,10 +314,13 @@ function MfaStep({
   stepToken,
   onDone,
   onRestart,
+  onLost,
 }: {
   stepToken: string
   onDone: (s: SessionResponse) => void
   onRestart: () => void
+  /** Customer sign-in only: switch to "get a code by email". */
+  onLost?: () => void
 }) {
   const [useRecovery, setUseRecovery] = useState(false)
   const [code, setCode] = useState('')
@@ -452,6 +383,120 @@ function MfaStep({
       >
         {useRecovery ? 'Use the authenticator app instead' : 'Lost your phone? Use a recovery code'}
       </button>
+      {onLost && (
+        <button
+          type="button"
+          className="w-full text-center text-xs text-primary hover:underline"
+          onClick={onLost}
+        >
+          No recovery codes? Get a code by email
+        </button>
+      )}
+    </form>
+  )
+}
+
+/**
+ * "Lost your authenticator?" (customer accounts): a one-time code goes to the account's email; after entering it the
+ * old authenticator is removed, every other session ends and the person sets up a new authenticator straight away.
+ */
+function LostAuthenticatorStep({
+  stepToken,
+  onStep,
+  onRestart,
+}: {
+  stepToken: string
+  onStep: (r: StepResult) => void
+  onRestart: () => void
+}) {
+  const [challenge, setChallenge] = useState<LostAuthenticatorChallenge | null>(null)
+  const [code, setCode] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [resent, setResent] = useState(false)
+
+  async function send() {
+    setBusy(true)
+    setError(null)
+    try {
+      setChallenge(await requestLostAuthenticatorCode(challenge?.stepToken ?? stepToken))
+      setResent(challenge !== null)
+      setCode('')
+    } catch (err) {
+      if (isExpiredStep(err)) return onRestart()
+      setError(messageFor(err))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function verify(event: FormEvent) {
+    event.preventDefault()
+    if (!challenge) return
+    setBusy(true)
+    setError(null)
+    try {
+      onStep(await verifyLostAuthenticatorCode({ stepToken: challenge.stepToken, code }))
+    } catch (err) {
+      if (isExpiredStep(err)) return onRestart()
+      setError(messageFor(err))
+      setCode('')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  if (!challenge) {
+    return (
+      <div className="space-y-4">
+        <p className="text-sm text-muted-foreground">
+          We will email a 6-digit code to the address you sign in with. After you enter it, you set
+          up a new authenticator app.
+        </p>
+        <ul className="list-disc space-y-1 pl-5 text-xs text-muted-foreground">
+          <li>Your old authenticator and recovery codes stop working.</li>
+          <li>You are signed out on every other device.</li>
+        </ul>
+        <ErrorBox message={error} />
+        <button
+          type="button"
+          onClick={() => void send()}
+          disabled={busy}
+          className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-b from-[#e8262e] to-[#b3121a] text-[16px] font-semibold text-white disabled:opacity-55"
+        >
+          {busy ? 'Sending…' : 'Email me a code'}
+        </button>
+        <button
+          type="button"
+          className="w-full text-center text-xs text-primary hover:underline"
+          onClick={onRestart}
+        >
+          Back to sign in
+        </button>
+      </div>
+    )
+  }
+
+  return (
+    <form className="space-y-4" onSubmit={verify}>
+      <p className="text-sm text-muted-foreground">
+        {resent ? 'A new code was sent to ' : 'We sent a code to '}
+        <strong className="text-foreground">{challenge.maskedEmail}</strong>. It is valid for 10
+        minutes and may take a moment to arrive – check your spam folder too.
+      </p>
+      <CodeInput value={code} onChange={setCode} autoFocus />
+      <ErrorBox message={error} />
+      <SubmitButton busy={busy} disabled={code.length !== 6}>
+        Verify and set up new authenticator
+      </SubmitButton>
+      <button
+        type="button"
+        className="w-full text-center text-xs text-primary hover:underline disabled:opacity-50"
+        disabled={busy}
+        onClick={() => void send()}
+      >
+        Send a new code
+      </button>
     </form>
   )
 }
@@ -467,12 +512,10 @@ function SetPasswordStep({
 }) {
   const [password, setPassword] = useState('')
   const [confirm, setConfirm] = useState('')
-  const [show, setShow] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  const tooShort = [...password].length < 12
-  const mismatch = confirm.length > 0 && confirm !== password
+  const tooShort = [...password].length < PASSWORD_MIN_LENGTH
 
   async function submit(event: FormEvent) {
     event.preventDefault()
@@ -497,59 +540,13 @@ function SetPasswordStep({
         Your temporary password has been used. Choose your own password to continue.
       </p>
 
-      <Field label="New password">
-        <input
-          className={inputClass}
-          type={show ? 'text' : 'password'}
-          autoComplete="new-password"
-          required
-          maxLength={128}
-          autoFocus
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-        />
-      </Field>
-      <Field
-        label="Confirm new password"
-        hint={
-          mismatch && <span className="text-xs text-critical">The passwords do not match.</span>
-        }
-      >
-        <input
-          className={inputClass}
-          type={show ? 'text' : 'password'}
-          autoComplete="new-password"
-          required
-          maxLength={128}
-          value={confirm}
-          onChange={(e) => setConfirm(e.target.value)}
-        />
-      </Field>
-
-      <label className="flex items-center gap-2 text-xs text-muted-foreground">
-        <input
-          type="checkbox"
-          className="accent-primary"
-          checked={show}
-          onChange={(e) => setShow(e.target.checked)}
-        />
-        Show passwords
-      </label>
-
-      <ul className="space-y-1 rounded-lg border border-border bg-surface-2 p-3 text-xs text-muted-foreground">
-        {PASSWORD_RULES.map((rule, i) => (
-          <li key={rule} className="flex gap-2">
-            <Check
-              className={cn(
-                'mt-0.5 size-3.5 shrink-0',
-                i === 0 && !tooShort ? 'text-emerald' : 'text-muted-foreground/50',
-              )}
-              aria-hidden="true"
-            />
-            {rule}
-          </li>
-        ))}
-      </ul>
+      <NewPasswordFields
+        password={password}
+        confirm={confirm}
+        onPassword={setPassword}
+        onConfirm={setConfirm}
+        autoFocus
+      />
 
       <ErrorBox message={error} />
       <SubmitButton busy={busy} disabled={tooShort || password !== confirm}>
@@ -665,8 +662,8 @@ function RecoveryCodesStep({ codes, onContinue }: { codes: string[]; onContinue:
         Your account is active and protected with two-step verification.
       </p>
       <p className="text-sm text-muted-foreground">
-        If you lose your phone, these codes are the only way to sign in without an administrator.
-        They are shown
+        If you lose your phone, sign in with one of these codes (or get a code by email). They are
+        shown
         <strong className="text-foreground"> only this once</strong>.
       </p>
 

@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { Navigate, useLocation } from 'react-router'
-import { LoadingState } from '../../components/feedback/States'
+import { AppShellSkeleton } from '../../components/ui/Skeleton'
 import { useAuth } from './auth-context'
 
 /**
@@ -19,11 +19,7 @@ export function RequireSession({
   const location = useLocation()
 
   if (state.status === 'loading') {
-    return (
-      <div className="grid min-h-screen place-items-center bg-background">
-        <LoadingState label="Checking your session…" />
-      </div>
-    )
+    return <AppShellSkeleton />
   }
 
   const loginPath = area === 'admin' ? '/admin/login' : '/login'

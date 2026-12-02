@@ -72,6 +72,32 @@ public sealed class AuthController(IOptions<CorsSettings> cors) : ApiControllerB
         WriteSession(await handler.HandleAsync(
             new MfaSignInCommand(request.StepToken, request.Code, request.RecoveryCode, Client()), cancellationToken));
 
+    /// <summary>
+    /// "Lost your authenticator?" step 1: after the password was accepted, sends a one-time code to the account's
+    /// e-mail (customer accounts; at most 3 per hour). Also used to send a new code.
+    /// </summary>
+    [HttpPost("mfa/lost")]
+    [AllowAnonymous]
+    [EndpointSummary("Lost authenticator: e-mail a one-time code")]
+    [ProducesResponseType<LostAuthenticatorChallenge>(StatusCodes.Status200OK)]
+    public Task<LostAuthenticatorChallenge> RequestLostAuthenticatorCode(
+        [FromBody] StepRequest request,
+        [FromServices] RequestLostAuthenticatorCodeHandler handler,
+        CancellationToken cancellationToken) =>
+        handler.HandleAsync(request.StepToken, cancellationToken);
+
+    /// <summary>"Lost your authenticator?" step 2: the e-mailed code; continues with setting up a new authenticator.</summary>
+    [HttpPost("mfa/lost/verify")]
+    [AllowAnonymous]
+    [EndpointSummary("Lost authenticator: verify the e-mailed code, then set up a new authenticator")]
+    [ProducesResponseType<SignInResponse>(StatusCodes.Status200OK)]
+    public async Task<SignInResponse> VerifyLostAuthenticatorCode(
+        [FromBody] MfaConfirmRequest request,
+        [FromServices] VerifyLostAuthenticatorCodeHandler handler,
+        CancellationToken cancellationToken) =>
+        ToResponse(SignInOutcome.Continue(await handler.HandleAsync(
+            new VerifyLostAuthenticatorCodeCommand(request.StepToken, request.Code), cancellationToken)));
+
     /// <summary>Activation: set the permanent password (restricted activation session).</summary>
     [HttpPost("activation/password")]
     [AllowAnonymous]
@@ -105,6 +131,38 @@ public sealed class AuthController(IOptions<CorsSettings> cors) : ApiControllerB
         CancellationToken cancellationToken) =>
         WriteSession(await handler.HandleAsync(
             new ConfirmMfaEnrolmentCommand(request.StepToken, request.Code, Client()), cancellationToken));
+
+    /// <summary>
+    /// "Forgot password": e-mails a single-use reset link to an active customer account. Always 202 with the same body,
+    /// whether or not the address exists (no account enumeration).
+    /// </summary>
+    [HttpPost("password/forgot")]
+    [AllowAnonymous]
+    [EndpointSummary("Request a password reset link (CAPTCHA)")]
+    [ProducesResponseType<MessageResponse>(StatusCodes.Status202Accepted)]
+    public async Task<IActionResult> ForgotPassword(
+        [FromBody] ForgotPasswordRequest request,
+        [FromServices] ForgotPasswordHandler handler,
+        CancellationToken cancellationToken)
+    {
+        await handler.HandleAsync(new ForgotPasswordCommand(request.Email, request.CaptchaToken, Client()), cancellationToken);
+        return Accepted(new MessageResponse(
+            "If an active account uses this address, we have sent a link to reset the password. The link is valid for 30 minutes."));
+    }
+
+    /// <summary>Sets a new password with the token from the reset link. Ends every session; does not sign in.</summary>
+    [HttpPost("password/reset")]
+    [AllowAnonymous]
+    [EndpointSummary("Reset the password with the e-mailed link")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<IActionResult> ResetPassword(
+        [FromBody] ResetPasswordRequest request,
+        [FromServices] ResetPasswordHandler handler,
+        CancellationToken cancellationToken)
+    {
+        await handler.HandleAsync(new ResetPasswordCommand(request.Token, request.NewPassword, Client()), cancellationToken);
+        return NoContent();
+    }
 
     /// <summary>New access token from the refresh cookie (rotated). Requires the CSRF header.</summary>
     [HttpPost("refresh")]
@@ -240,6 +298,12 @@ public sealed record MfaVerifyRequest(string? StepToken, string? Code, string? R
 public sealed record SetPasswordRequest(string? StepToken, string? NewPassword);
 
 public sealed record StepRequest(string? StepToken);
+
+public sealed record ForgotPasswordRequest(string? Email, string? CaptchaToken);
+
+public sealed record ResetPasswordRequest(string? Token, string? NewPassword);
+
+public sealed record MessageResponse(string Message);
 
 public sealed record MfaConfirmRequest(string? StepToken, string? Code);
 

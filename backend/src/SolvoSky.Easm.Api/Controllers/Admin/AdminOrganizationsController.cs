@@ -1,42 +1,16 @@
 using Asp.Versioning;
 
-using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
+using SolvoSky.Easm.Api.Common;
 using SolvoSky.Easm.Api.Security;
 using SolvoSky.Easm.Application.Admin;
 using SolvoSky.Easm.Application.Common.Exceptions;
 using SolvoSky.Easm.Application.Common.Paging;
+using SolvoSky.Easm.Application.Scanning;
+using SolvoSky.Easm.Application.Workspace;
 
 namespace SolvoSky.Easm.Api.Controllers.Admin;
-
-// Super Admin Panel API (SRS 4). Every endpoint requires a Super Admin signed in through the CPanel login
-// (separate token audience, SEC-AUTH-12); everything else gets 401/403. All changes are written to the audit log.
-
-/// <summary>Base for CPanel controllers: Super Admin policy on every action.</summary>
-[Authorize(Policy = AuthPolicies.SuperAdmin)]
-public abstract class AdminControllerBase : ApiControllerBase
-{
-    /// <summary>Module codes in routes: lower-case letters, digits and hyphens.</summary>
-    protected const string ModuleCodeRoute = "{moduleCode:regex(^[[a-z0-9-]]{{1,50}}$)}";
-}
-
-[ApiVersion("1.0")]
-[Route("api/v{version:apiVersion}/admin")]
-public sealed class AdminOverviewController(IAdminQueries queries, AdminContext context) : AdminControllerBase
-{
-    [HttpGet("overview")]
-    [EndpointSummary("CPanel overview: KPIs and recent activity")]
-    [ProducesResponseType<AdminOverviewDto>(StatusCodes.Status200OK)]
-    public Task<AdminOverviewDto> Overview(CancellationToken cancellationToken) =>
-        queries.GetOverviewAsync(context.Today, cancellationToken);
-
-    [HttpGet("activity")]
-    [EndpointSummary("Platform-wide audit log (filter by organisation, dates, text)")]
-    [ProducesResponseType<PagedResult<ActivityDto>>(StatusCodes.Status200OK)]
-    public Task<PagedResult<ActivityDto>> Activity([FromQuery] ActivityListQuery query, CancellationToken cancellationToken) =>
-        queries.ListActivityAsync(query, cancellationToken);
-}
 
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/admin/organizations")]
@@ -152,11 +126,21 @@ public sealed class AdminOrganizationsController(IAdminQueries queries, AdminCon
     public Task<IActionResult> SetScanMode(Guid id, string moduleCode, [FromBody] SetScanModeRequest request, [FromServices] SetModuleScanModeHandler handler, CancellationToken cancellationToken) =>
         Run(() => handler.HandleAsync(id, moduleCode, request, cancellationToken));
 
+    [HttpPost("{id:guid}/scans")]
+    [RequirePermission(Permissions.ScansStart)]
+    [ScanRateLimit]
+    [EndpointSummary("Scan now: queue a scan of a module or one sub-module (202 + scan ID; 422 with the reason when a pre-check refuses it)")]
+    [ProducesResponseType<StartScanResult>(StatusCodes.Status202Accepted)]
+    public async Task<IActionResult> StartScan(Guid id, [FromBody] StartScanRequest request, [FromServices] StartScanHandler handler, CancellationToken cancellationToken) =>
+        StatusCode(StatusCodes.Status202Accepted, await handler.HandleAsync(id, request, cancellationToken));
+
     [HttpPost("{id:guid}/modules/" + ModuleCodeRoute + "/scan-requests")]
-    [EndpointSummary("Request a scan of one module (picked up by the scan engine, Phase E)")]
-    [ProducesResponseType<ModuleSettingDto>(StatusCodes.Status200OK)]
-    public Task<ModuleSettingDto> RequestScan(Guid id, string moduleCode, [FromServices] RequestModuleScanHandler handler, CancellationToken cancellationToken) =>
-        handler.HandleAsync(id, moduleCode, cancellationToken);
+    [RequirePermission(Permissions.ScansStart)]
+    [ScanRateLimit]
+    [EndpointSummary("Scan now for a whole module (same as POST {id}/scans)")]
+    [ProducesResponseType<StartScanResult>(StatusCodes.Status202Accepted)]
+    public async Task<IActionResult> RequestScan(Guid id, string moduleCode, [FromServices] StartScanHandler handler, CancellationToken cancellationToken) =>
+        StatusCode(StatusCodes.Status202Accepted, await handler.HandleAsync(id, new StartScanRequest(moduleCode, null), cancellationToken));
 
     // ── Identifiers of one organisation ───────────────────────────────────────────────────────────────
 
@@ -169,119 +153,6 @@ public sealed class AdminOrganizationsController(IAdminQueries queries, AdminCon
     private async Task<IActionResult> Run(Func<Task> action)
     {
         await action();
-        return NoContent();
-    }
-}
-
-[ApiVersion("1.0")]
-[Route("api/v{version:apiVersion}/admin/users")]
-public sealed class AdminUsersController(IAdminQueries queries) : AdminControllerBase
-{
-    [HttpGet]
-    [EndpointSummary("Org Admins and Analysts of all organisations")]
-    [ProducesResponseType<PagedResult<AdminUserDto>>(StatusCodes.Status200OK)]
-    public Task<PagedResult<AdminUserDto>> List([FromQuery] UserListQuery query, CancellationToken cancellationToken) =>
-        queries.ListUsersAsync(query, cancellationToken);
-
-    [HttpPost]
-    [EndpointSummary("Invite a user – returns the one-time temporary password once")]
-    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-    [ProducesResponseType<InvitationResult>(StatusCodes.Status201Created)]
-    public async Task<IActionResult> Create([FromBody] CreateUserRequest request, [FromServices] CreateUserHandler handler, CancellationToken cancellationToken) =>
-        StatusCode(StatusCodes.Status201Created, await handler.HandleAsync(request, cancellationToken));
-
-    [HttpPut("{id:guid}")]
-    [EndpointSummary("Change name or role")]
-    [ProducesResponseType(StatusCodes.Status204NoContent)]
-    public async Task<IActionResult> Update(Guid id, [FromBody] UpdateUserRequest request, [FromServices] UpdateUserHandler handler, CancellationToken cancellationToken)
-    {
-        await handler.HandleAsync(id, request, cancellationToken);
-        return NoContent();
-    }
-
-    [HttpPost("{id:guid}/suspend")]
-    [EndpointSummary("Suspend: sign-in blocked, sessions end")]
-    [ProducesResponseType(StatusCodes.Status204NoContent)]
-    public async Task<IActionResult> Suspend(Guid id, [FromServices] SetUserSuspendedHandler handler, CancellationToken cancellationToken)
-    {
-        await handler.HandleAsync(id, suspend: true, cancellationToken);
-        return NoContent();
-    }
-
-    [HttpPost("{id:guid}/reactivate")]
-    [EndpointSummary("Lift a suspension (seat allowance is checked)")]
-    [ProducesResponseType(StatusCodes.Status204NoContent)]
-    public async Task<IActionResult> Reactivate(Guid id, [FromServices] SetUserSuspendedHandler handler, CancellationToken cancellationToken)
-    {
-        await handler.HandleAsync(id, suspend: false, cancellationToken);
-        return NoContent();
-    }
-
-    [HttpPost("{id:guid}/resend-invitation")]
-    [EndpointSummary("Credential resend: new temporary password, the previous one stops working")]
-    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-    [ProducesResponseType<InvitationResult>(StatusCodes.Status200OK)]
-    public Task<InvitationResult> ResendInvitation(Guid id, [FromServices] ResendInvitationHandler handler, CancellationToken cancellationToken) =>
-        handler.HandleAsync(id, cancellationToken);
-}
-
-[ApiVersion("1.0")]
-[Route("api/v{version:apiVersion}/admin/identifiers")]
-public sealed class AdminIdentifiersController(IAdminQueries queries) : AdminControllerBase
-{
-    [HttpGet]
-    [EndpointSummary("Identifiers of all organisations (verification queue first)")]
-    [ProducesResponseType<PagedResult<IdentifierDto>>(StatusCodes.Status200OK)]
-    public Task<PagedResult<IdentifierDto>> List([FromQuery] IdentifierListQuery query, CancellationToken cancellationToken) =>
-        queries.ListIdentifiersAsync(query, cancellationToken);
-
-    [HttpGet("types")]
-    [EndpointSummary("Identifier types and their validation rules (catalogue)")]
-    [ProducesResponseType<IReadOnlyList<IdentifierTypeRule>>(StatusCodes.Status200OK)]
-    public Task<IReadOnlyList<IdentifierTypeRule>> Types(CancellationToken cancellationToken) =>
-        queries.GetIdentifierTypesAsync(cancellationToken);
-
-    [HttpPost("{id:guid}/review")]
-    [EndpointSummary("Approve (optional note) or reject (reason required)")]
-    [ProducesResponseType(StatusCodes.Status204NoContent)]
-    public async Task<IActionResult> Review(Guid id, [FromBody] ReviewIdentifierRequest request, [FromServices] ReviewIdentifierHandler handler, CancellationToken cancellationToken)
-    {
-        await handler.HandleAsync(id, request, cancellationToken);
-        return NoContent();
-    }
-
-    [HttpDelete("{id:guid}")]
-    [EndpointSummary("Remove an identifier (kept in history)")]
-    [ProducesResponseType(StatusCodes.Status204NoContent)]
-    public async Task<IActionResult> Remove(Guid id, [FromServices] RemoveIdentifierHandler handler, CancellationToken cancellationToken)
-    {
-        await handler.HandleAsync(id, cancellationToken);
-        return NoContent();
-    }
-}
-
-[ApiVersion("1.0")]
-[Route("api/v{version:apiVersion}/admin/takedowns")]
-public sealed class AdminTakedownsController(IAdminQueries queries) : AdminControllerBase
-{
-    [HttpGet]
-    [EndpointSummary("Takedown requests of all organisations")]
-    [ProducesResponseType<PagedResult<TakedownDto>>(StatusCodes.Status200OK)]
-    public Task<PagedResult<TakedownDto>> List([FromQuery] TakedownListQuery query, CancellationToken cancellationToken) =>
-        queries.ListTakedownsAsync(query, cancellationToken);
-
-    [HttpPost]
-    [EndpointSummary("File a takedown on behalf of an organisation")]
-    [ProducesResponseType<FileTakedownResult>(StatusCodes.Status201Created)]
-    public async Task<IActionResult> FileTakedown([FromBody] FileTakedownRequest request, [FromServices] FileTakedownHandler handler, CancellationToken cancellationToken) =>
-        StatusCode(StatusCodes.Status201Created, await handler.HandleAsync(request, cancellationToken));
-
-    [HttpPut("{id:guid}/status")]
-    [EndpointSummary("Update status and add a note")]
-    [ProducesResponseType(StatusCodes.Status204NoContent)]
-    public async Task<IActionResult> UpdateStatus(Guid id, [FromBody] UpdateTakedownRequest request, [FromServices] UpdateTakedownHandler handler, CancellationToken cancellationToken)
-    {
-        await handler.HandleAsync(id, request, cancellationToken);
         return NoContent();
     }
 }

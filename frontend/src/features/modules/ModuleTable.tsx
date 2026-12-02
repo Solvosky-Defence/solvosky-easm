@@ -8,9 +8,10 @@ import {
   Filter,
   Search,
 } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import { EmptyState } from '../../components/feedback/States'
+import { SkeletonRows, SkeletonStatusRow } from '../../components/ui/Skeleton'
 import { IconPopover } from '../../components/ui/Popover'
 import { PAGE_SIZES } from '../../lib/table-params'
 import { cn } from '../../lib/cn'
@@ -22,7 +23,27 @@ export const MODULE_PAGE_SIZE = 10
 
 const SEVERITIES: Severity[] = ['critical', 'high', 'medium', 'low', 'info']
 
-type SortState = { key: string; dir: 'asc' | 'desc' } | null
+export type SortState = { key: string; dir: 'asc' | 'desc' } | null
+
+/** Table controls in server mode: the page loads rows for this state from the API. */
+export interface ModuleTableQuery {
+  search: string
+  /** Status label as shown ('Accept Risk' …); '' = all. */
+  status: string
+  /** Lower-case severity; '' = all. */
+  severity: string
+  sort: SortState
+  page: number
+  pageSize: number
+}
+
+/** Server-side mode: rows are one page from the API, total is the API's count. */
+export interface ServerTable {
+  total: number
+  onQueryChange: (query: ModuleTableQuery) => void
+  /** Column keys the API can sort on; other headers are not clickable. */
+  sortableKeys?: ReadonlySet<string>
+}
 
 /**
  * Results table used by every module page (Threat360 layout): title, search, visible-columns menu,
@@ -43,6 +64,8 @@ export function ModuleTable({
   onTakedown,
   onReveal,
   onViewText,
+  server,
+  loading = false,
 }: {
   spec: ModuleViewSpec['table']
   rows: ResultRow[]
@@ -55,6 +78,10 @@ export function ModuleTable({
   onTakedown?: (row: ResultRow) => void
   onReveal?: (row: ResultRow, field: string) => void
   onViewText?: (title: string, text: string) => void
+  /** Search, filters, sort and paging done by the API (live results). Without it: in the browser. */
+  server?: ServerTable
+  /** Rows are being loaded: placeholder rows on the first load, dimmed rows while a new page loads. */
+  loading?: boolean
 }) {
   const [query, setQuery] = useState('')
   const [hidden, setHidden] = useState<Set<string>>(() => new Set())
@@ -69,7 +96,21 @@ export function ModuleTable({
   const hasSeverity = spec.columns.some((c) => c.kind === 'severity')
   const severityHeader = spec.columns.find((c) => c.kind === 'severity')?.header ?? 'Severity'
 
+  const onQueryChange = server?.onQueryChange
+  useEffect(() => {
+    onQueryChange?.({
+      search: query,
+      status: statusFilter,
+      severity: severityFilter,
+      sort,
+      page,
+      pageSize,
+    })
+  }, [onQueryChange, query, statusFilter, severityFilter, sort, page, pageSize])
+
+  const serverMode = server !== undefined
   const filtered = useMemo(() => {
+    if (serverMode) return rows
     const q = query.trim().toLowerCase()
     const result = rows.filter(
       (row) =>
@@ -84,13 +125,13 @@ export function ModuleTable({
     const column = spec.columns.find((c) => c.key === sort.key)
     const factor = sort.dir === 'asc' ? 1 : -1
     return [...result].sort((a, b) => factor * compare(a, b, sort.key, column))
-  }, [rows, query, statusFilter, severityFilter, sort, spec.columns])
+  }, [serverMode, rows, query, statusFilter, severityFilter, sort, spec.columns])
 
-  const total = filtered.length
+  const total = server ? server.total : filtered.length
   const pages = Math.max(1, Math.ceil(total / pageSize))
   const current = Math.min(page, pages)
   const start = (current - 1) * pageSize
-  const pageRows = filtered.slice(start, start + pageSize)
+  const pageRows = serverMode ? rows : filtered.slice(start, start + pageSize)
   const activeFilters = (statusFilter ? 1 : 0) + (severityFilter ? 1 : 0)
   const filtering = query.trim() !== '' || activeFilters > 0
 
@@ -241,12 +282,20 @@ export function ModuleTable({
       </header>
 
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[900px] text-xs">
+        <table
+          className={cn(
+            'w-full min-w-[900px] text-xs transition-opacity',
+            loading && pageRows.length > 0 && 'opacity-60',
+          )}
+        >
           <caption className="sr-only">{spec.title}</caption>
           <thead className="border-b border-border bg-surface-2 text-[10px] uppercase tracking-wider text-muted-foreground">
             <tr>
               {columns.map((c) => {
-                const sortable = c.kind !== 'actions' && c.sortable !== false
+                const sortable =
+                  c.kind !== 'actions' &&
+                  c.sortable !== false &&
+                  (!server?.sortableKeys || server.sortableKeys.has(c.key))
                 const active = sort?.key === c.key
                 return (
                   <th
@@ -288,7 +337,17 @@ export function ModuleTable({
               })}
             </tr>
           </thead>
-          <tbody>
+          <tbody aria-busy={loading}>
+            {loading && pageRows.length === 0 && (
+              <>
+                <SkeletonStatusRow columns={columns.length} />
+                <SkeletonRows
+                  columns={columns.length}
+                  rows={Math.min(pageSize, 8)}
+                  cellClassName="px-3 py-3"
+                />
+              </>
+            )}
             {pageRows.map((row) => (
               <tr
                 key={row.id}
@@ -326,7 +385,7 @@ export function ModuleTable({
         </table>
       </div>
 
-      {total === 0 && (
+      {total === 0 && !loading && (
         <EmptyState
           title={filtering ? 'No matching records' : emptyTitle}
           description={filtering ? 'Try a different search or reset the filters.' : undefined}

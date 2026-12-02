@@ -76,10 +76,23 @@ public sealed partial class SignInService(
     /// Reads a step token and re-loads the user. Fails if the token expired, has the wrong purpose, or the user's
     /// security stamp changed since it was issued (e.g. invitation re-sent, password changed, account disabled).
     /// </summary>
-    public async Task<(User User, LoginSurface Surface)> ReadStepAsync(string? token, StepPurpose purpose, CancellationToken cancellationToken)
+    public Task<(User User, LoginSurface Surface)> ReadStepAsync(string? token, StepPurpose purpose, CancellationToken cancellationToken) =>
+        ReadStepAsync(token, [purpose], cancellationToken);
+
+    /// <summary>Lost authenticator: a step token for entering the e-mailed code (same lifetime as an e-mailed code).</summary>
+    public SignInStepResult IssueRecoveryStep(User user, LoginSurface surface)
     {
+        var lifetime = EmailOtp.Lifetime + TimeSpan.FromMinutes(5);
+        var token = stepTokens.Protect(new StepToken(StepPurpose.MfaRecovery, user.Id, surface, user.SecurityStamp), lifetime);
+        return new SignInStepResult(SignInNextStep.Mfa, token, Now.Add(lifetime));
+    }
+
+    /// <summary>As <see cref="ReadStepAsync(string?, StepPurpose, CancellationToken)"/>, accepting any of the purposes.</summary>
+    public async Task<(User User, LoginSurface Surface)> ReadStepAsync(string? token, IReadOnlyCollection<StepPurpose> purposes, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(purposes);
         var step = stepTokens.Unprotect(token);
-        if (step is null || step.Purpose != purpose)
+        if (step is null || !purposes.Contains(step.Purpose))
         {
             throw AuthenticationFailedException.StepExpired();
         }

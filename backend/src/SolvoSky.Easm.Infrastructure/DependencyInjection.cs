@@ -11,15 +11,24 @@ using SolvoSky.Easm.Application.Catalog;
 using SolvoSky.Easm.Application.Common.Caching;
 using SolvoSky.Easm.Application.Common.Security;
 using SolvoSky.Easm.Application.Common.Time;
+using SolvoSky.Easm.Application.Dashboard;
+using SolvoSky.Easm.Application.Findings;
 using SolvoSky.Easm.Application.Identity;
 using SolvoSky.Easm.Application.Notifications;
+using SolvoSky.Easm.Application.Scanning;
 using SolvoSky.Easm.Application.Workspace;
 using SolvoSky.Easm.Infrastructure.Admin;
 using SolvoSky.Easm.Infrastructure.Caching;
 using SolvoSky.Easm.Infrastructure.Catalog;
+using SolvoSky.Easm.Infrastructure.Dashboard;
+using SolvoSky.Easm.Infrastructure.Findings;
 using SolvoSky.Easm.Infrastructure.Identity;
+using SolvoSky.Easm.Infrastructure.Modules.AssetScope;
 using SolvoSky.Easm.Infrastructure.Notifications;
 using SolvoSky.Easm.Infrastructure.Persistence;
+using SolvoSky.Easm.Infrastructure.Scanning;
+using SolvoSky.Easm.Infrastructure.Scanning.Dns;
+using SolvoSky.Easm.Infrastructure.Scanning.Geo;
 using SolvoSky.Easm.Infrastructure.Security;
 using SolvoSky.Easm.Infrastructure.Time;
 using SolvoSky.Easm.Infrastructure.Workspace;
@@ -50,6 +59,41 @@ public static class DependencyInjection
         AddIdentity(services, configuration);
         AddEmail(services);
 
+        // Queueing scans is available everywhere (CPanel, onboarding); running them only in the Worker (AddScanEngine).
+        services.AddOptions<ScanningOptions>();
+        services.AddScoped<IScanQueue, ScanQueue>();
+        services.AddScoped<IScanAdministration, ScanAdministration>();
+        services.AddScoped<IFindingQueries, FindingQueries>();
+        services.AddScoped<IDashboardQueries, DashboardQueries>();
+        services.AddScoped<IFindingStore, FindingStore>();
+
+        return services;
+    }
+
+    /// <summary>
+    /// Scan engine for the Worker host (never the API): the shared core (DNS verification behind the public-address
+    /// guard, finding writer, job runner, auto-scan scheduler) plus every module's scanners. The host must register
+    /// <see cref="JobOrganizationContext"/> as <c>ICurrentOrganization</c> and bind <see cref="ScanningOptions"/>.
+    /// A new module adds one line here (its own Add…Module in Modules/&lt;Module&gt;/).
+    /// </summary>
+    public static IServiceCollection AddScanEngine(this IServiceCollection services)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+
+        // Shared core.
+        services.AddScannerHttpClient(DohClient.HttpClientName, TimeSpan.FromSeconds(15));
+        services.AddSingleton<IDnsOverHttps, DohClient>();
+        services.AddScoped<FindingWriter>();
+        services.AddScoped<AssetObservationWriter>();
+        services.AddScoped<HistoryRetention>();
+        services.AddScannerHttpClient(IpApiGeolocator.HttpClientName, TimeSpan.FromSeconds(20));
+        services.AddScoped<IIpGeolocator, IpApiGeolocator>();
+        services.AddScoped<IpGeolocationRefresher>();
+        services.AddScoped<IScanJobProcessor, ScanJobRunner>();
+        services.AddScoped<AutoScanScheduler>();
+
+        // Modules.
+        services.AddAssetScopeModule();
         return services;
     }
 

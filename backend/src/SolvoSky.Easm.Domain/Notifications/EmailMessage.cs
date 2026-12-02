@@ -9,6 +9,15 @@ public enum EmailKind
 
     /// <summary>New temporary password after "Resend invitation"; the previous one no longer works.</summary>
     CredentialResend,
+
+    /// <summary>"Forgot password" link (30 minutes, single use) for an active account.</summary>
+    PasswordReset,
+
+    /// <summary>Notice that the user's authenticator was reset (no secret inside).</summary>
+    MfaReset,
+
+    /// <summary>One-time code to set up a new authenticator after losing the old one (10 minutes, single use).</summary>
+    MfaEmailCode,
 }
 
 public enum EmailStatus

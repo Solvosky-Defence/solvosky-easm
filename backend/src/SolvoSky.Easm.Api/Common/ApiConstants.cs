@@ -30,6 +30,18 @@ internal sealed class AuthRateLimitAttribute : Attribute
 {
 }
 
+/// <summary>Marks export endpoints (CSV, reports): they use the per-user "export" window instead of "api".</summary>
+[AttributeUsage(AttributeTargets.Class | AttributeTargets.Method)]
+internal sealed class ExportRateLimitAttribute : Attribute
+{
+}
+
+/// <summary>Marks endpoints that start scans: they use the per-user "scan" window instead of "api".</summary>
+[AttributeUsage(AttributeTargets.Class | AttributeTargets.Method)]
+internal sealed class ScanRateLimitAttribute : Attribute
+{
+}
+
 internal static class HttpContextExtensions
 {
     /// <summary>Client IP after ForwardedHeaders processing (only trusted proxies are honoured).</summary>

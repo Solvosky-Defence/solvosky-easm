@@ -84,7 +84,7 @@ export function IdentifiersPage() {
     <>
       <AdminHeading
         title="Asset identifiers"
-        description="Domains, IP addresses, apps, keywords and other identifiers of every organization – verification queue first."
+        description="Domains, IP addresses, apps, keywords and other identifiers of every organization. They are verified automatically when added; Pending ones also belong to another organization and need an ownership check."
         actions={
           <RowButton
             tone="primary"

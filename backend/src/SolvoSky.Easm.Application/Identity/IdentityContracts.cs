@@ -60,6 +60,9 @@ public interface ICommonPasswordList
 public interface IPlatformSettings
 {
     Task<int> GetIntAsync(string key, int defaultValue, CancellationToken cancellationToken);
+
+    /// <summary>true/false setting; anything else (or a missing row) gives <paramref name="defaultValue"/>.</summary>
+    Task<bool> GetBoolAsync(string key, bool defaultValue, CancellationToken cancellationToken);
 }
 
 /// <summary>Keys of platform settings used by identity features.</summary>

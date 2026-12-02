@@ -11,6 +11,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
+using SolvoSky.Easm.Application.Authentication;
 using SolvoSky.Easm.Application.Notifications;
 using SolvoSky.Easm.Domain.Notifications;
 using SolvoSky.Easm.Infrastructure.Notifications;
@@ -141,6 +142,98 @@ public sealed partial class EmailDeliveryTests(PostgresApiFactory factory) : ICl
     }
 
     [Fact]
+    public async Task ForgotPassword_EmailsASingleUseLink_ThatEndsSessions_AndSetsTheNewPassword()
+    {
+        // An active Org Admin (activated without e-mail), then e-mail is switched on for the reset.
+        await using var manual = NoMfa(factory);
+        using var superAdminManual = Client(manual, await SuperAdminTokenAsync(factory, manual));
+        var tenant = await CreateOrganizationAsync(manual, superAdminManual, ["assetscope"]);
+
+        await using var app = EmailOn();
+        using var anonymous = Client(app);
+        using var forgot = await anonymous.PostAsJsonAsync("/api/v1/auth/password/forgot", new { email = tenant.AdminEmail, captchaToken = FakeTurnstileVerifier.ValidToken });
+        forgot.StatusCode.ShouldBe(HttpStatusCode.Accepted);
+        var answer = await forgot.Content.ReadAsStringAsync();
+
+        await ProcessAsync(app);
+        var sent = _sender.For(tenant.AdminEmail).ShouldHaveSingleItem();
+        sent.Subject.ShouldBe("Reset your SolvoSky Defender password");
+        var token = ResetTokenIn(sent);
+
+        // Only the hash is stored.
+        (await factory.WithDbAsync(db => db.PasswordResetTokens.AnyAsync(t => t.TokenHash == token))).ShouldBeFalse();
+
+        const string newPassword = "amber-orchard-kite-58!";
+        using var reset = await anonymous.PostAsJsonAsync("/api/v1/auth/password/reset", new { token, newPassword });
+        reset.StatusCode.ShouldBe(HttpStatusCode.NoContent, await reset.Content.ReadAsStringAsync());
+
+        // Every session ended; the old password stops working; the new one signs in.
+        using var me = Client(app, tenant.AdminToken);
+        (await me.GetAsync("/api/v1/me")).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+        using var oldLogin = await anonymous.PostAsJsonAsync("/api/v1/auth/login", new { email = tenant.AdminEmail, password = Password, captchaToken = FakeTurnstileVerifier.ValidToken });
+        oldLogin.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+        using var newLogin = await anonymous.PostAsJsonAsync("/api/v1/auth/login", new { email = tenant.AdminEmail, password = newPassword, captchaToken = FakeTurnstileVerifier.ValidToken });
+        newLogin.StatusCode.ShouldBe(HttpStatusCode.OK, await newLogin.Content.ReadAsStringAsync());
+
+        // The link works once.
+        using var again = await anonymous.PostAsJsonAsync("/api/v1/auth/password/reset", new { token, newPassword = "another-quiet-river-71!" });
+        again.StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity);
+        (await JsonAsync(again)).GetProperty("code").GetString().ShouldBe("reset_link_invalid");
+
+        // Unknown addresses get exactly the same answer (no account enumeration), and no e-mail.
+        var unknownEmail = $"nobody-{Guid.NewGuid():N}@example.com";
+        using var unknown = await anonymous.PostAsJsonAsync("/api/v1/auth/password/forgot", new { email = unknownEmail, captchaToken = FakeTurnstileVerifier.ValidToken });
+        unknown.StatusCode.ShouldBe(HttpStatusCode.Accepted);
+        (await unknown.Content.ReadAsStringAsync()).ShouldBe(answer);
+        await ProcessAsync(app);
+        _sender.For(unknownEmail).ShouldBeEmpty();
+
+        // Nothing secret in the audit log.
+        var audit = await factory.WithDbAsync(db => db.AuditEntries.Where(a => a.Action.StartsWith("user.password-reset")).Select(a => a.Summary).ToListAsync());
+        audit.ShouldNotBeEmpty();
+        audit.ShouldNotContain(s => s.Contains(token, StringComparison.Ordinal) || s.Contains(newPassword, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task ForgotPassword_OnlyTheNewestLinkWorks_AndRequestsAreLimited()
+    {
+        await using var manual = NoMfa(factory);
+        using var superAdminManual = Client(manual, await SuperAdminTokenAsync(factory, manual));
+        var tenant = await CreateOrganizationAsync(manual, superAdminManual, ["assetscope"]);
+
+        await using var app = EmailOn();
+        using var anonymous = Client(app);
+        async Task RequestAsync()
+        {
+            using var response = await anonymous.PostAsJsonAsync("/api/v1/auth/password/forgot", new { email = tenant.AdminEmail, captchaToken = FakeTurnstileVerifier.ValidToken });
+            response.StatusCode.ShouldBe(HttpStatusCode.Accepted);
+            await ProcessAsync(app);
+        }
+
+        await RequestAsync();
+        await RequestAsync();
+        var links = _sender.For(tenant.AdminEmail).Select(ResetTokenIn).ToList();
+        links.Count.ShouldBe(2);
+
+        using var first = await anonymous.PostAsJsonAsync("/api/v1/auth/password/reset", new { token = links[0], newPassword = "amber-orchard-kite-58!" });
+        first.StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity); // replaced by the newer link
+
+        // At most 3 reset e-mails per hour: the 4th request is answered the same way but sends nothing.
+        await RequestAsync();
+        await RequestAsync();
+        _sender.For(tenant.AdminEmail).Count.ShouldBe(ForgotPasswordHandler.MaxEmailsPerHour);
+    }
+
+    [Fact]
+    public async Task ForgotPassword_RequiresTheCaptcha()
+    {
+        await using var app = EmailOn();
+        using var anonymous = Client(app);
+        using var response = await anonymous.PostAsJsonAsync("/api/v1/auth/password/forgot", new { email = "ana@example.com", captchaToken = "wrong" });
+        response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+    }
+
+    [Fact]
     public void Settings_RefuseUnsafeSmtpOutsideDevelopment()
     {
         var unencrypted = new EmailOptions { Enabled = true, Smtp = { Host = "smtp.example.com", Security = SmtpSecurity.None, Username = "u", Password = "p" } };
@@ -202,6 +295,16 @@ public sealed partial class EmailDeliveryTests(PostgresApiFactory factory) : ICl
         match.Success.ShouldBeTrue("The e-mail must contain the temporary password.");
         return match.Groups[1].Value;
     }
+
+    private static string ResetTokenIn(OutgoingEmail email)
+    {
+        var match = ResetLinkLine().Match(email.Text);
+        match.Success.ShouldBeTrue("The e-mail must contain the reset link.");
+        return Uri.UnescapeDataString(match.Groups[1].Value);
+    }
+
+    [GeneratedRegex(@"^Reset link: \S+#token=(\S+)$", RegexOptions.Multiline)]
+    private static partial Regex ResetLinkLine();
 
     [GeneratedRegex(@"^Temporary password: (\S+)$", RegexOptions.Multiline)]
     private static partial Regex TemporaryPasswordLine();

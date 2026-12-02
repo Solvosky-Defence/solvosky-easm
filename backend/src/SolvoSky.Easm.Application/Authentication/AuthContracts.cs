@@ -1,4 +1,5 @@
 using SolvoSky.Easm.Application.Common.Exceptions;
+using SolvoSky.Easm.Domain.Audit;
 using SolvoSky.Easm.Domain.Identity;
 
 namespace SolvoSky.Easm.Application.Authentication;
@@ -81,6 +82,9 @@ public enum StepPurpose
 
     /// <summary>Restricted activation session: only set password / enrol MFA.</summary>
     Activation,
+
+    /// <summary>Lost authenticator: password accepted, waiting for the one-time code sent by e-mail.</summary>
+    MfaRecovery,
 }
 
 public sealed record StepToken(StepPurpose Purpose, Guid UserId, LoginSurface Surface, string SecurityStamp);
@@ -152,6 +156,17 @@ public interface IAuthStore
     Task ReplaceRecoveryCodesAsync(Guid userId, IEnumerable<RecoveryCode> codes, CancellationToken cancellationToken);
 
     Task<RecoveryCode?> FindUnusedRecoveryCodeAsync(Guid userId, string codeHash, CancellationToken cancellationToken);
+
+    /// <summary>The newest e-mailed one-time code of the user, or null.</summary>
+    Task<EmailOtp?> FindLatestEmailOtpAsync(Guid userId, CancellationToken cancellationToken);
+
+    Task<PasswordResetToken?> FindPasswordResetTokenAsync(string tokenHash, CancellationToken cancellationToken);
+
+    /// <summary>Marks every unused reset link of the user as used (after a reset, or when a newer link is sent).</summary>
+    Task InvalidatePasswordResetTokensAsync(Guid userId, DateTimeOffset now, CancellationToken cancellationToken);
+
+    /// <summary>Adds an audit entry, saved with the next <see cref="SaveChangesAsync"/>.</summary>
+    void AddAudit(AuditEntry entry);
 
     Task SaveChangesAsync(CancellationToken cancellationToken);
 }

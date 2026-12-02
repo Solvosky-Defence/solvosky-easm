@@ -197,6 +197,17 @@ public sealed class PlatformSetting : Entity
     public SettingValueType ValueType { get; private set; }
 
     public string? Description { get; private set; }
+
+    /// <summary>Changes a Boolean setting (e.g. the scanning kill switch). Other types change through migrations.</summary>
+    public void SetBoolean(bool value)
+    {
+        if (ValueType != SettingValueType.Boolean)
+        {
+            throw new InvalidOperationException($"Setting {Key} is not a Boolean.");
+        }
+
+        Value = value ? "true" : "false";
+    }
 }
 
 /// <summary>Global feature switch (SRS FR-DYN-12). Per-organisation overrides are added with organisations.</summary>

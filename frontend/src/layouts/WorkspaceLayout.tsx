@@ -11,7 +11,7 @@ import {
 } from 'lucide-react'
 import { useState } from 'react'
 import { Outlet, useLocation } from 'react-router'
-import { LoadingState } from '../components/feedback/States'
+import { NavSkeleton } from '../components/ui/Skeleton'
 import { moduleAccent, moduleIcon } from '../config/module-icons'
 import type { CatalogStatus, ModuleDefinition } from '../features/catalog/api'
 import { allowedItems, organisationStatus, PERMISSIONS } from '../features/workspace/access'
@@ -115,7 +115,7 @@ export function WorkspaceLayout() {
         <NavSection title="Security modules">
           {isPending && (
             <li>
-              <LoadingState label="Loading modules…" />
+              <NavSkeleton items={6} />
             </li>
           )}
           {error && <li className="px-2 text-xs text-critical">{describeError(error)}</li>}

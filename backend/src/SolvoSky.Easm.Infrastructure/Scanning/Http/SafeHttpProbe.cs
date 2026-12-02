@@ -1,0 +1,183 @@
+using System.Collections.Concurrent;
+using System.Net;
+using System.Net.Http.Headers;
+using System.Security.Authentication;
+using System.Text;
+using System.Text.RegularExpressions;
+
+using SolvoSky.Easm.Application.Common.Validation;
+
+namespace SolvoSky.Easm.Infrastructure.Scanning.Http;
+
+/// <summary>Result of a light HTTP check of one host. Error codes are fixed strings, never server text.</summary>
+internal sealed record ProbeResult(int? HttpStatus, int? HttpsStatus, bool? HttpsRedirect, string? Title, string? Server, string? Error);
+
+/// <summary>
+/// Light, read-only check of a proven host (SRS FR-AS-SD-05): one GET to http://host/ and one to https://host/,
+/// ports 80 and 443 only. Safety:
+/// <list type="bullet">
+/// <item>The connection goes ONLY to the public addresses our two resolvers proved (pinned), never to a fresh
+/// lookup – no DNS rebinding, no route to private networks or cloud metadata.</item>
+/// <item>No redirects are followed, no cookies, no proxy, no credentials; at most 64 KB of an HTML body is read.</item>
+/// <item>Certificates are validated normally; an invalid certificate is reported, not bypassed.</item>
+/// <item>Title and Server header are cleaned (control and format characters removed, clipped) and stored as plain text.</item>
+/// </list>
+/// One instance per scan run (it owns the connection pool and the pinned addresses).
+/// </summary>
+internal sealed partial class SafeHttpProbe : IDisposable
+{
+    private const int MaxBodyBytes = 64 * 1024;
+    private static readonly int[] AllowedPorts = [80, 443];
+    private static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(8);
+
+    private readonly ConcurrentDictionary<string, IReadOnlyList<IPAddress>> pinned = new(StringComparer.Ordinal);
+    private readonly HttpClient client;
+    private readonly Pacer pacer;
+
+    public SafeHttpProbe(string userAgent, int requestsPerSecond)
+    {
+        pacer = new Pacer(requestsPerSecond);
+        var handler = new SocketsHttpHandler
+        {
+            AllowAutoRedirect = false,
+            UseCookies = false,
+            UseProxy = false,
+            AutomaticDecompression = DecompressionMethods.None,
+            ConnectTimeout = TimeSpan.FromSeconds(5),
+            PooledConnectionLifetime = TimeSpan.FromMinutes(2),
+            MaxConnectionsPerServer = 2,
+            MaxResponseHeadersLength = 32,
+            ConnectCallback = (context, cancellationToken) =>
+            {
+                var host = context.DnsEndPoint.Host.ToLowerInvariant();
+                return pinned.TryGetValue(host, out var addresses)
+                    ? OutboundSafety.ConnectPublicAsync(context.DnsEndPoint, AllowedPorts, addresses, cancellationToken)
+                    : throw new HttpRequestException(HttpRequestError.ConnectionError, "Host was not proven by the scanner.");
+            },
+        };
+
+        client = new HttpClient(handler, disposeHandler: true) { Timeout = Timeout.InfiniteTimeSpan };
+        client.DefaultRequestHeaders.UserAgent.ParseAdd(userAgent);
+        client.DefaultRequestHeaders.Accept.ParseAdd("text/html,*/*;q=0.5");
+        client.DefaultRequestHeaders.AcceptEncoding.Add(new StringWithQualityHeaderValue("identity"));
+    }
+
+    /// <param name="host">A proven, normalised host name.</param>
+    /// <param name="addresses">The addresses proven for it; only public ones are used.</param>
+    public async Task<ProbeResult> ProbeAsync(string host, IReadOnlyList<IPAddress> addresses, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(host);
+        ArgumentNullException.ThrowIfNull(addresses);
+
+        var publicAddresses = addresses.Where(IpRanges.IsPublic).ToList();
+        if (publicAddresses.Count == 0)
+        {
+            return new ProbeResult(null, null, null, null, null, "no_public_address");
+        }
+
+        pinned[host] = publicAddresses;
+        try
+        {
+            // HTTP and HTTPS at the same time: a firewalled host costs one timeout, not two.
+            var httpTask = GetAsync(new Uri($"http://{host}/"), cancellationToken);
+            var httpsTask = GetAsync(new Uri($"https://{host}/"), cancellationToken);
+            var http = await httpTask.ConfigureAwait(false);
+            var https = await httpsTask.ConfigureAwait(false);
+
+            bool? redirect = http.Status switch
+            {
+                null => null,
+                >= 300 and < 400 => http.Location is { IsAbsoluteUri: true } location && location.Scheme == Uri.UriSchemeHttps,
+                _ => false,
+            };
+
+            // Prefer what the HTTPS site says about itself; fall back to the HTTP answer.
+            var title = https.Title ?? http.Title;
+            var server = https.Server ?? http.Server;
+            var error = https.Status is null && http.Status is null ? https.Error ?? http.Error : https.Status is null ? https.Error : null;
+            return new ProbeResult(http.Status, https.Status, redirect, title, server, error);
+        }
+        finally
+        {
+            pinned.TryRemove(host, out _);
+        }
+    }
+
+    public void Dispose()
+    {
+        client.Dispose();
+        pacer.Dispose();
+    }
+
+    private async Task<Answer> GetAsync(Uri uri, CancellationToken cancellationToken)
+    {
+        await pacer.WaitAsync(cancellationToken).ConfigureAwait(false);
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeout.CancelAfter(RequestTimeout);
+        try
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Get, uri);
+            using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token).ConfigureAwait(false);
+
+            var status = (int)response.StatusCode;
+            var server = OutboundSafety.CleanText(response.Headers.Server.ToString(), 100);
+            string? title = null;
+            if (status is >= 200 and < 300 && response.Content.Headers.ContentType?.MediaType is "text/html" or "application/xhtml+xml")
+            {
+                title = await ReadTitleAsync(response.Content, timeout.Token).ConfigureAwait(false);
+            }
+
+            return new Answer(status, response.Headers.Location, title, server, null);
+        }
+        catch (HttpRequestException exception) when (exception.InnerException is AuthenticationException)
+        {
+            return new Answer(null, null, null, null, "tls_invalid");
+        }
+        catch (HttpRequestException)
+        {
+            return new Answer(null, null, null, null, "unreachable");
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            return new Answer(null, null, null, null, "timeout");
+        }
+        catch (IOException)
+        {
+            return new Answer(null, null, null, null, "unreachable");
+        }
+    }
+
+    private static async Task<string?> ReadTitleAsync(HttpContent content, CancellationToken cancellationToken)
+    {
+        // Read the first 64 KB only, whatever the server claims about the length.
+        await using var stream = await content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
+        var buffer = new byte[MaxBodyBytes];
+        var total = 0;
+        int read;
+        while (total < buffer.Length && (read = await stream.ReadAsync(buffer.AsMemory(total), cancellationToken).ConfigureAwait(false)) > 0)
+        {
+            total += read;
+        }
+
+        return ExtractTitle(Encoding.UTF8.GetString(buffer, 0, total));
+    }
+
+    /// <summary>Text of the first &lt;title&gt;, HTML-decoded, cleaned and clipped to 200 characters.</summary>
+    internal static string? ExtractTitle(string html)
+    {
+        try
+        {
+            var match = TitleRegex().Match(html);
+            return match.Success ? OutboundSafety.CleanText(WebUtility.HtmlDecode(match.Groups[1].Value), 200) : null;
+        }
+        catch (RegexMatchTimeoutException)
+        {
+            return null;
+        }
+    }
+
+    [GeneratedRegex("<title[^>]{0,200}>([^<]{0,1000})</title>", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 100)]
+    private static partial Regex TitleRegex();
+
+    private sealed record Answer(int? Status, Uri? Location, string? Title, string? Server, string? Error);
+}

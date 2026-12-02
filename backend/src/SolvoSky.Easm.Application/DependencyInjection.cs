@@ -5,7 +5,10 @@ using Microsoft.Extensions.DependencyInjection;
 using SolvoSky.Easm.Application.Admin;
 using SolvoSky.Easm.Application.Authentication;
 using SolvoSky.Easm.Application.Catalog;
+using SolvoSky.Easm.Application.Dashboard;
+using SolvoSky.Easm.Application.Findings;
 using SolvoSky.Easm.Application.Identity;
+using SolvoSky.Easm.Application.Scanning;
 using SolvoSky.Easm.Application.Workspace;
 
 namespace SolvoSky.Easm.Application;
@@ -43,6 +46,10 @@ public static class DependencyInjection
         services.AddScoped<ConfirmMfaEnrolmentHandler>();
         services.AddScoped<RefreshSessionHandler>();
         services.AddScoped<SignOutHandler>();
+        services.AddScoped<ForgotPasswordHandler>();
+        services.AddScoped<ResetPasswordHandler>();
+        services.AddScoped<RequestLostAuthenticatorCodeHandler>();
+        services.AddScoped<VerifyLostAuthenticatorCodeHandler>();
         services.AddScoped<SessionValidator>();
 
         return services;
@@ -65,13 +72,17 @@ public static class DependencyInjection
         services.AddScoped<SetSubscriptionPausedHandler>();
         services.AddScoped<SetScanningHandler>();
         services.AddScoped<SetModuleScanModeHandler>();
-        services.AddScoped<RequestModuleScanHandler>();
+        services.AddScoped<StartScanHandler>();
+        services.AddScoped<CancelScanHandler>();
+        services.AddScoped<GetScanningStatusHandler>();
+        services.AddScoped<SetScanningEnabledHandler>();
 
         services.AddScoped<CreateUserHandler>();
         services.AddScoped<UpdateUserHandler>();
         services.AddScoped<SetUserSuspendedHandler>();
         services.AddScoped<ResendInvitationHandler>();
 
+        services.AddScoped<IdentifierOnboarding>();
         services.AddScoped<AddIdentifiersHandler>();
         services.AddScoped<ReviewIdentifierHandler>();
         services.AddScoped<RemoveIdentifierHandler>();
@@ -97,6 +108,27 @@ public static class DependencyInjection
         services.AddScoped<GetWorkspaceModuleHandler>();
         services.AddScoped<ListWatchListHandler>();
         services.AddScoped<GetWatchListItemHandler>();
+
+        // Team management for Org Admins (reuses the CPanel user use cases registered by AddAdminPanel).
+        services.AddScoped<TeamGuard>();
+        services.AddScoped<ListTeamHandler>();
+        services.AddScoped<InviteAnalystHandler>();
+        services.AddScoped<RenameTeamMemberHandler>();
+        services.AddScoped<ResendTeamInvitationHandler>();
+        services.AddScoped<SetTeamMemberSuspendedHandler>();
+
+        // Findings (module tables, summary, detail, triage, comments, export).
+        services.AddScoped<FindingAccess>();
+        services.AddScoped<ListFindingsHandler>();
+        services.AddScoped<GetFindingSummaryHandler>();
+        services.AddScoped<GetFindingHandler>();
+        services.AddScoped<ListFindingEventsHandler>();
+        services.AddScoped<GetFindingHistoryHandler>();
+        services.AddScoped<GetThreatMapHandler>();
+        services.AddScoped<ChangeFindingStatusHandler>();
+        services.AddScoped<AddFindingCommentHandler>();
+        services.AddScoped<ListRecentScansHandler>();
+        services.AddScoped<ExportFindingsHandler>();
 
         return services;
     }

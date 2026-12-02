@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 
 using SolvoSky.Easm.Application.Authentication;
+using SolvoSky.Easm.Domain.Audit;
 using SolvoSky.Easm.Domain.Identity;
 using SolvoSky.Easm.Domain.Tenancy;
 using SolvoSky.Easm.Infrastructure.Persistence;
@@ -67,6 +68,23 @@ internal sealed class AuthStore(EasmDbContext db) : IAuthStore
 
     public Task<RecoveryCode?> FindUnusedRecoveryCodeAsync(Guid userId, string codeHash, CancellationToken cancellationToken) =>
         db.RecoveryCodes.SingleOrDefaultAsync(c => c.UserId == userId && c.CodeHash == codeHash && c.UsedAt == null, cancellationToken);
+
+    public Task<PasswordResetToken?> FindPasswordResetTokenAsync(string tokenHash, CancellationToken cancellationToken) =>
+        db.PasswordResetTokens.SingleOrDefaultAsync(t => t.TokenHash == tokenHash, cancellationToken);
+
+    public async Task InvalidatePasswordResetTokensAsync(Guid userId, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        var open = await db.PasswordResetTokens.Where(t => t.UserId == userId && t.UsedAt == null).ToListAsync(cancellationToken);
+        foreach (var token in open)
+        {
+            token.MarkUsed(now);
+        }
+    }
+
+    public void AddAudit(AuditEntry entry) => db.AuditEntries.Add(entry);
+
+    public Task<EmailOtp?> FindLatestEmailOtpAsync(Guid userId, CancellationToken cancellationToken) =>
+        db.EmailOtps.Where(o => o.UserId == userId).OrderByDescending(o => o.CreatedAt).FirstOrDefaultAsync(cancellationToken);
 
     public Task SaveChangesAsync(CancellationToken cancellationToken) => db.SaveChangesAsync(cancellationToken);
 }

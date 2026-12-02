@@ -23,6 +23,20 @@ export const router = createBrowserRouter([
         lazy: () =>
           import('../pages/auth/LoginPage').then((m) => ({ Component: m.AdminLoginPage })),
       },
+      {
+        path: '/forgot-password',
+        lazy: () =>
+          import('../pages/auth/PasswordResetPages').then((m) => ({
+            Component: m.ForgotPasswordPage,
+          })),
+      },
+      {
+        path: '/reset-password',
+        lazy: () =>
+          import('../pages/auth/PasswordResetPages').then((m) => ({
+            Component: m.ResetPasswordPage,
+          })),
+      },
     ],
   },
   {
@@ -50,6 +64,10 @@ export const router = createBrowserRouter([
         path: 'm/:moduleKey/:subKey?',
         lazy: () =>
           import('../pages/workspace/ModulePage').then((m) => ({ Component: m.ModulePage })),
+      },
+      {
+        path: 'ops/users',
+        lazy: () => import('../pages/workspace/TeamPage').then((m) => ({ Component: m.TeamPage })),
       },
       {
         path: 'ops/:pageKey',
@@ -111,6 +129,10 @@ export const router = createBrowserRouter([
         path: 'activity',
         lazy: () =>
           import('../pages/admin/ModulePages').then((m) => ({ Component: m.ActivityPage })),
+      },
+      {
+        path: 'scans',
+        lazy: () => import('../pages/admin/ScansPage').then((m) => ({ Component: m.ScansPage })),
       },
       {
         path: ':section',

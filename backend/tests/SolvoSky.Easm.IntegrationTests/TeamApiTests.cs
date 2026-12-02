@@ -1,0 +1,145 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
+
+using SolvoSky.Easm.IntegrationTests.Infrastructure;
+
+using static SolvoSky.Easm.IntegrationTests.Infrastructure.TestAccounts;
+
+namespace SolvoSky.Easm.IntegrationTests;
+
+/// <summary>
+/// Team management in the workspace (spec 2.2, FR-AUTH-12/14, threats T10/T14/T15/T20) against real PostgreSQL:
+/// Org Admins manage Analysts of their own organisation only; Analysts cannot see or change users.
+/// </summary>
+public sealed class TeamApiTests(PostgresApiFactory factory) : IClassFixture<PostgresApiFactory>
+{
+    private static readonly string[] Modules = ["assetscope"];
+
+    private static async Task<JsonElement[]> MembersAsync(HttpClient client)
+    {
+        using var response = await client.GetAsync("/api/v1/team");
+        response.StatusCode.ShouldBe(HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
+        response.Headers.CacheControl!.NoStore.ShouldBeTrue();
+        return (await JsonAsync(response)).GetProperty("items").EnumerateArray().ToArray();
+    }
+
+    private static async Task<Guid> InviteAsync(HttpClient orgAdmin, string email, object? extra = null)
+    {
+        using var response = await orgAdmin.PostAsJsonAsync("/api/v1/team", extra ?? new { name = "New Analyst", email });
+        response.StatusCode.ShouldBe(HttpStatusCode.Created, await response.Content.ReadAsStringAsync());
+        return (await JsonAsync(response)).GetProperty("userId").GetGuid();
+    }
+
+    [Fact]
+    public async Task OrgAdmin_SeesOwnOrganisation_AndInvitesAnalysts_RoleIsAlwaysAnalyst()
+    {
+        await using var app = NoMfa(factory);
+        using var superAdmin = Client(app, await SuperAdminTokenAsync(factory, app));
+        var tenant = await CreateOrganizationAsync(app, superAdmin, Modules);
+        using var orgAdmin = Client(app, tenant.AdminToken);
+
+        var self = (await MembersAsync(orgAdmin)).ShouldHaveSingleItem();
+        self.GetProperty("email").GetString().ShouldBe(tenant.AdminEmail);
+        self.GetProperty("isSelf").GetBoolean().ShouldBeTrue();
+        self.GetProperty("canManage").GetBoolean().ShouldBeFalse();
+
+        // A role or organisation in the body is ignored (mass assignment, threat T10).
+        var email = $"analyst-{Guid.NewGuid():N}@example.com";
+        var id = await InviteAsync(orgAdmin, email, new { name = "Ana", email, role = "OrgAdmin", organizationId = Guid.NewGuid() });
+
+        var invited = (await MembersAsync(orgAdmin)).Single(m => m.GetProperty("id").GetGuid() == id);
+        invited.GetProperty("role").GetString().ShouldBe("Analyst");
+        invited.GetProperty("status").GetString().ShouldBe("PendingInvitation");
+        invited.GetProperty("canManage").GetBoolean().ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task Analysts_CannotSeeOrChangeUsers()
+    {
+        await using var app = NoMfa(factory);
+        using var superAdmin = Client(app, await SuperAdminTokenAsync(factory, app));
+        var tenant = await CreateOrganizationAsync(app, superAdmin, Modules);
+        using var analyst = Client(app, await AnalystTokenAsync(app, superAdmin, tenant.Id));
+
+        (await analyst.GetAsync("/api/v1/team")).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        using var invite = await analyst.PostAsJsonAsync("/api/v1/team", new { name = "X", email = $"x-{Guid.NewGuid():N}@example.com" });
+        invite.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+    }
+
+    [Fact]
+    public async Task OrgAdmin_CannotReachAnotherOrganisationsUsers()
+    {
+        await using var app = NoMfa(factory);
+        using var superAdmin = Client(app, await SuperAdminTokenAsync(factory, app));
+        var tenantA = await CreateOrganizationAsync(app, superAdmin, Modules);
+        var tenantB = await CreateOrganizationAsync(app, superAdmin, Modules);
+        using var adminA = Client(app, tenantA.AdminToken);
+        using var adminB = Client(app, tenantB.AdminToken);
+        var analystOfA = await InviteAsync(adminA, $"a-{Guid.NewGuid():N}@example.com");
+
+        (await MembersAsync(adminB)).ShouldNotContain(m => m.GetProperty("id").GetGuid() == analystOfA);
+
+        foreach (var path in new[] { "suspend", "reactivate", "resend-invitation" })
+        {
+            using var response = await adminB.PostAsync($"/api/v1/team/{analystOfA}/{path}", null);
+            response.StatusCode.ShouldBe(HttpStatusCode.NotFound, path); // not "forbidden": existence is not revealed
+        }
+
+        using var rename = await adminB.PutAsJsonAsync($"/api/v1/team/{analystOfA}", new { name = "Taken over" });
+        rename.StatusCode.ShouldBe(HttpStatusCode.NotFound);
+    }
+
+    [Fact]
+    public async Task OrgAdmin_CannotManageThemselvesOrOtherOrgAdmins()
+    {
+        await using var app = NoMfa(factory);
+        using var superAdmin = Client(app, await SuperAdminTokenAsync(factory, app));
+        var tenant = await CreateOrganizationAsync(app, superAdmin, Modules);
+        using var orgAdmin = Client(app, tenant.AdminToken);
+        var selfId = (await MembersAsync(orgAdmin)).Single().GetProperty("id").GetGuid();
+
+        using var suspendSelf = await orgAdmin.PostAsync($"/api/v1/team/{selfId}/suspend", null);
+        suspendSelf.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        (await JsonAsync(suspendSelf)).GetProperty("code").GetString().ShouldBe("analysts_only");
+    }
+
+    [Fact]
+    public async Task Suspending_AnAnalyst_EndsTheirSessions_AndReactivationRestoresAccess()
+    {
+        await using var app = NoMfa(factory);
+        using var superAdmin = Client(app, await SuperAdminTokenAsync(factory, app));
+        var tenant = await CreateOrganizationAsync(app, superAdmin, Modules);
+        using var orgAdmin = Client(app, tenant.AdminToken);
+        using var analyst = Client(app, await AnalystTokenAsync(app, superAdmin, tenant.Id));
+        var analystId = (await MembersAsync(orgAdmin)).Single(m => m.GetProperty("role").GetString() == "Analyst").GetProperty("id").GetGuid();
+
+        (await orgAdmin.PostAsync($"/api/v1/team/{analystId}/suspend", null)).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        (await analyst.GetAsync("/api/v1/me")).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+        (await MembersAsync(orgAdmin)).Single(m => m.GetProperty("id").GetGuid() == analystId)
+            .GetProperty("status").GetString().ShouldBe("Disabled");
+
+        (await orgAdmin.PostAsync($"/api/v1/team/{analystId}/reactivate", null)).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        (await MembersAsync(orgAdmin)).Single(m => m.GetProperty("id").GetGuid() == analystId)
+            .GetProperty("status").GetString().ShouldBe("Active");
+    }
+
+    [Fact]
+    public async Task Renaming_AndResending_WorkForPendingAnalysts()
+    {
+        await using var app = NoMfa(factory);
+        using var superAdmin = Client(app, await SuperAdminTokenAsync(factory, app));
+        var tenant = await CreateOrganizationAsync(app, superAdmin, Modules);
+        using var orgAdmin = Client(app, tenant.AdminToken);
+        var id = await InviteAsync(orgAdmin, $"p-{Guid.NewGuid():N}@example.com");
+
+        using var rename = await orgAdmin.PutAsJsonAsync($"/api/v1/team/{id}", new { name = "Renamed Analyst" });
+        rename.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        using var resend = await orgAdmin.PostAsync($"/api/v1/team/{id}/resend-invitation", null);
+        resend.StatusCode.ShouldBe(HttpStatusCode.OK);
+
+        var member = (await MembersAsync(orgAdmin)).Single(m => m.GetProperty("id").GetGuid() == id);
+        member.GetProperty("name").GetString().ShouldBe("Renamed Analyst");
+        member.GetProperty("invitationCount").GetInt32().ShouldBe(2);
+    }
+}
