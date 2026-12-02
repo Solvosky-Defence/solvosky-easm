@@ -94,6 +94,20 @@ public sealed class ListFindingEventsHandler(FindingAccess access, IFindingStore
     }
 }
 
+/// <summary>Data history of one finding: scans that saw it and changes of its asset (DNS, web, WHOIS …).</summary>
+public sealed class GetFindingHistoryHandler(FindingAccess access, IFindingStore store, IFindingQueries queries)
+{
+    public const int MaxChanges = 200;
+
+    public async Task<FindingHistoryDto> HandleAsync(Guid findingId, CancellationToken cancellationToken)
+    {
+        _ = access.OrganizationId;
+        var finding = await store.FindAsync(findingId, cancellationToken) ?? throw new NotFoundException("finding");
+        await access.EnsureModuleAsync(finding.ModuleCode, cancellationToken);
+        return await queries.HistoryAsync(findingId, MaxChanges, cancellationToken) ?? throw new NotFoundException("finding");
+    }
+}
+
 /// <summary>
 /// Triage (Open / Fixed / Accept Risk / False Positive) with an optional comment. Written to the append-only
 /// history with the user as actor; a decision is kept across re-scans (Finding rules).

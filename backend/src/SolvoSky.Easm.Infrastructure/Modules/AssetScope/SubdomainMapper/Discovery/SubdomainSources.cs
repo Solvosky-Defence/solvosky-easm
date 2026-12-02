@@ -4,8 +4,9 @@ using System.Net.Http.Headers;
 using System.Text.Json;
 
 using SolvoSky.Easm.Application.Common.Validation;
+using SolvoSky.Easm.Infrastructure.Scanning;
 
-namespace SolvoSky.Easm.Infrastructure.Scanning.Discovery;
+namespace SolvoSky.Easm.Infrastructure.Modules.AssetScope.SubdomainMapper.Discovery;
 
 /// <summary>
 /// Names a source returned for one domain. <see cref="Failed"/>: the source could not be read completely.

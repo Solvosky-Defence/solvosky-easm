@@ -1,6 +1,7 @@
 using System.Globalization;
 
 using SolvoSky.Easm.Application.Admin;
+using SolvoSky.Easm.Application.Modules.AssetScope;
 using SolvoSky.Easm.Application.Scanning;
 using SolvoSky.Easm.Domain.Results;
 
@@ -37,25 +38,13 @@ public static class FindingColumns
         var data = new Dictionary<string, object?>(StringComparer.Ordinal);
         switch (row.SubModuleCode)
         {
+            // Each sub-module shapes its own columns (Modules/<Module>/…Columns.cs).
             case ScanModules.SubdomainMapper:
-                data["subdomain"] = row.AssetValue;
-                data["note"] = row.Note ?? string.Empty;
-                data["ip"] = row.Addresses.Count == 0 ? "—" : row.Addresses[0];
-                data["ips"] = row.Addresses;
-                data["state"] = row.AssetState.ToString();
-                data["detected"] = IstDate(row.FirstSeenAt);
+                SubdomainMapperColumns.Fill(data, row);
                 break;
 
             case ScanModules.WhoisWatchGuard:
-                var remaining = RemainingDays(row.ExpiresAt, today);
-                data["domain"] = row.AssetValue;
-                data["note"] = row.Note ?? string.Empty;
-                data["registrar"] = row.Registrar ?? "Unknown";
-                data["remainingDays"] = remaining;
-                data["expiresAt"] = row.ExpiresAt is { } expires ? IstDate(expires) : string.Empty;
-                data["expiryBand"] = BandLabel(Band(remaining));
-                data["privacy"] = PrivacyLabel(row.PrivacyEnabled);
-                data["detected"] = IstDate(row.RegisteredAt ?? row.FirstSeenAt);
+                WhoisWatchGuardColumns.Fill(data, row, today);
                 break;
 
             default:

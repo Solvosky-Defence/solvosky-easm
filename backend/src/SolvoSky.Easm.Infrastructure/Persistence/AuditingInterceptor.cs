@@ -48,7 +48,8 @@ internal sealed class AuditingInterceptor(ICurrentUser currentUser, ICurrentOrga
         foreach (var entry in context.ChangeTracker.Entries<Entity>().ToList())
         {
             // Append-only records: the audit log, the subscription history and finding history are never changed or deleted.
-            if (entry.Entity is AuditEntry or SubscriptionEvent or FindingEvent && entry.State is EntityState.Modified or EntityState.Deleted)
+            // Asset change history is never edited either (old rows are removed only by the retention job, in bulk).
+            if (entry.Entity is AuditEntry or SubscriptionEvent or FindingEvent or AssetObservation && entry.State is EntityState.Modified or EntityState.Deleted)
             {
                 throw new InvalidOperationException($"{entry.Entity.GetType().Name} records are append-only.");
             }

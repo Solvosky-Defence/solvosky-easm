@@ -6030,6 +6030,86 @@ namespace SolvoSky.Easm.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("SolvoSky.Easm.Domain.Results.AssetObservation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AssetId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("asset_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("Data")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("data");
+
+                    b.Property<string>("Hash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character(64)")
+                        .HasColumnName("hash")
+                        .IsFixedLength();
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("kind");
+
+                    b.Property<DateTimeOffset>("ObservedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("observed_at");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organization_id");
+
+                    b.Property<Guid?>("ScanJobId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("scan_job_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_asset_observations");
+
+                    b.HasIndex("ObservedAt")
+                        .HasDatabaseName("ix_asset_observations_observed_at");
+
+                    b.HasIndex("ScanJobId")
+                        .HasDatabaseName("ix_asset_observations_scan_job_id");
+
+                    b.HasIndex("OrganizationId", "ObservedAt")
+                        .HasDatabaseName("ix_asset_observations_organization_observed_at");
+
+                    b.HasIndex("AssetId", "Kind", "ObservedAt")
+                        .HasDatabaseName("ix_asset_observations_asset_kind_observed_at");
+
+                    b.ToTable("asset_observations", "results");
+                });
+
             modelBuilder.Entity("SolvoSky.Easm.Domain.Results.Finding", b =>
                 {
                     b.Property<Guid>("Id")
@@ -6052,6 +6132,10 @@ namespace SolvoSky.Easm.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("created_by");
 
+                    b.Property<string>("Evidence")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("evidence");
+
                     b.Property<string>("Fingerprint")
                         .IsRequired()
                         .HasMaxLength(64)
@@ -6062,6 +6146,12 @@ namespace SolvoSky.Easm.Infrastructure.Persistence.Migrations
                     b.Property<DateTimeOffset>("FirstSeenAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("first_seen_at");
+
+                    b.Property<string>("Key")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("key");
 
                     b.Property<DateTimeOffset>("LastSeenAt")
                         .HasColumnType("timestamp with time zone")
@@ -6263,6 +6353,69 @@ namespace SolvoSky.Easm.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ix_finding_events_finding_created_at");
 
                     b.ToTable("finding_events", "results");
+                });
+
+            modelBuilder.Entity("SolvoSky.Easm.Domain.Results.FindingScan", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<Guid>("FindingId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("finding_id");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organization_id");
+
+                    b.Property<Guid>("ScanJobId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("scan_job_id");
+
+                    b.Property<DateTimeOffset>("SeenAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("seen_at");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_finding_scans");
+
+                    b.HasIndex("OrganizationId")
+                        .HasDatabaseName("ix_finding_scans_organization_id");
+
+                    b.HasIndex("ScanJobId")
+                        .HasDatabaseName("ix_finding_scans_scan");
+
+                    b.HasIndex("SeenAt")
+                        .HasDatabaseName("ix_finding_scans_seen_at");
+
+                    b.HasIndex("FindingId", "ScanJobId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_finding_scans_finding_scan");
+
+                    b.ToTable("finding_scans", "results");
                 });
 
             modelBuilder.Entity("SolvoSky.Easm.Domain.Results.WhoisRecord", b =>
@@ -7121,6 +7274,29 @@ namespace SolvoSky.Easm.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_assets_organizations_organization_id");
                 });
 
+            modelBuilder.Entity("SolvoSky.Easm.Domain.Results.AssetObservation", b =>
+                {
+                    b.HasOne("SolvoSky.Easm.Domain.Results.Asset", null)
+                        .WithMany()
+                        .HasForeignKey("AssetId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_asset_observations_assets_asset_id");
+
+                    b.HasOne("SolvoSky.Easm.Domain.Tenancy.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_asset_observations_organizations_organization_id");
+
+                    b.HasOne("SolvoSky.Easm.Domain.Scanning.ScanJob", null)
+                        .WithMany()
+                        .HasForeignKey("ScanJobId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_asset_observations_scans_scan_job_id");
+                });
+
             modelBuilder.Entity("SolvoSky.Easm.Domain.Results.Finding", b =>
                 {
                     b.HasOne("SolvoSky.Easm.Domain.Results.Asset", null)
@@ -7156,6 +7332,30 @@ namespace SolvoSky.Easm.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_finding_events_findings_finding_id");
+                });
+
+            modelBuilder.Entity("SolvoSky.Easm.Domain.Results.FindingScan", b =>
+                {
+                    b.HasOne("SolvoSky.Easm.Domain.Results.Finding", null)
+                        .WithMany()
+                        .HasForeignKey("FindingId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_finding_scans_findings_finding_id");
+
+                    b.HasOne("SolvoSky.Easm.Domain.Tenancy.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_finding_scans_organizations_organization_id");
+
+                    b.HasOne("SolvoSky.Easm.Domain.Scanning.ScanJob", null)
+                        .WithMany()
+                        .HasForeignKey("ScanJobId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_finding_scans_scans_scan_job_id");
                 });
 
             modelBuilder.Entity("SolvoSky.Easm.Domain.Results.WhoisRecord", b =>

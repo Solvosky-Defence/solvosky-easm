@@ -48,6 +48,10 @@ public sealed class Finding : Entity, ITenantOwned
     public const int TitleMaxLength = 200;
     public const int NoteMaxLength = 200;
     public const int AutoResolveAfterMisses = 2;
+    public const int KeyMaxLength = 200;
+
+    /// <summary>Largest evidence document kept per finding (UTF-16 characters of JSON).</summary>
+    public const int EvidenceMaxLength = 64 * 1024;
 
     private Finding()
     {
@@ -66,6 +70,18 @@ public sealed class Finding : Entity, ITenantOwned
     public string Type { get; private set; } = string.Empty;
 
     public Guid AssetId { get; private set; }
+
+    /// <summary>
+    /// What the finding is about on its asset when one asset can have several findings of the same type, e.g.
+    /// "tcp/3389", "CVE-2024-1234", "dmarc-missing". Empty for one-per-asset findings (all AssetScope findings).
+    /// </summary>
+    public string Key { get; private set; } = string.Empty;
+
+    /// <summary>
+    /// Evidence of the last scan as a JSON document (jsonb), shaped by the module, e.g. open port and banner, CVE and
+    /// version, mail records. Null when the module keeps its evidence on the asset (AssetScope).
+    /// </summary>
+    public string? Evidence { get; private set; }
 
     public string Fingerprint { get; private set; } = string.Empty;
 
@@ -101,7 +117,8 @@ public sealed class Finding : Entity, ITenantOwned
         string title,
         string? note,
         FindingSeverity severity,
-        DateTimeOffset now)
+        DateTimeOffset now,
+        string? key = null)
     {
         if (organizationId == Guid.Empty || assetId == Guid.Empty)
         {
@@ -126,6 +143,7 @@ public sealed class Finding : Entity, ITenantOwned
             SubModuleCode = subModuleCode,
             Type = type,
             AssetId = assetId,
+            Key = NormalizeKey(key),
             Fingerprint = fingerprint,
             Title = Clip(title, TitleMaxLength)!,
             Note = Clip(note, NoteMaxLength),
@@ -180,6 +198,37 @@ public sealed class Finding : Entity, ITenantOwned
         StatusChangedAt = now;
         StatusChangedBy = null;
         return new FindingChange(FindingEventKind.AutoResolved, FindingStatus.Open.ToString(), FindingStatus.Fixed.ToString(), $"Not seen in {MissedScans} scans in a row");
+    }
+
+    /// <summary>
+    /// Replaces the evidence with the latest scan's document. The scanner builds it with a JSON serializer (never
+    /// from customer text concatenation); oversized documents are refused rather than cut, so stored JSON stays valid.
+    /// </summary>
+    public void SetEvidence(string? json)
+    {
+        if (json is { Length: > EvidenceMaxLength })
+        {
+            throw new ArgumentException($"Evidence is limited to {EvidenceMaxLength} characters.", nameof(json));
+        }
+
+        Evidence = string.IsNullOrWhiteSpace(json) ? null : json;
+    }
+
+    /// <summary>Finding key as stored: trimmed, lower-case, empty when not used.</summary>
+    public static string NormalizeKey(string? key)
+    {
+        if (string.IsNullOrWhiteSpace(key))
+        {
+            return string.Empty;
+        }
+
+        var value = key.Trim().ToLowerInvariant();
+        if (value.Length > KeyMaxLength || value.Any(char.IsControl))
+        {
+            throw new ArgumentException($"A finding key is at most {KeyMaxLength} printable characters.", nameof(key));
+        }
+
+        return value;
     }
 
     /// <summary>Triage by a person. Returns false when the status is already the requested one.</summary>

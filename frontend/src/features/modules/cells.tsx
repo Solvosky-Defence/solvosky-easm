@@ -137,6 +137,7 @@ export function Cell({
       case 'monoStrong':
         return <span className="font-mono text-[11px] font-bold">{text}</span>
       case 'domain': {
+        // Host names: bold, theme colour (black on light, white on dark) in the normal UI font.
         const href = hostLink(text)
         return href ? (
           <a
@@ -145,7 +146,7 @@ export function Cell({
             rel="noopener noreferrer nofollow"
             title={`Open ${href} in a new tab`}
             aria-label={`${text} (opens in a new tab)`}
-            className="group inline-flex items-center gap-1 font-mono text-[11px] font-semibold text-primary hover:underline"
+            className="group inline-flex items-center gap-1 font-sans text-[13px] font-bold tracking-tight text-foreground underline-offset-2 hover:underline"
           >
             {text}
             <ExternalLink
@@ -154,7 +155,9 @@ export function Cell({
             />
           </a>
         ) : (
-          <span className="font-mono text-[11px] font-semibold text-primary">{text}</span>
+          <span className="font-sans text-[13px] font-bold tracking-tight text-foreground">
+            {text}
+          </span>
         )
       }
       case 'muted':

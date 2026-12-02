@@ -7,8 +7,9 @@ using System.Text.Json;
 
 using SolvoSky.Easm.Application.Common.Validation;
 using SolvoSky.Easm.Domain.Results;
+using SolvoSky.Easm.Infrastructure.Scanning;
 
-namespace SolvoSky.Easm.Infrastructure.Scanning.Whois;
+namespace SolvoSky.Easm.Infrastructure.Modules.AssetScope.WhoisWatchGuard.Lookup;
 
 internal enum WhoisOutcome
 {

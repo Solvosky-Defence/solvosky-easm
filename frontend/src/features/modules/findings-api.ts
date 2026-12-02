@@ -127,6 +127,43 @@ export interface FindingEvent {
   at: string
 }
 
+/** One change of the finding's asset as a scan saw it (values are module-shaped JSON). */
+export interface AssetChange {
+  id: string
+  kind: string
+  data: Record<string, unknown>
+  scanId?: string | null
+  observedAt: string
+}
+
+/** Data history of a finding: scans that saw it and the changes of its asset (newest first, 1 year). */
+export interface FindingHistory {
+  key: string
+  evidence?: Record<string, unknown> | null
+  seenInScans: number
+  firstScanSeenAt?: string | null
+  changes: AssetChange[]
+}
+
+export interface FieldChange {
+  field: string
+  from: unknown
+  to: unknown
+}
+
+/** Fields that differ between an observation and the previous one of the same kind (all fields when first). */
+export function changedFields(current: AssetChange, previous?: AssetChange): FieldChange[] {
+  const keys = new Set([...Object.keys(current.data), ...Object.keys(previous?.data ?? {})])
+  const result: FieldChange[] = []
+  for (const field of keys) {
+    const to = current.data[field]
+    const from = previous?.data[field]
+    if (JSON.stringify(to ?? null) !== JSON.stringify(from ?? null))
+      result.push({ field, from, to })
+  }
+  return result
+}
+
 export interface FindingParams {
   page: number
   pageSize: number
@@ -218,6 +255,7 @@ export const findingKeys = {
   summary: (module: string, sub: string) => [...findingKeys.all, 'summary', module, sub] as const,
   detail: (id: string) => [...findingKeys.all, 'detail', id] as const,
   events: (id: string) => [...findingKeys.all, 'events', id] as const,
+  history: (id: string) => [...findingKeys.all, 'history', id] as const,
 }
 
 const modulePath = (module: string, sub: string) =>
@@ -274,6 +312,15 @@ export function useFindingEvents(id: string | null) {
     queryKey: findingKeys.events(id ?? ''),
     queryFn: async ({ signal }) =>
       (await apiClient.get<FindingEvent[]>(`/findings/${id}/events`, { signal })).data,
+    enabled: !!id,
+  })
+}
+
+export function useFindingHistory(id: string | null) {
+  return useQuery({
+    queryKey: findingKeys.history(id ?? ''),
+    queryFn: async ({ signal }) =>
+      (await apiClient.get<FindingHistory>(`/findings/${id}/history`, { signal })).data,
     enabled: !!id,
   })
 }

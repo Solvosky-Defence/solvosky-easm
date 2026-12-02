@@ -5,6 +5,7 @@ import { ModuleTable } from './ModuleTable'
 import type { ModuleTableQuery } from './ModuleTable'
 import {
   SORTABLE_KEYS,
+  changedFields,
   toActivity,
   toApiSeverity,
   toApiStatus,
@@ -191,5 +192,26 @@ describe('ModuleTable in server mode', () => {
     renderServer(1)
     expect(screen.getByText('shop.example.com')).toBeTruthy()
     expect(screen.queryByRole('button', { name: /^IP/ })).toBeNull()
+  })
+})
+
+describe('changedFields', () => {
+  const at = (data: Record<string, unknown>) => ({
+    id: 'x',
+    kind: 'subdomain',
+    data,
+    observedAt: '2026-12-02T06:30:00Z',
+  })
+
+  it('lists only the fields that changed', () => {
+    const before = at({ addresses: ['203.0.113.9'], http: 200, title: 'Shop' })
+    const after = at({ addresses: ['203.0.113.10'], http: 200, title: 'Shop' })
+    expect(changedFields(after, before)).toEqual([
+      { field: 'addresses', from: ['203.0.113.9'], to: ['203.0.113.10'] },
+    ])
+  })
+
+  it('treats every value as new on the first observation', () => {
+    expect(changedFields(at({ http: 200 })).map((c) => c.field)).toEqual(['http'])
   })
 })

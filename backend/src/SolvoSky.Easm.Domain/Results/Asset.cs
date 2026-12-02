@@ -9,6 +9,26 @@ public enum AssetKind
 
     /// <summary>A name under a verified domain, found by passive discovery and proven by live DNS.</summary>
     Subdomain,
+
+    // Added for the next modules (stored as text, so adding values never changes existing rows).
+
+    /// <summary>An IPv4 or IPv6 address (InfraSight, SurfaceWatch).</summary>
+    IpAddress,
+
+    /// <summary>A network service on a host, e.g. 203.0.113.5:443/tcp (SurfaceWatch).</summary>
+    Service,
+
+    /// <summary>A domain checked for e-mail security: SPF, DKIM, DMARC, MX (MailShield).</summary>
+    MailDomain,
+
+    /// <summary>A web address (BrandGuard, VulnIntel).</summary>
+    Url,
+
+    /// <summary>A TLS certificate, by SHA-256 fingerprint.</summary>
+    Certificate,
+
+    /// <summary>A mobile app or code repository (BrandGuard).</summary>
+    Application,
 }
 
 public enum AssetState

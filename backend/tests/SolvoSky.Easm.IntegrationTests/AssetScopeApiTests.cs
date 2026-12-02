@@ -326,7 +326,7 @@ public sealed class AssetScopeApiTests(PostgresApiFactory factory) : IClassFixtu
 
             var writer = new SolvoSky.Easm.Infrastructure.Scanning.FindingWriter(db, clock);
             await writer.UpsertAsync("assetscope", "subdomain-mapper", "subdomain", asset, asset.Value,
-                new SolvoSky.Easm.Infrastructure.Scanning.Rules.RuleResult(FindingSeverity.Info, null), CancellationToken.None);
+                new SolvoSky.Easm.Infrastructure.Scanning.RuleResult(FindingSeverity.Info, null), CancellationToken.None);
             await db.SaveChangesAsync();
             return await db.Findings.IgnoreQueryFilters().Where(f => f.AssetId == asset.Id).Select(f => f.Reference).SingleAsync();
         }
@@ -343,7 +343,7 @@ public sealed class AssetScopeApiTests(PostgresApiFactory factory) : IClassFixtu
         await using var app = NoMfa(factory);
         using var superAdmin = Client(app, await SuperAdminTokenAsync(factory, app));
         var tenant = await CreateOrganizationAsync(app, superAdmin, AssetScope);
-        var rule = new SolvoSky.Easm.Infrastructure.Scanning.Rules.RuleResult(FindingSeverity.Info, null);
+        var rule = new SolvoSky.Easm.Infrastructure.Scanning.RuleResult(FindingSeverity.Info, null);
 
         await using var scope = factory.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<SolvoSky.Easm.Infrastructure.Persistence.EasmDbContext>();
@@ -366,6 +366,41 @@ public sealed class AssetScopeApiTests(PostgresApiFactory factory) : IClassFixtu
         await db.SaveChangesAsync();
 
         (await db.Findings.IgnoreQueryFilters().CountAsync(f => f.OrganizationId == tenant.Id)).ShouldBe(2);
+    }
+
+    [Fact]
+    public async Task History_ShowsAssetChangesAndScans_OnlyToTheOwnOrganisation()
+    {
+        await using var app = NoMfa(factory);
+        using var superAdmin = Client(app, await SuperAdminTokenAsync(factory, app));
+        var a = await CreateOrganizationAsync(app, superAdmin, AssetScope);
+        var b = await CreateOrganizationAsync(app, superAdmin, AssetScope);
+        var seededA = await SeedAsync(a);
+        var seededB = await SeedAsync(b);
+
+        // Two observations of A's subdomain (IP changed), and one scan that saw the finding.
+        await factory.WithDbAsync(async db =>
+        {
+            var finding = await db.Findings.IgnoreQueryFilters().SingleAsync(f => f.Id == seededA.SubdomainFindingId);
+            var asset = await db.Assets.IgnoreQueryFilters().SingleAsync(x => x.Id == finding.AssetId);
+            var scan = ScanJob.Skipped(a.Id, "assetscope", null, ScanTrigger.Manual, null, null, "test", DateTimeOffset.UtcNow); // any scan row; only one may be queued
+            db.ScanJobs.Add(scan);
+            db.AssetObservations.Add(AssetObservation.Record(asset, scan.Id, "subdomain", "{\"addresses\":[\"203.0.113.9\"]}", DateTimeOffset.UtcNow.AddDays(-1)));
+            db.AssetObservations.Add(AssetObservation.Record(asset, scan.Id, "subdomain", "{\"addresses\":[\"203.0.113.10\"]}", DateTimeOffset.UtcNow));
+            db.FindingScans.Add(FindingScan.Record(finding, scan.Id, DateTimeOffset.UtcNow));
+            await db.SaveChangesAsync();
+            return 0;
+        });
+
+        using var adminA = Client(app, a.AdminToken);
+        var history = await JsonAsync(await adminA.GetAsync($"/api/v1/findings/{seededA.SubdomainFindingId}/history"));
+        history.GetProperty("key").GetString().ShouldBe(string.Empty);
+        history.GetProperty("seenInScans").GetInt32().ShouldBe(1);
+        var changes = history.GetProperty("changes");
+        changes.GetArrayLength().ShouldBe(2);
+        changes[0].GetProperty("data").GetProperty("addresses")[0].GetString().ShouldBe("203.0.113.10"); // newest first
+
+        (await adminA.GetAsync($"/api/v1/findings/{seededB.SubdomainFindingId}/history")).StatusCode.ShouldBe(HttpStatusCode.NotFound);
     }
 
     [Fact]
