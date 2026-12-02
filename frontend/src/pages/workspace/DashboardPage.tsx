@@ -1,6 +1,7 @@
 import { ArrowUpRight, Download, Globe2 } from 'lucide-react'
 import { Link } from 'react-router'
-import { ErrorState, LoadingState } from '../../components/feedback/States'
+import { ErrorState } from '../../components/feedback/States'
+import { Skeleton, SkeletonGroup } from '../../components/ui/Skeleton'
 import { Badge } from '../../components/ui/Badge'
 import { Button } from '../../components/ui/Button'
 import { Panel } from '../../components/ui/Panel'
@@ -89,7 +90,23 @@ export function DashboardPage() {
       <h2 className="mb-3 mt-6 text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
         Security modules
       </h2>
-      {isPending && <LoadingState />}
+      {isPending && (
+        <SkeletonGroup
+          label="Loading modules…"
+          className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3"
+        >
+          {[0, 1, 2, 3, 4, 5].map((i) => (
+            <div key={i} className="panel flex flex-col gap-3 p-4" aria-hidden="true">
+              <div className="flex items-center gap-3">
+                <Skeleton className="size-9 rounded-lg" />
+                <Skeleton className="h-4 w-32" />
+              </div>
+              <Skeleton className="h-3 w-full" />
+              <Skeleton className="h-3 w-3/4" />
+            </div>
+          ))}
+        </SkeletonGroup>
+      )}
       {error && <ErrorState error={error} onRetry={() => void refetch()} />}
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         {modules?.map((module) => {

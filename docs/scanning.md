@@ -1,0 +1,109 @@
+# Scanning (AssetScope)
+
+How scans run, how to start the Worker locally and what to check when nothing appears. Design: `AssetScope Module –
+Strategy, Logic & Backend API Plan` (2026-12-01), decisions in ADR 0006, threats in `security/THREAT-MODEL-SCANNING.md`.
+
+## Flow
+1. A scan is requested: **Onboarding** (automatic first scan – see below), **Manual** (CPanel → organization →
+   Modules → *Scan now*), or **Auto** (module set to Auto → queued daily by the Worker).
+
+   **Automatic verification and first scans** (decision 2026-12-02): identifiers added in the CPanel (with a new
+   organization or later) are verified automatically – the Super Admin who added them is recorded as reviewer.
+   Right after saving, every scannable module in the plan gets its first scan, so the module tables fill without
+   anyone pressing a button. A value another organization already has stays **Pending** with a note and is not
+   scanned until a Super Admin verifies it (Identifiers → Verify). The Worker checks every 5 minutes for modules
+   that have verified identifiers but were never scanned (subscription starting later, scanning paused, module
+   added afterwards) and queues their first scan.
+2. `ScanQueue` runs the pre-checks: kill switch on, module scannable and in the plan, organisation active within its
+   subscription with scanning enabled, at least one verified domain, daily manual limit. A refused request is stored as
+   **Skipped** with its reason (shown in the CPanel). A request while another waits joins it.
+3. The Worker (`ScanProcessingService`) claims the scan, checks again, reads the verified domains **now**, and runs
+   Subdomain Mapper and WHOIS WatchGuard. Progress and steps are stored per target.
+4. Results are written to `results.assets`, `results.whois_records`, `results.findings` and the append-only
+   `results.finding_events`; the organisation's findings cache is cleared.
+5. The workspace pages read `GET /api/v1/modules/assetscope/{sub}/findings` and `/summary`.
+
+Nothing is scanned inside a web request. The API only queues.
+
+## Run locally
+```powershell
+# once: connection strings for API and Worker
+.\scripts\setup-local-env.ps1
+# database (after pulling new migrations)
+.\scripts\db-update.ps1
+# API and Worker in two terminals
+cd backend\src\SolvoSky.Easm.Api;    dotnet run
+cd backend\src\SolvoSky.Easm.Worker; dotnet run
+```
+Then: CPanel → create an organization with AssetScope in its plan and a domain identifier. The first scan starts
+within 5 seconds; follow it under CPanel → Scans (*Steps* shows each source, resolve, probe and WHOIS step), and the
+results appear on the organization's AssetScope pages when it finishes.
+
+## Alert IDs
+Every finding gets a permanent Alert ID such as `AS-SD-2612-0001`: sub-module prefix (`AS-SD` Subdomain Mapper,
+`AS-WH` WHOIS WatchGuard), two-digit year and month of first detection (India time), and a number counted **per
+organisation and sub-module** (`results.finding_counters`, atomic upsert), so each customer's numbers run 0001, 0002 …
+and reveal nothing about other customers. The number never resets; it is unique per organisation. Re-scans keep the
+Alert ID of a finding (same fingerprint).
+
+## Identifiers: domains and hosts
+An identifier of type domain can be a registered domain (`hdfc.bank.in`) or a host below one
+(`onlinesbi.sbi.bank.in`). Subdomain Mapper always shows the identifier itself as a row and everything found below
+it; WHOIS WatchGuard looks up the registered domain (it walks up from the identifier until the registry knows the
+name, e.g. `sbi.bank.in`). Overlapping identifiers share one row per host. Every verified identifier of the
+organisation is scanned in the same scan, one after another (10 minutes at most per identifier).
+
+Cert Spotter allows few requests without an API key; it is retried twice after its "too many requests" answer and
+otherwise marks the scan **Partial** (crt.sh and DNS results are still saved). For many or large identifiers, create a
+free Cert Spotter key and store it: `dotnet user-secrets set "Scanning:CertSpotterApiKey" "<key>" --project src\SolvoSky.Easm.Worker`.
+
+## Settings (section `Scanning`, Worker)
+| Key | Default | Notes |
+|---|---|---|
+| `ProcessScans` | `true` | `false` = this Worker does not scan (e.g. a reporting-only instance) |
+| `MaxParallelScans` | 2 | 1–8 per Worker process |
+| `MaxSubdomainsPerDomain` | 5000 | 10–20,000 |
+| `DomainTimeoutMinutes` | 10 | 1–60 |
+| `DnsQueriesPerSecond` / `HttpProbesPerSecond` | 50 / 20 | per scan |
+| `ProbeHttp` | `true` | light probe of ports 80 and 443 |
+| `CommonNames` | `true` | also try ~570 common host names (vpn, mail, uat, api …) through DoH |
+| `AutoScanIntervalHours` | 24 | 6–168 |
+| `CertSpotterApiKey` | – | optional; **user-secrets / secret store only** |
+
+**Discovery sources (Subdomain Mapper).** Certificate Transparency: crt.sh (full history; after two failures
+unexpired certificates only) and Cert Spotter. Passive DNS / archives / indexes (free, best effort – a failure is a
+failed step but does not make the scan Partial): HackerTarget, AlienVault OTX, Anubis, Wayback Machine, urlscan.io.
+DNS: apex, www, MX/NS hosts and the common-names list. Every hint must resolve on BOTH resolvers to be stored;
+historical names that no longer resolve are not shown. A guessed common name answered by wildcard DNS is dropped.
+
+**Timing with several identifiers.** Identifiers of one scan are processed one after another (one database
+context), but the passive sources (crt.sh, Cert Spotter – usually the slowest step) of the next identifier already
+run while the current one is resolved, probed and saved. HTTP and HTTPS are probed at the same time, up to 32 hosts
+in parallel (still paced by `HttpProbesPerSecond`), and existing findings are loaded in one query per identifier.
+Typical time: 1–3 minutes per domain with a few hundred subdomains; much longer only when crt.sh is slow or
+Cert Spotter rate-limits (set `CertSpotterApiKey`).
+
+Platform settings (database, CPanel → Scans): `scanning.enabled` (kill switch) and `scanning.daily-manual-limit`.
+
+## API
+Customer workspace (permission in brackets):
+- `GET /api/v1/modules/{module}/{sub}/findings` (findings.view) – `page, pageSize, sort, search, status, severity, state, expiryBand`
+- `GET /api/v1/modules/{module}/{sub}/summary` (findings.view)
+- `GET /api/v1/modules/{module}/{sub}/export` (reports.generate) – CSV, export rate limit
+- `GET /api/v1/findings/{id}`, `GET /api/v1/findings/{id}/events` (findings.view)
+- `POST /api/v1/findings/{id}/status` (findings.status.change), `POST /api/v1/findings/{id}/comments` (findings.comment)
+- `GET /api/v1/scans?module=assetscope` (findings.view)
+
+CPanel (Super Admin):
+- `POST /api/v1/admin/organizations/{id}/scans` `{ moduleCode, subModuleCode? }` → 202, or 422 with the skip reason
+- `GET /api/v1/admin/scans`, `GET /api/v1/admin/scans/{id}`, `POST /api/v1/admin/scans/{id}/cancel`
+- `GET /api/v1/admin/scanning`, `PUT /api/v1/admin/scanning/kill-switch` `{ enabled }` (platform.settings.manage)
+
+## Troubleshooting
+| Symptom | Check |
+|---|---|
+| Scan stays **Queued** | The CPanel shows a yellow warning after 2 minutes. Start the Worker (`dotnet run --project src\SolvoSky.Easm.Worker` from `backend`) and check `src/SolvoSky.Easm.Worker/logs/worker-*.log` for "Scan processing started" or errors (e.g. missing user-secrets). The API alone never runs scans. |
+| Scan **Retrying** | It failed and is queued again (retries after 5 and 10 minutes, then **Failed**). The Worker log shows the error. Use *Scan now* after fixing the cause. |
+| Scan **Skipped** | The reason column: no verified domain, module not in plan, organisation paused/expired, kill switch, daily limit. |
+| **Partial** | Steps show which source or registry failed; proven results were still saved. Re-run later. |
+| No rows on the page | Sample data toggle is off? Scan finished? Findings belong to the organisation of the signed-in user only. |

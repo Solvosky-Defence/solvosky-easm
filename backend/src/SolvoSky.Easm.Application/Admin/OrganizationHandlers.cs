@@ -232,7 +232,7 @@ internal static class OrganizationChecks
 // ── Handlers ──────────────────────────────────────────────────────────────────────────────────────────
 
 /// <summary>One-form onboarding (SRS FR-ADM-ORG-03): organisation, subscription, modules, allowances, identifiers, first Org Admin.</summary>
-public sealed class CreateOrganizationHandler(IAdminStore store, AdminContext context, UserInvitations invitations)
+public sealed class CreateOrganizationHandler(IAdminStore store, AdminContext context, UserInvitations invitations, IdentifierOnboarding onboarding)
 {
     public async Task<CreateOrganizationResult> HandleAsync(CreateOrganizationRequest request, CancellationToken cancellationToken)
     {
@@ -251,15 +251,12 @@ public sealed class CreateOrganizationHandler(IAdminStore store, AdminContext co
         store.Add(organization);
         store.Add(SubscriptionEvent.Snapshot(organization, SubscriptionAction.Created, context.Now));
 
-        foreach (var (typeCode, value) in identifiers)
-        {
-            store.Add(Identifier.Submit(organization.Id, typeCode, value));
-        }
+        var added = await onboarding.AddAsync(organization.Id, identifiers, cancellationToken);
 
         context.Audit(
             organization.Id,
             "organization.created",
-            $"Organization created: {organization.Name} ({organization.Plan}, {terms.Term}, until {terms.EndsOn:yyyy-MM-dd}) with {identifiers.Count} identifiers",
+            $"Organization created: {organization.Name} ({organization.Plan}, {terms.Term}, until {terms.EndsOn:yyyy-MM-dd}) with {identifiers.Count} identifiers ({IdentifierOnboarding.Describe(added)})",
             "organization",
             organization.Id);
 
@@ -270,6 +267,9 @@ public sealed class CreateOrganizationHandler(IAdminStore store, AdminContext co
         }
 
         await store.SaveChangesAsync(cancellationToken);
+
+        // First data without waiting for anyone: every scannable module in the plan starts its first scan now.
+        await onboarding.QueueFirstScansAsync(organization, added, cancellationToken);
         return new CreateOrganizationResult(organization.Id, reference, firstAdmin);
     }
 }
@@ -464,27 +464,6 @@ public sealed class SetModuleScanModeHandler(IAdminStore store, AdminContext con
         setting.SetMode(request.Mode);
         context.Audit(id, "scanning.mode-changed", $"Scan mode for {setting.ModuleCode} set to {request.Mode}: {organization.Name}", "organization", id);
         await store.SaveChangesAsync(cancellationToken);
-    }
-}
-
-/// <summary>Records a manual scan request. The scan engine (Phase E) picks requests up; nothing is scanned here.</summary>
-public sealed class RequestModuleScanHandler(IAdminStore store, AdminContext context)
-{
-    public async Task<ModuleSettingDto> HandleAsync(Guid id, string moduleCode, CancellationToken cancellationToken)
-    {
-        var (organization, setting) = await ModuleScan.LoadAsync(store, id, moduleCode, cancellationToken);
-        if (!organization.CanScan(context.Today))
-        {
-            throw new BusinessRuleException(
-                "scanning_blocked",
-                "Scanning not allowed",
-                "Scans need an active organization with scanning enabled and a Trial or Active subscription within its dates.");
-        }
-
-        setting.RecordRequest(context.ActorId, context.Now);
-        context.Audit(id, "scan.requested", $"Scan requested: {setting.ModuleCode} · {organization.Name}", "organization", id);
-        await store.SaveChangesAsync(cancellationToken);
-        return new ModuleSettingDto(setting.ModuleCode, setting.Mode, setting.LastRequestedAt);
     }
 }
 

@@ -44,6 +44,7 @@ import {
   termEnd,
   todayIso,
 } from './format'
+import { Skeleton, SkeletonGroup } from '../../components/ui/Skeleton'
 import { Field, Help, Modal, RowButton, StatusBadge, fieldClass } from './ui'
 import { useModuleOptions } from './use-module-options'
 
@@ -83,7 +84,11 @@ function ModuleChecklist({
         </RowButton>
       </div>
       {isLoading ? (
-        <Help>Loading modules…</Help>
+        <SkeletonGroup label="Loading modules…" className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+          {[0, 1, 2, 3, 4, 5].map((i) => (
+            <Skeleton key={i} className="h-9 rounded-lg" />
+          ))}
+        </SkeletonGroup>
       ) : options.length === 0 ? (
         <Help>The module catalogue could not be loaded. Check that the API is running.</Help>
       ) : (
@@ -305,8 +310,9 @@ function IdentifierEditor({
       {error && <p className="text-[11px] text-critical">{error}</p>}
       {items.length === 0 ? (
         <Help>
-          No identifiers yet. Choose a type, enter a value and click Add. New identifiers start as
-          "Pending" until verified.
+          No identifiers yet. Choose a type, enter a value and click Add. Identifiers are verified
+          automatically, and the first scan of every module in the plan starts as soon as the
+          organization is created. A value another organization already has is held for your review.
         </Help>
       ) : (
         <ul className="flex flex-wrap gap-1.5">
@@ -889,7 +895,7 @@ export function IdentifierForm({
   return (
     <Modal
       title="Add identifiers"
-      description="New identifiers start as Pending until they are verified."
+      description="Verified automatically and scanned at once. A value another organization already has is held for your review."
       onClose={onClose}
       onSubmit={submit}
       submitLabel={add.isPending ? 'Adding…' : 'Add identifiers'}

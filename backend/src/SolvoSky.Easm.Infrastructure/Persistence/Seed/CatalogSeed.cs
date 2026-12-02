@@ -408,6 +408,8 @@ internal static class CatalogSeed
             ("subscription.trial-days", "15", SettingValueType.Integer, "Length of the free trial in days."),
             ("app.default-time-zone", "Asia/Kolkata", SettingValueType.String, "Time zone used to display dates."),
             ("security.mfa-required-for-super-admin", "true", SettingValueType.Boolean, "Super Admins must use MFA (cannot be disabled in production)."),
+            ("scanning.enabled", "true", SettingValueType.Boolean, "Platform kill switch: false stops every scan at once (queued scans are skipped, running scans stop at the next target)."),
+            ("scanning.daily-manual-limit", "10", SettingValueType.Integer, "Manual scans allowed per organisation and module per day (1-100)."),
         }
         .Select(s => (object)new
         {

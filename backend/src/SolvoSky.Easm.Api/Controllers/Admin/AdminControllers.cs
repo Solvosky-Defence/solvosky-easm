@@ -3,10 +3,13 @@ using Asp.Versioning;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
+using SolvoSky.Easm.Api.Common;
 using SolvoSky.Easm.Api.Security;
 using SolvoSky.Easm.Application.Admin;
 using SolvoSky.Easm.Application.Common.Exceptions;
 using SolvoSky.Easm.Application.Common.Paging;
+using SolvoSky.Easm.Application.Scanning;
+using SolvoSky.Easm.Application.Workspace;
 
 namespace SolvoSky.Easm.Api.Controllers.Admin;
 
@@ -152,11 +155,21 @@ public sealed class AdminOrganizationsController(IAdminQueries queries, AdminCon
     public Task<IActionResult> SetScanMode(Guid id, string moduleCode, [FromBody] SetScanModeRequest request, [FromServices] SetModuleScanModeHandler handler, CancellationToken cancellationToken) =>
         Run(() => handler.HandleAsync(id, moduleCode, request, cancellationToken));
 
+    [HttpPost("{id:guid}/scans")]
+    [RequirePermission(Permissions.ScansStart)]
+    [ScanRateLimit]
+    [EndpointSummary("Scan now: queue a scan of a module or one sub-module (202 + scan ID; 422 with the reason when a pre-check refuses it)")]
+    [ProducesResponseType<StartScanResult>(StatusCodes.Status202Accepted)]
+    public async Task<IActionResult> StartScan(Guid id, [FromBody] StartScanRequest request, [FromServices] StartScanHandler handler, CancellationToken cancellationToken) =>
+        StatusCode(StatusCodes.Status202Accepted, await handler.HandleAsync(id, request, cancellationToken));
+
     [HttpPost("{id:guid}/modules/" + ModuleCodeRoute + "/scan-requests")]
-    [EndpointSummary("Request a scan of one module (picked up by the scan engine, Phase E)")]
-    [ProducesResponseType<ModuleSettingDto>(StatusCodes.Status200OK)]
-    public Task<ModuleSettingDto> RequestScan(Guid id, string moduleCode, [FromServices] RequestModuleScanHandler handler, CancellationToken cancellationToken) =>
-        handler.HandleAsync(id, moduleCode, cancellationToken);
+    [RequirePermission(Permissions.ScansStart)]
+    [ScanRateLimit]
+    [EndpointSummary("Scan now for a whole module (same as POST {id}/scans)")]
+    [ProducesResponseType<StartScanResult>(StatusCodes.Status202Accepted)]
+    public async Task<IActionResult> RequestScan(Guid id, string moduleCode, [FromServices] StartScanHandler handler, CancellationToken cancellationToken) =>
+        StatusCode(StatusCodes.Status202Accepted, await handler.HandleAsync(id, new StartScanRequest(moduleCode, null), cancellationToken));
 
     // ── Identifiers of one organisation ───────────────────────────────────────────────────────────────
 
@@ -284,4 +297,49 @@ public sealed class AdminTakedownsController(IAdminQueries queries) : AdminContr
         await handler.HandleAsync(id, request, cancellationToken);
         return NoContent();
     }
+}
+[ApiVersion("1.0")]
+[Route("api/v{version:apiVersion}/admin/scans")]
+[RequirePermission(Permissions.ScansStart)]
+public sealed class AdminScansController(IScanAdministration scans) : AdminControllerBase
+{
+    [HttpGet]
+    [EndpointSummary("Scans across organisations (organisation, module, status, trigger, dates)")]
+    [ProducesResponseType<PagedResult<ScanListItemDto>>(StatusCodes.Status200OK)]
+    public Task<PagedResult<ScanListItemDto>> List([FromQuery] ScanListQuery query, CancellationToken cancellationToken) =>
+        scans.ListAsync(query, cancellationToken);
+
+    [HttpGet("{id:guid}")]
+    [EndpointSummary("Progress and steps of one scan")]
+    [ProducesResponseType<ScanDetailDto>(StatusCodes.Status200OK)]
+    public async Task<ScanDetailDto> Get(Guid id, CancellationToken cancellationToken) =>
+        await scans.GetAsync(id, cancellationToken) ?? throw new NotFoundException("scan");
+
+    [HttpPost("{id:guid}/cancel")]
+    [EndpointSummary("Cancel a queued scan or stop a running one at the next target")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<IActionResult> Cancel(Guid id, [FromServices] CancelScanHandler handler, CancellationToken cancellationToken)
+    {
+        await handler.HandleAsync(id, cancellationToken);
+        return NoContent();
+    }
+}
+
+[ApiVersion("1.0")]
+[Route("api/v{version:apiVersion}/admin/scanning")]
+public sealed class AdminScanningController : AdminControllerBase
+{
+    [HttpGet]
+    [RequirePermission(Permissions.ScansStart)]
+    [EndpointSummary("Platform scanning status: kill switch, daily manual limit, queued and running scans")]
+    [ProducesResponseType<ScanningStatusDto>(StatusCodes.Status200OK)]
+    public Task<ScanningStatusDto> Status([FromServices] GetScanningStatusHandler handler, CancellationToken cancellationToken) =>
+        handler.HandleAsync(cancellationToken);
+
+    [HttpPut("kill-switch")]
+    [RequirePermission(Permissions.PlatformSettingsManage)]
+    [EndpointSummary("Switch scanning on or off platform-wide (off stops every scan at once)")]
+    [ProducesResponseType<ScanningStatusDto>(StatusCodes.Status200OK)]
+    public Task<ScanningStatusDto> SetKillSwitch([FromBody] SetScanningEnabledRequest request, [FromServices] SetScanningEnabledHandler handler, CancellationToken cancellationToken) =>
+        handler.HandleAsync(request, cancellationToken);
 }

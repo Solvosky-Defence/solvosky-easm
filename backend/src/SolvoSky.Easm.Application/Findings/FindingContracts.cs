@@ -1,0 +1,231 @@
+using FluentValidation;
+
+using SolvoSky.Easm.Application.Common.Paging;
+using SolvoSky.Easm.Domain.Results;
+using SolvoSky.Easm.Domain.Scanning;
+
+namespace SolvoSky.Easm.Application.Findings;
+
+// Findings API (AssetScope plan, "Customer workspace"). Routes are generic ({module}/{subModule}), so later
+// modules need no new endpoints: each sub-module only adds its column shaping in FindingColumns.
+
+/// <summary>Renewal window of a domain (WHOIS WatchGuard): Critical &lt; 30 days (or expired), Warning &lt; 60 days.</summary>
+public enum ExpiryBand
+{
+    Critical,
+    Warning,
+    Healthy,
+    Unknown,
+}
+
+public sealed class FindingListQuery : PagedQuery
+{
+    /// <summary>Column keys of the module tables (catalog.column_definitions) that the API can sort on.</summary>
+    public static readonly string[] SortFields =
+        ["id", "detected", "lastSeen", "severity", "status", "subdomain", "domain", "asset", "state", "registrar", "remainingDays", "privacy"];
+
+    public FindingStatus? Status { get; init; }
+
+    public FindingSeverity? Severity { get; init; }
+
+    /// <summary>Subdomain Mapper: New / Active / Inactive.</summary>
+    public AssetState? State { get; init; }
+
+    /// <summary>WHOIS WatchGuard: renewal window.</summary>
+    public ExpiryBand? ExpiryBand { get; init; }
+}
+
+public sealed class FindingListQueryValidator : PagedQueryValidator<FindingListQuery>
+{
+    public FindingListQueryValidator()
+    {
+        RuleFor(x => x.Status).IsInEnum();
+        RuleFor(x => x.Severity).IsInEnum();
+        RuleFor(x => x.State).IsInEnum();
+        RuleFor(x => x.ExpiryBand).IsInEnum();
+    }
+}
+
+/// <summary>Everything the module tables, the export and the summary need about one finding (no tenant data of others).</summary>
+public sealed record FindingRawRow(
+    Guid FindingId,
+    string Reference,
+    string ModuleCode,
+    string SubModuleCode,
+    FindingSeverity Severity,
+    FindingStatus Status,
+    string Title,
+    string? Note,
+    DateTimeOffset FirstSeenAt,
+    DateTimeOffset LastSeenAt,
+    int Comments,
+    string AssetValue,
+    AssetState AssetState,
+    IReadOnlyList<string> Addresses,
+    string? Registrar,
+    DateTimeOffset? RegisteredAt,
+    DateTimeOffset? ExpiresAt,
+    bool? PrivacyEnabled);
+
+/// <summary>
+/// One table row. <see cref="Data"/> holds the sub-module's column values keyed by column key (strings, numbers
+/// or string lists), exactly as the module table shows them; all values are plain text.
+/// </summary>
+public sealed record FindingRowDto(
+    Guid FindingId,
+    string Reference,
+    FindingSeverity Severity,
+    FindingStatus Status,
+    string Title,
+    string? Note,
+    DateTimeOffset FirstSeenAt,
+    DateTimeOffset LastSeenAt,
+    int Comments,
+    IReadOnlyDictionary<string, object?> Data);
+
+public sealed record CountDto(string Name, long Value);
+
+/// <summary>Last scan of the module, for "Last scanned" on the page (no names or internal details).</summary>
+public sealed record ScanBriefDto(
+    Guid Id,
+    string ModuleCode,
+    string? SubModuleCode,
+    ScanTrigger Trigger,
+    ScanStatus Status,
+    int ProgressPercent,
+    DateTimeOffset CreatedAt,
+    DateTimeOffset? StartedAt,
+    DateTimeOffset? FinishedAt);
+
+/// <summary>
+/// Summary cards and charts. <see cref="Groups"/> counts findings per value of a row field, keyed like the table
+/// columns: always "status", "severity" and "detected" (per day, last 30 days); per sub-module e.g. "state",
+/// "expiryBand", "privacy", "registrar".
+/// </summary>
+public sealed record FindingSummaryDto(long Total, IReadOnlyDictionary<string, IReadOnlyList<CountDto>> Groups, ScanBriefDto? LastScan);
+
+public sealed record AssetEvidenceDto(
+    AssetKind Kind,
+    string Value,
+    string RootDomain,
+    AssetState State,
+    DateTimeOffset FirstSeenAt,
+    DateTimeOffset LastSeenAt,
+    DateTimeOffset LastCheckedAt,
+    IReadOnlyList<string> Sources,
+    IReadOnlyList<string> Addresses,
+    IReadOnlyList<string> CnameChain,
+    bool IsWildcard,
+    bool DanglingCname,
+    bool HasNonPublicAddress,
+    int? HttpStatus,
+    int? HttpsStatus,
+    bool? HttpsRedirect,
+    string? HttpTitle,
+    string? HttpServer,
+    string? ProbeError,
+    DateTimeOffset? ProbedAt);
+
+public sealed record WhoisEvidenceDto(
+    string Domain,
+    WhoisSource Source,
+    string Server,
+    string? Registrar,
+    string? RegistrarIanaId,
+    DateTimeOffset? RegisteredAt,
+    DateTimeOffset? RegistryUpdatedAt,
+    DateTimeOffset? ExpiresAt,
+    int? RemainingDays,
+    ExpiryBand ExpiryBand,
+    IReadOnlyList<string> StatusCodes,
+    IReadOnlyList<string> NameServers,
+    bool? PrivacyEnabled,
+    bool? DnssecSigned,
+    bool HasTransferLock,
+    DateTimeOffset FetchedAt,
+    string? PreviousRegistrar,
+    IReadOnlyList<string> PreviousNameServers,
+    DateTimeOffset? RegistrarChangedAt,
+    DateTimeOffset? NameServersChangedAt);
+
+/// <summary>View dialog: the row plus the evidence it is based on (DNS records, HTTP probe or WHOIS record).</summary>
+public sealed record FindingDetailDto(
+    FindingRowDto Row,
+    string ModuleCode,
+    string SubModuleCode,
+    string Type,
+    DateTimeOffset? AutoResolvedAt,
+    DateTimeOffset? StatusChangedAt,
+    string? StatusChangedByName,
+    AssetEvidenceDto Asset,
+    WhoisEvidenceDto? Whois);
+
+/// <summary>Detail as read from the database, before the row is shaped.</summary>
+public sealed record FindingDetailSource(
+    FindingRawRow Row,
+    string Type,
+    DateTimeOffset? AutoResolvedAt,
+    DateTimeOffset? StatusChangedAt,
+    string? StatusChangedByName,
+    AssetEvidenceDto Asset,
+    WhoisEvidenceDto? Whois);
+
+/// <summary>History entry. <see cref="ActorName"/> is null for changes made by the scanner.</summary>
+public sealed record FindingEventDto(Guid Id, FindingEventKind Kind, string? ActorName, string? From, string? To, string? Text, DateTimeOffset At);
+
+public sealed record ChangeFindingStatusRequest(FindingStatus Status, string? Comment);
+
+public sealed record AddFindingCommentRequest(string Text);
+
+public sealed class ChangeFindingStatusRequestValidator : AbstractValidator<ChangeFindingStatusRequest>
+{
+    public ChangeFindingStatusRequestValidator()
+    {
+        RuleFor(x => x.Status).IsInEnum();
+        RuleFor(x => x.Comment).CommentText();
+    }
+}
+
+public sealed class AddFindingCommentRequestValidator : AbstractValidator<AddFindingCommentRequest>
+{
+    public AddFindingCommentRequestValidator()
+    {
+        RuleFor(x => x.Text).NotEmpty().CommentText();
+    }
+}
+
+internal static class CommentRules
+{
+    /// <summary>Multi-line plain text: at most 2,000 characters, no control characters except line breaks and tabs.</summary>
+    public static IRuleBuilderOptions<T, string?> CommentText<T>(this IRuleBuilder<T, string?> ruleBuilder) =>
+        ruleBuilder
+            .Must(value => value is null || (value.Trim().Length <= FindingEvent.TextMaxLength && !value.Any(c => char.IsControl(c) && c is not '\n' and not '\r' and not '\t')))
+            .WithMessage($"Must be at most {FindingEvent.TextMaxLength} characters and must not contain control characters.");
+}
+
+/// <summary>Read side of findings for the current organisation (tenant filter applies to every query).</summary>
+public interface IFindingQueries
+{
+    Task<PagedResult<FindingRawRow>> ListAsync(string moduleCode, string subModuleCode, FindingListQuery query, DateOnly today, CancellationToken cancellationToken);
+
+    /// <summary>Same filters and order as <see cref="ListAsync"/>, without paging, at most <paramref name="max"/> rows.</summary>
+    Task<IReadOnlyList<FindingRawRow>> ExportAsync(string moduleCode, string subModuleCode, FindingListQuery query, DateOnly today, int max, CancellationToken cancellationToken);
+
+    Task<FindingSummaryDto> SummaryAsync(string moduleCode, string subModuleCode, DateOnly today, CancellationToken cancellationToken);
+
+    Task<FindingDetailSource?> GetAsync(Guid findingId, DateOnly today, CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<FindingEventDto>> EventsAsync(Guid findingId, CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<ScanBriefDto>> RecentScansAsync(string? moduleCode, int take, CancellationToken cancellationToken);
+}
+
+/// <summary>Write side: triage and comments (tracked entities of the current organisation).</summary>
+public interface IFindingStore
+{
+    Task<Finding?> FindAsync(Guid findingId, CancellationToken cancellationToken);
+
+    void Add(FindingEvent findingEvent);
+
+    Task SaveChangesAsync(CancellationToken cancellationToken);
+}

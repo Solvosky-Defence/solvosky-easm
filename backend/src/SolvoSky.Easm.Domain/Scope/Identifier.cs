@@ -80,6 +80,13 @@ public sealed class Identifier : Entity, ITenantOwned, ISoftDeletable
         ReviewNote = Clean(note);
     }
 
+    /// <summary>Keeps the identifier Pending with a note saying why a person has to look at it.</summary>
+    public void FlagForReview(string note)
+    {
+        Status = VerificationStatus.Pending;
+        ReviewNote = Clean(note) ?? throw new ArgumentException("A note is required.", nameof(note));
+    }
+
     /// <summary>A reason is required when rejecting (SRS FR-ADM-IDN-02).</summary>
     public void Reject(Guid reviewerId, DateTimeOffset now, string reason)
     {

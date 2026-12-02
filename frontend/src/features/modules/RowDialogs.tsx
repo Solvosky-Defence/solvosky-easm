@@ -9,8 +9,8 @@ export const COMMENT_MAX_LENGTH = 2000
 const activityIcon = { comment: MessageSquare, status: History, takedown: ShieldOff } as const
 
 /**
- * Comments & History for one result (Threat360 "Comments & History"). In the design preview comments are
- * kept in the page only; in Phase F they are saved through the findings API and written to the audit log.
+ * Comments & History for one result (Threat360 "Comments & History"). Comments are saved through the
+ * findings API and written to the audit log.
  */
 export function CommentsDialog({
   row,

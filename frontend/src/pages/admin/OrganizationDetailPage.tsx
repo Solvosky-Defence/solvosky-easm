@@ -2,7 +2,8 @@ import { ArrowLeft, Ban, Pause, Pencil, Play, Plus, RefreshCw } from 'lucide-rea
 import { useState } from 'react'
 import type { ReactNode } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router'
-import { EmptyState, ErrorState, LoadingState } from '../../components/feedback/States'
+import { EmptyState, ErrorState } from '../../components/feedback/States'
+import { DetailPageSkeleton } from '../../components/ui/Skeleton'
 import { toApiError } from '../../lib/api/errors'
 import { StatCard } from '../../components/ui/StatCard'
 import { AdminTable } from '../../features/admin/AdminTable'
@@ -12,11 +13,11 @@ import {
   TERM_LABELS,
   useModuleSettings,
   useOrganization,
-  useRequestScan,
   useSetOrganizationSuspended,
   useSetScanMode,
   useSetScanning,
   useSetSubscriptionPaused,
+  useStartScan,
   useSubscriptionHistory,
 } from '../../features/admin/api'
 import type {
@@ -39,6 +40,7 @@ import {
   SubscriptionForm,
   UserForm,
 } from '../../features/admin/forms'
+import { ScansTable } from '../../features/admin/scans'
 import {
   ActionError,
   ActivityTable,
@@ -73,7 +75,7 @@ export function OrganizationDetailPage() {
   const [invitation, setInvitation] = useState<Invitation | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
 
-  if (isLoading) return <LoadingState />
+  if (isLoading) return <DetailPageSkeleton />
   if (error || !org) {
     return error && toApiError(error).status !== 404 ? (
       <ErrorState error={error} onRetry={() => void refetch()} />
@@ -219,7 +221,17 @@ export function OrganizationDetailPage() {
           onError={setActionError}
         />
       )}
-      {tab === 'modules' && <ModulesPanel org={org} onError={setActionError} />}
+      {tab === 'modules' && (
+        <div className="space-y-4">
+          <ModulesPanel org={org} onError={setActionError} />
+          <ScansTable
+            fixed={{ organizationId: org.id }}
+            showOrg={false}
+            title="Scans"
+            subtitle="Queued, running and finished scans of this organization. Refreshes while a scan runs."
+          />
+        </div>
+      )}
       {tab === 'activity' && (
         <ActivityTable fixed={{ organizationId: org.id }} showOrg={false} title="Activity" />
       )}
@@ -383,7 +395,8 @@ function ModulesPanel({
   const settings = useModuleSettings(org.id)
   const setScanning = useSetScanning()
   const setMode = useSetScanMode()
-  const requestScan = useRequestScan()
+  const startScan = useStartScan()
+  const [notice, setNotice] = useState<string | null>(null)
   const { nameOf } = useModuleOptions()
   const fail = (e: unknown) => onError(apiMessage(e))
 
@@ -420,7 +433,7 @@ function ModulesPanel({
         </select>
       ),
     },
-    { key: 'last', header: 'Last scan request', render: (m) => formatDateTime(m.lastRequestedAt) },
+    { key: 'last', header: 'Last Scan now', render: (m) => formatDateTime(m.lastRequestedAt) },
     {
       key: 'actions',
       header: 'Actions',
@@ -428,11 +441,25 @@ function ModulesPanel({
       render: (m) => (
         <RowButton
           tone="primary"
-          disabled={!org.canScan || requestScan.isPending}
-          onClick={() => requestScan.mutate({ id: org.id, moduleCode: m.code }, { onError: fail })}
+          disabled={!org.canScan || startScan.isPending}
+          onClick={() => {
+            setNotice(null)
+            startScan.mutate(
+              { id: org.id, moduleCode: m.code },
+              {
+                onError: fail,
+                onSuccess: (result) =>
+                  setNotice(
+                    result.alreadyQueued
+                      ? `A ${m.name} scan was already waiting; your request joined it.`
+                      : `${m.name} scan queued. Progress is shown under Scans below.`,
+                  ),
+              },
+            )
+          }}
           title={org.canScan ? undefined : 'Scanning is paused or the subscription is not active'}
         >
-          Request scan
+          Scan now
         </RowButton>
       ),
     },
@@ -449,7 +476,8 @@ function ModulesPanel({
       title="Modules & scan controls"
       subtitle={
         org.canScan
-          ? 'Scanning enabled. Requests cover the verified identifiers of this organization; the scan engine connects in Phase E.'
+          ? (notice ??
+            'Scanning enabled. Scans cover the verified identifiers of this organization; modules set to Auto are scanned daily.')
           : org.scanningEnabled
             ? 'Scans are blocked: the organization is suspended or the subscription is paused, expired or not started.'
             : 'Scanning is paused for this organization.'

@@ -11,15 +11,22 @@ using SolvoSky.Easm.Application.Catalog;
 using SolvoSky.Easm.Application.Common.Caching;
 using SolvoSky.Easm.Application.Common.Security;
 using SolvoSky.Easm.Application.Common.Time;
+using SolvoSky.Easm.Application.Findings;
 using SolvoSky.Easm.Application.Identity;
 using SolvoSky.Easm.Application.Notifications;
+using SolvoSky.Easm.Application.Scanning;
 using SolvoSky.Easm.Application.Workspace;
 using SolvoSky.Easm.Infrastructure.Admin;
 using SolvoSky.Easm.Infrastructure.Caching;
 using SolvoSky.Easm.Infrastructure.Catalog;
+using SolvoSky.Easm.Infrastructure.Findings;
 using SolvoSky.Easm.Infrastructure.Identity;
 using SolvoSky.Easm.Infrastructure.Notifications;
 using SolvoSky.Easm.Infrastructure.Persistence;
+using SolvoSky.Easm.Infrastructure.Scanning;
+using SolvoSky.Easm.Infrastructure.Scanning.Discovery;
+using SolvoSky.Easm.Infrastructure.Scanning.Dns;
+using SolvoSky.Easm.Infrastructure.Scanning.Whois;
 using SolvoSky.Easm.Infrastructure.Security;
 using SolvoSky.Easm.Infrastructure.Time;
 using SolvoSky.Easm.Infrastructure.Workspace;
@@ -50,6 +57,57 @@ public static class DependencyInjection
         AddIdentity(services, configuration);
         AddEmail(services);
 
+        // Queueing scans is available everywhere (CPanel, onboarding); running them only in the Worker (AddScanEngine).
+        services.AddOptions<ScanningOptions>();
+        services.AddScoped<IScanQueue, ScanQueue>();
+        services.AddScoped<IScanAdministration, ScanAdministration>();
+        services.AddScoped<IFindingQueries, FindingQueries>();
+        services.AddScoped<IFindingStore, FindingStore>();
+
+        return services;
+    }
+
+    /// <summary>
+    /// Scan engine for the Worker host (never the API): data-source HTTP clients behind the public-address guard,
+    /// DNS verification, WHOIS/RDAP, the module scanners and the job runner. The host must register
+    /// <see cref="JobOrganizationContext"/> as <c>ICurrentOrganization</c> and bind <see cref="ScanningOptions"/>.
+    /// </summary>
+    public static IServiceCollection AddScanEngine(this IServiceCollection services)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+
+        foreach (var (name, timeout) in new[]
+        {
+            (DohClient.HttpClientName, TimeSpan.FromSeconds(15)),
+            (CrtShSource.HttpClientName, TimeSpan.FromMinutes(3)),
+            (CertSpotterSource.HttpClientName, TimeSpan.FromMinutes(1)),
+            (TextSubdomainSource.HttpClientName, TimeSpan.FromSeconds(90)),
+            (WhoisLookup.HttpClientName, TimeSpan.FromMinutes(1)),
+        })
+        {
+            services.AddHttpClient(name, (serviceProvider, client) =>
+                {
+                    client.Timeout = timeout;
+                    client.DefaultRequestHeaders.UserAgent.ParseAdd(
+                        serviceProvider.GetRequiredService<Microsoft.Extensions.Options.IOptions<ScanningOptions>>().Value.SafeUserAgent);
+                })
+                .ConfigurePrimaryHttpMessageHandler(OutboundSafety.CreatePublicHttpsHandler);
+        }
+
+        services.AddSingleton<IDnsOverHttps, DohClient>();
+        services.AddSingleton<IWhoisLookup, WhoisLookup>();
+        services.AddScoped<ISubdomainSource, CrtShSource>();
+        services.AddScoped<ISubdomainSource, CertSpotterSource>();
+        services.AddScoped<ISubdomainSource, HackerTargetSource>();
+        services.AddScoped<ISubdomainSource, AlienVaultSource>();
+        services.AddScoped<ISubdomainSource, AnubisSource>();
+        services.AddScoped<ISubdomainSource, WaybackSource>();
+        services.AddScoped<ISubdomainSource, UrlscanSource>();
+        services.AddScoped<FindingWriter>();
+        services.AddScoped<IModuleScanner, SubdomainMapperScanner>();
+        services.AddScoped<IModuleScanner, WhoisWatchGuardScanner>();
+        services.AddScoped<IScanJobProcessor, ScanJobRunner>();
+        services.AddScoped<AutoScanScheduler>();
         return services;
     }
 

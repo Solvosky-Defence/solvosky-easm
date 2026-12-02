@@ -131,6 +131,10 @@ export const router = createBrowserRouter([
           import('../pages/admin/ModulePages').then((m) => ({ Component: m.ActivityPage })),
       },
       {
+        path: 'scans',
+        lazy: () => import('../pages/admin/ScansPage').then((m) => ({ Component: m.ScansPage })),
+      },
+      {
         path: ':section',
         lazy: () =>
           import('../pages/admin/AdminPages').then((m) => ({ Component: m.AdminSectionPage })),

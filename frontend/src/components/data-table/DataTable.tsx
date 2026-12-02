@@ -3,7 +3,8 @@ import { useState } from 'react'
 import type { ReactNode } from 'react'
 import { cn } from '../../lib/cn'
 import { nextSort } from '../../lib/table-params'
-import { EmptyState, ErrorState, LoadingState } from '../feedback/States'
+import { EmptyState, ErrorState } from '../feedback/States'
+import { SkeletonRows, SkeletonStatusRow } from '../ui/Skeleton'
 import { Pagination } from './Pagination'
 
 export interface Column<T> {
@@ -133,7 +134,17 @@ export function DataTable<T>({
               ))}
             </tr>
           </thead>
-          <tbody className="divide-y divide-border/60">
+          <tbody className="divide-y divide-border/60" aria-busy={isLoading}>
+            {isLoading && (
+              <>
+                <SkeletonStatusRow columns={visibleColumns.length} />
+                <SkeletonRows
+                  columns={visibleColumns.length}
+                  rows={Math.min(pageSize, 8)}
+                  cellClassName="px-4 py-3"
+                />
+              </>
+            )}
             {!isLoading &&
               !error &&
               rows?.map((row) => (
@@ -149,7 +160,6 @@ export function DataTable<T>({
         </table>
       </div>
 
-      {isLoading && <LoadingState />}
       {!isLoading && error !== undefined && error !== null && (
         <ErrorState error={error} onRetry={onRetry} />
       )}

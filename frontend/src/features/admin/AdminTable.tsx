@@ -1,7 +1,8 @@
 import { ChevronLeft, ChevronRight, Eye, Filter, Search } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
-import { EmptyState, ErrorState, LoadingState } from '../../components/feedback/States'
+import { EmptyState, ErrorState } from '../../components/feedback/States'
+import { SkeletonRows, SkeletonStatusRow } from '../../components/ui/Skeleton'
 import { IconPopover } from '../../components/ui/Popover'
 import { cn } from '../../lib/cn'
 import { IconButton } from './ui'
@@ -143,6 +144,8 @@ export function AdminTable<T>({
   }
 
   const hasData = (rows?.length ?? 0) > 0
+  // First load: placeholder rows under the real header. Refetching keeps the old rows (dimmed) instead.
+  const firstLoad = isLoading && !hasData
   const filtering = query.trim().length > 0 || activeFilters > 0
 
   return (
@@ -246,11 +249,15 @@ export function AdminTable<T>({
 
         {error && !hasData ? (
           <ErrorState error={error} onRetry={onRetry} />
-        ) : isLoading && !hasData ? (
-          <LoadingState />
         ) : (
           <>
-            <div className={cn('overflow-x-auto transition-opacity', isLoading && 'opacity-60')}>
+            <div
+              className={cn(
+                'overflow-x-auto transition-opacity',
+                isLoading && !firstLoad && 'opacity-60',
+              )}
+              aria-busy={isLoading}
+            >
               <table className="w-full text-[13px]" style={{ minWidth }}>
                 <thead className="border-b border-border bg-surface-2 text-[11px] uppercase tracking-wider text-muted-foreground">
                   <tr>
@@ -271,6 +278,15 @@ export function AdminTable<T>({
                   </tr>
                 </thead>
                 <tbody>
+                  {firstLoad && (
+                    <>
+                      <SkeletonStatusRow columns={visible.length + (serial ? 1 : 0)} />
+                      <SkeletonRows
+                        columns={visible.length + (serial ? 1 : 0)}
+                        rows={Math.min(size, 8)}
+                      />
+                    </>
+                  )}
                   {pageRows.map((row, i) => (
                     <tr
                       key={rowKey(row)}
@@ -292,7 +308,7 @@ export function AdminTable<T>({
               </table>
             </div>
 
-            {pageRows.length === 0 && (
+            {!firstLoad && pageRows.length === 0 && (
               <EmptyState
                 title={filtering ? 'No matching records' : emptyTitle}
                 description={

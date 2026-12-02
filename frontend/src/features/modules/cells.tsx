@@ -1,7 +1,7 @@
-import { Check, Eye, Lock, MessageSquare, ShieldOff, X } from 'lucide-react'
+import { Check, ExternalLink, Eye, Lock, MessageSquare, ShieldOff, X } from 'lucide-react'
 import { Badge, severityTone } from '../../components/ui/Badge'
 import { cn } from '../../lib/cn'
-import { asText } from './text'
+import { asText, hostLink } from './text'
 import { FINDING_STATUSES } from './types'
 import type { CellKind, FindingStatus, ResultRow } from './types'
 
@@ -136,8 +136,27 @@ export function Cell({
         return <span className="font-mono text-[11px]">{text}</span>
       case 'monoStrong':
         return <span className="font-mono text-[11px] font-bold">{text}</span>
-      case 'domain':
-        return <span className="font-mono text-[11px] font-semibold text-primary">{text}</span>
+      case 'domain': {
+        const href = hostLink(text)
+        return href ? (
+          <a
+            href={href}
+            target="_blank"
+            rel="noopener noreferrer nofollow"
+            title={`Open ${href} in a new tab`}
+            aria-label={`${text} (opens in a new tab)`}
+            className="group inline-flex items-center gap-1 font-mono text-[11px] font-semibold text-primary hover:underline"
+          >
+            {text}
+            <ExternalLink
+              className="size-3 shrink-0 opacity-0 transition-opacity group-hover:opacity-70 group-focus-visible:opacity-70"
+              aria-hidden="true"
+            />
+          </a>
+        ) : (
+          <span className="font-mono text-[11px] font-semibold text-primary">{text}</span>
+        )
+      }
       case 'muted':
         return <span className="text-muted-foreground">{text}</span>
       case 'longText': {

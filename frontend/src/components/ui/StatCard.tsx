@@ -2,10 +2,11 @@ import type { ReactNode } from 'react'
 import { accentClasses } from '../../config/module-icons'
 import type { Accent } from '../../config/module-icons'
 import { cn } from '../../lib/cn'
+import { Skeleton } from './Skeleton'
 
 /**
  * Summary number card (module pages, dashboard). Pass `value={undefined}` while no data exists –
- * it shows a dash instead of a made-up number.
+ * it shows a dash instead of a made-up number. `loading` shows a placeholder while the number is fetched.
  */
 export function StatCard({
   label,
@@ -13,12 +14,14 @@ export function StatCard({
   description,
   accent = 'primary',
   icon,
+  loading = false,
 }: {
   label: string
   value: number | string | undefined
   description?: ReactNode
   accent?: Accent
   icon?: ReactNode
+  loading?: boolean
 }) {
   const colors = accentClasses[accent]
   const shown =
@@ -32,7 +35,14 @@ export function StatCard({
         </p>
         {icon && <span className={cn('shrink-0', colors.text)}>{icon}</span>}
       </div>
-      <p className="font-display text-3xl font-bold tabular-nums">{shown}</p>
+      {loading ? (
+        <span role="status" className="flex h-9 items-center">
+          <span className="sr-only">Loading {label}…</span>
+          <Skeleton className="h-7 w-20" />
+        </span>
+      ) : (
+        <p className="font-display text-3xl font-bold tabular-nums">{shown}</p>
+      )}
       {description && <p className="text-xs text-muted-foreground">{description}</p>}
     </div>
   )

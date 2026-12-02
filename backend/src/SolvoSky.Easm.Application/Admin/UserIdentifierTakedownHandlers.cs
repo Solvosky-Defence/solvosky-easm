@@ -277,7 +277,8 @@ public sealed class ReviewIdentifierRequestValidator : AbstractValidator<ReviewI
     }
 }
 
-public sealed class AddIdentifiersHandler(IAdminStore store, AdminContext context)
+/// <summary>Adds identifiers to an organisation: verified automatically and scanned at once (see <see cref="IdentifierOnboarding"/>).</summary>
+public sealed class AddIdentifiersHandler(IAdminStore store, AdminContext context, IdentifierOnboarding onboarding)
 {
     public async Task<AddIdentifiersResult> HandleAsync(Guid organizationId, AddIdentifiersRequest request, CancellationToken cancellationToken)
     {
@@ -287,24 +288,28 @@ public sealed class AddIdentifiersHandler(IAdminStore store, AdminContext contex
         var existing = await store.GetIdentifierKeysAsync(organizationId, cancellationToken);
         var items = await OrganizationChecks.IdentifiersAsync(store, request.Items, existing, organization.IdentifierAllowance - usage.Identifiers, cancellationToken);
 
-        foreach (var (typeCode, value) in items)
-        {
-            store.Add(Identifier.Submit(organizationId, typeCode, value));
-        }
+        var added = await onboarding.AddAsync(organizationId, items, cancellationToken);
 
         context.Audit(
             organizationId,
             "identifier.added",
-            items.Count == 1 ? $"Identifier added: {items[0].Value} · {organization.Name}" : $"{items.Count} identifiers added · {organization.Name}",
+            (items.Count == 1 ? $"Identifier added: {items[0].Value} · {organization.Name}" : $"{items.Count} identifiers added · {organization.Name}")
+                + $" ({IdentifierOnboarding.Describe(added)})",
             "organization",
             organizationId);
         await store.SaveChangesAsync(cancellationToken);
+
+        await onboarding.QueueFirstScansAsync(organization, added, cancellationToken);
         return new AddIdentifiersResult(items.Count);
     }
 }
 
-/// <summary>Manual ownership verification (SRS FR-ADM-IDN-02/03): approve with an optional note, reject with a reason.</summary>
-public sealed class ReviewIdentifierHandler(IAdminStore store, AdminContext context)
+/// <summary>
+/// Manual ownership review (SRS FR-ADM-IDN-02/03), now only needed for identifiers held because another
+/// organisation has the same value, or to reject one: approve with an optional note, reject with a reason.
+/// Approving queues the first scans like adding does.
+/// </summary>
+public sealed class ReviewIdentifierHandler(IAdminStore store, AdminContext context, IdentifierOnboarding onboarding)
 {
     public async Task HandleAsync(Guid id, ReviewIdentifierRequest request, CancellationToken cancellationToken)
     {
@@ -326,6 +331,12 @@ public sealed class ReviewIdentifierHandler(IAdminStore store, AdminContext cont
             "identifier",
             identifier.Id);
         await store.SaveChangesAsync(cancellationToken);
+
+        if (request.Approve)
+        {
+            var organization = await OrganizationChecks.LoadAsync(store, identifier.OrganizationId, cancellationToken);
+            await onboarding.QueueFirstScansAsync(organization, [identifier], cancellationToken);
+        }
     }
 }
 

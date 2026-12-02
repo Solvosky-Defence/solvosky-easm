@@ -4,7 +4,13 @@
 https://github.com/Solvosky-Defence/solvosky-easm
 
 ## Current phase
-**Phase B – Identity & tenancy**, branch `feature/b-identity` (see `docs/plan/DEVELOPMENT-PLAN.md` §4). Phase A close-out items under "Next tasks" are still open.
+**AssetScope (scan foundation + first module)** on top of Phase B/C/D work (see `docs/plan/DEVELOPMENT-PLAN.md` §4 and docs/scanning.md). Phase A close-out items under "Next tasks" are still open.
+
+### To do on the dev machine for AssetScope (not possible from the remote session: no .NET SDK / Docker there)
+1. `cd backend; dotnet ef migrations add AssetScopeScanning --project src/SolvoSky.Easm.Infrastructure --startup-project src/SolvoSky.Easm.Api --output-dir Persistence/Migrations` – check it creates the six tables, the `finding_reference_seq` sequence and the two platform settings; it must sort **before** `20261231000000_AppendOnlyFindingEvents`
+2. `dotnet build -c Release`, `dotnet format --verify-no-changes`, `dotnet test` (Docker running for the integration tests)
+3. `.\scripts\db-update.ps1`, then run API + Worker and verify a domain to see the first scan (docs/scanning.md)
+4. Frontend: `npm run lint`, `npm run format:check`, `npm run build`, `npm test`
 
 ## Completed
 - Laptop software installed and verified (PowerShell 7.7, Git, .NET 10 SDK, Node 26 LTS, VS Code, Visual Studio 2026, Postman, WSL 2, Docker)
@@ -39,7 +45,7 @@ https://github.com/Solvosky-Defence/solvosky-easm
   - React Router (lazy routes) for /login, /app (workspace), /admin (Super Admin Panel); TanStack Query; Axios API client with correlation IDs and one error type (ApiError)
   - SolvoSky Defender brand (black + red, Inter, real logo) with Threat360 page layout; dark default, light/system theme
   - Workspace sidebar from GET /api/v1/catalog/modules (dynamic), collapsible, one module open at a time
-  - Module pages: summary cards, charts (dependency-free SVG), results table with fixed formatting per column kind, details drawer; development-only "Sample data" design preview (never in production builds)
+  - Module pages: summary cards, charts (dependency-free SVG), results table with fixed formatting per column kind, details drawer; all values come from scan results (the "Sample data" preview was removed on 2026-12-02)
   - Reusable server-side DataTable (sort, paging, column visibility) with table state in the URL (validated)
   - Vitest tests: API errors, table params, dates, DataTable (incl. untrusted text rendered as text)
 
@@ -115,6 +121,20 @@ https://github.com/Solvosky-Defence/solvosky-easm
   - Customer accounts only (Super Admins: operator); recovery codes still work as before
   - Accepted risk: someone with both the password and the e-mail inbox can replace the authenticator (mitigated by the notice e-mail and limits)
   - Tests: `LostAuthenticatorTests` (integration), `EmailOtpTests`, `UserMfaResetTests`, `MfaResetEmailTests`
+
+- **AssetScope – first module with real data** (2026-12-01, uncommitted; needs migration `AssetScopeScanning` + build/test on the dev machine) – docs/scanning.md, ADR 0006, `docs/security/THREAT-MODEL-SCANNING.md`:
+  - Decisions (2026-12-01): native C# scanners instead of subfinder/dnsx/httpx containers; own PostgreSQL scan queue instead of Hangfire; Auto scans daily for both sub-modules; Onboarding scan when a domain is verified
+  - Tables: `scanning.scans`, `scanning.scan_steps`, `results.assets`, `results.whois_records`, `results.findings`, `results.finding_events` (append-only: interceptor + trigger, migration `AppendOnlyFindingEvents`); platform settings `scanning.enabled` (kill switch), `scanning.daily-manual-limit`
+  - Scan engine (Worker): `ScanProcessingService` (claims with SKIP LOCKED, lease + heartbeat, up to `Scanning:MaxParallelScans`), `AutoScanService` (daily Auto scans), pre-checks again at run time; Subdomain Mapper (CT logs + MX/NS → wildcard check → proof on two DoH resolvers → light probe 80/443 → rules → New/Active/Inactive, auto-resolve after 2 misses) and WHOIS WatchGuard (RDAP, port-43 fallback, 12 h reuse, change/expiry/lock/privacy rules)
+  - CPanel API: `POST /admin/organizations/{id}/scans` (202 / 422 with reason), `GET /admin/scans`, `GET /admin/scans/{id}`, `POST /admin/scans/{id}/cancel`, `GET /admin/scanning`, `PUT /admin/scanning/kill-switch`; the old `…/scan-requests` route now queues too; scan rate limit; verifying a domain queues the Onboarding scan
+  - Workspace API (generic `{module}/{sub}`): findings list (paging, sort, search, status/severity/state/expiry band), summary (always fresh, not cached), detail with evidence, events, status change, comments, CSV export (formula-safe, export rate limit), `GET /scans`
+  - Frontend: module pages on live data (server-side table, cards/charts from the summary, evidence in the details drawer, history/comments, status changes, Export CSV, "Last scanned"); the sample-data toggle and generator were removed (2026-12-02), so every module shows only real scan data; CPanel Scans page (list, steps, cancel, kill switch) and Scans + Scan now on the organization's Modules tab
+  - Tests: unit `AssetScopeRulesTests`, `FindingLifecycleTests`, `AdminHandlerTests` (Scan now, onboarding); integration `AssetScopeApiTests` (isolation, triage, summary/detail/export, scan controls, kill switch); frontend `findings-api.test.tsx`
+
+- **Automatic identifier verification + first scans** (2026-12-02, no migration): identifiers added in the CPanel (new organization or later) are verified automatically (`IdentifierOnboarding`; the Super Admin who added them is the reviewer); a value another organization already has stays Pending with a note for a manual ownership check; right after saving, every scannable module in the plan gets its first (Onboarding) scan; the Worker (every 5 min) queues first scans that could not start then (future start date, scanning paused, module added later). Manual Verify/Reject and Scan now still work. Tests: `AdminHandlerTests` (auto-verify, shared value, cannot scan yet), `AssetScopeApiTests.NewOrganisation_IsScannedAutomatically_*`, `AnotherOrganisationsDomain_*`
+- **Scanning fixes from the first real runs** (2026-12-02): scan progress saves no longer fail after the 1-minute lease heartbeat (concurrency token refreshed, `ScanJobSaving`); identifiers that are hosts below a registered domain are scanned properly (the identifier itself is a Subdomain Mapper row; WHOIS walks up to the registered domain); overlapping identifiers share one asset per host; Cert Spotter 429 is retried; Worker log file `logs/worker-*.log` (HttpClient noise off); CPanel warns when scans wait > 2 min (no Worker) and shows "Retrying"; identifiers of deleted organisations no longer block automatic verification
+- **Alert IDs per organisation** (2026-12-02, needs migration `PerOrganizationAlertIds` + data migration `20261230000000_RenumberAlertIdsPerOrganization`): format `AS-SD-2612-0001` (prefix, yyMM of first detection in IST, number per organisation and sub-module from `results.finding_counters`); unique index now (organization_id, reference); global sequence `finding_reference_seq` removed; existing findings renumbered once
+- **Skeleton loaders everywhere** (2026-12-01, frontend only): `components/ui/Skeleton.tsx` (shimmer, stops with reduced motion, one screen-reader "Loading…" per group); used by every CPanel table (`AdminTable`), `DataTable`, module tables, stat cards, charts, the module page, workspace dashboard, CPanel overview (cards + activity), organization detail, sidebar module menu, session check (app shell), evidence drawer, scan steps and the module picker; tests `Skeleton.test.tsx`
 
 ## Next tasks (close Phase A → M1)
 1. Generate + apply migration `CatalogColumnDefinitions`; `dotnet build -c Release`, `dotnet test`, `dotnet format`
