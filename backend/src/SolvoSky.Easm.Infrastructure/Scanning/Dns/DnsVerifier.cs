@@ -94,6 +94,34 @@ internal sealed record Resolution(ResolutionKind Kind, IReadOnlyList<IPAddress> 
     public static readonly Resolution NotFound = new(ResolutionKind.NotFound, [], []);
 }
 
+internal enum RecordLookupKind
+{
+    /// <summary>Both resolvers returned the same record(s).</summary>
+    Found,
+
+    /// <summary>Both resolvers agree there is no such record (name missing or no record of the type).</summary>
+    NoRecord,
+
+    /// <summary>Errors or disagreement: nothing may be concluded.</summary>
+    Unconfirmed,
+}
+
+/// <summary>TXT records both resolvers agree on, and the CNAME chain that led to them (e.g. a DKIM key hosted elsewhere).</summary>
+internal sealed record TextLookup(RecordLookupKind Kind, IReadOnlyList<string> Records, IReadOnlyList<string> CnameChain)
+{
+    public static readonly TextLookup Unconfirmed = new(RecordLookupKind.Unconfirmed, [], []);
+    public static readonly TextLookup NoRecord = new(RecordLookupKind.NoRecord, [], []);
+}
+
+/// <summary>An MX host and its preference; <see cref="DohParser.NullMx"/> means the domain accepts no email.</summary>
+internal sealed record MxHost(string Host, int Preference);
+
+internal sealed record MxLookup(RecordLookupKind Kind, IReadOnlyList<MxHost> Hosts)
+{
+    public static readonly MxLookup Unconfirmed = new(RecordLookupKind.Unconfirmed, []);
+    public static readonly MxLookup NoRecord = new(RecordLookupKind.NoRecord, []);
+}
+
 /// <summary>
 /// Proof rule for every name the scanner stores: the name must be confirmed by BOTH independent resolvers.
 /// Any error or disagreement gives <see cref="ResolutionKind.Unconfirmed"/>, which is never stored as a new asset and
@@ -172,6 +200,49 @@ internal sealed class DnsVerifier(IDnsOverHttps doh, Pacer pacer)
         }
 
         return Resolution.Unconfirmed;
+    }
+
+    /// <summary>TXT records of a name that BOTH resolvers return (CNAMEs are followed by the resolvers).</summary>
+    public async Task<TextLookup> LookupTextAsync(string name, CancellationToken cancellationToken)
+    {
+        var (first, second) = await QueryBothAsync(name, DnsRecordType.TXT, cancellationToken).ConfigureAwait(false);
+        if (first.Outcome == DnsOutcome.Error || second.Outcome == DnsOutcome.Error || first.Outcome != second.Outcome)
+        {
+            return TextLookup.Unconfirmed;
+        }
+
+        var a = first.Answers.Where(x => x.Type == DnsRecordType.TXT).Select(x => x.Data).ToList();
+        var b = second.Answers.Where(x => x.Type == DnsRecordType.TXT).Select(x => x.Data).ToHashSet(StringComparer.Ordinal);
+        var agreed = a.Where(b.Contains).Distinct(StringComparer.Ordinal).ToList();
+        if (agreed.Count == 0)
+        {
+            return a.Count == 0 && b.Count == 0 ? TextLookup.NoRecord : TextLookup.Unconfirmed;
+        }
+
+        var chain = DohParser.CnameChain(name, first.Answers);
+        return new TextLookup(RecordLookupKind.Found, agreed, chain);
+    }
+
+    /// <summary>MX hosts (with preference) that BOTH resolvers return, most preferred first.</summary>
+    public async Task<MxLookup> LookupMxAsync(string domain, CancellationToken cancellationToken)
+    {
+        var (first, second) = await QueryBothAsync(domain, DnsRecordType.MX, cancellationToken).ConfigureAwait(false);
+        if (first.Outcome == DnsOutcome.Error || second.Outcome == DnsOutcome.Error || first.Outcome != second.Outcome)
+        {
+            return MxLookup.Unconfirmed;
+        }
+
+        static IEnumerable<MxHost> Hosts(DnsResponse r) =>
+            r.Answers.Where(x => x.Type == DnsRecordType.MX).Select(x => new MxHost(x.Data, x.Preference ?? 0));
+
+        var b = Hosts(second).ToHashSet();
+        var agreed = Hosts(first).Where(b.Contains).Distinct().OrderBy(h => h.Preference).ThenBy(h => h.Host, StringComparer.Ordinal).ToList();
+        if (agreed.Count == 0)
+        {
+            return Hosts(first).Any() || b.Count > 0 ? MxLookup.Unconfirmed : MxLookup.NoRecord;
+        }
+
+        return new MxLookup(RecordLookupKind.Found, agreed);
     }
 
     private async Task<(DnsResponse First, DnsResponse Second)> QueryBothAsync(string name, DnsRecordType type, CancellationToken cancellationToken)

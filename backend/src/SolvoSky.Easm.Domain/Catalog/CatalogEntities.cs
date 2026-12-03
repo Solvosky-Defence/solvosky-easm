@@ -96,6 +96,9 @@ public enum ColumnKind
 
     /// <summary>A date with the remaining days on a second line (e.g. domain expiry). Added last: stored as text.</summary>
     Expiry,
+
+    /// <summary>Result of one check as a coloured pill (e.g. SPF "Hard fail"); the tone comes with the row data.</summary>
+    Check,
 }
 
 /// <summary>

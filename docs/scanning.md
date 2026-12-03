@@ -68,6 +68,8 @@ free Cert Spotter key and store it: `dotnet user-secrets set "Scanning:CertSpott
 | `ProbeHttp` | `true` | light probe of ports 80 and 443 |
 | `CommonNames` | `true` | also try ~570 common host names (vpn, mail, uat, api …) through DoH |
 | `HistoryRetentionDays` | 365 | 30–3650; change history and scan links older than this are deleted daily |
+| `SmtpStartTlsTest` | `true` | Email Security › Mail Security: EHLO / STARTTLS / QUIT on port 25 of up to 3 MX hosts (never sends mail); `false` when the Worker's network blocks port 25 |
+| `SmtpHeloName` | `scanner.solvosky.in` | host name used in EHLO (must be a valid host name) |
 | `GeoLocation` / `GeoLookupsPerRun` | `true` / 60 | IP location lookups for the Global Threat Map (Worker, every 15 min, 1 per second) |
 | `GeoApiKey` | – | optional ipapi.co key for production volume; **user-secrets / secret store only** |
 | `AutoScanIntervalHours` | 24 | 6–168 |
@@ -116,6 +118,20 @@ Typical time: 1–3 minutes per domain with a few hundred subdomains; much longe
 Cert Spotter rate-limits (set `CertSpotterApiKey`).
 
 Platform settings (database, CPanel → Scans): `scanning.enabled` (kill switch) and `scanning.daily-manual-limit`.
+
+## Email Security (module code `mailshield`)
+One finding per verified domain and sub-module, on a `MailDomain` asset; DNS answers need both resolvers to agree,
+otherwise the previous result is kept (step `dns_unconfirmed`).
+
+| Sub-module | Checks | Severity |
+|---|---|---|
+| Email Spoofing (`ES-SP`) | SPF (include/redirect chain, 10-lookup limit, all policy), DMARC (p, pct, sp, rua), DKIM keys at 34 common selectors (key size, revoked, test mode) | Spoofable without SPF Critical · Spoofable High · Partial protection Medium · Spoof-protected Low |
+| Mail Security (`ES-MS`) | MX (incl. null MX), MTA-STS record + policy file over HTTPS, TLS-RPT, light STARTTLS test | STARTTLS not offered High · invalid certificate, policy error or no MX Medium · else Low |
+| BIMI Records (`ES-BI`) | `default._bimi` record, SVG Tiny PS logo (≤ 1 MB, never rendered), mark certificate (PEM, BIMI EKU, expiry), DMARC enforcement | broken setup Medium · else Low |
+
+The scanners store table values and the detail cards in the finding evidence; clicking a row opens the cards
+(`GET /findings/{id}/history` → `evidence.checks`). Files (MTA-STS policy, logo, certificate) are fetched only over
+HTTPS on port 443 from public addresses, without redirects, with size limits.
 
 ## API
 Customer workspace (permission in brackets):

@@ -330,6 +330,8 @@ export function Cell({
           </span>
         )
       }
+      case 'check':
+        return <CheckPill text={text} tone={asText(row[`${field}Tone`])} />
       case 'record':
         return (
           <code
@@ -376,4 +378,26 @@ export function Cell({
         return <span>{text}</span>
     }
   }
+}
+
+const checkToneClass: Record<string, string> = {
+  good: 'border-emerald/30 bg-emerald/10 text-emerald',
+  warn: 'border-amber/30 bg-amber/10 text-amber',
+  bad: 'border-critical/30 bg-critical/10 text-critical',
+  neutral: 'border-border bg-surface-2 text-muted-foreground',
+}
+
+/** Result of one check (SPF "Hard fail", MTA-STS "None" …) as a coloured pill. */
+export function CheckPill({ text, tone }: { text: string; tone: string }) {
+  return (
+    <span
+      className={cn(
+        'inline-block max-w-[16rem] truncate whitespace-nowrap rounded-full border px-2 py-0.5 align-middle text-[11px] font-semibold',
+        checkToneClass[tone] ?? checkToneClass.neutral,
+      )}
+      title={text}
+    >
+      {text || '—'}
+    </span>
+  )
 }

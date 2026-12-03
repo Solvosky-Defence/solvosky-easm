@@ -328,42 +328,8 @@ export const moduleViews: Record<string, ModuleViewSpec> = {
     },
   },
 
-  // ───────────────────────────── MailShield ─────────────────────────────
-  ...mailRecordViews(),
-  'mailshield/mail-server-health': {
-    idPrefix: 'MS-MX',
-    kpis: [
-      distinct('Mail servers', 'server', 'MX hosts checked'),
-      total('Findings', 'Configuration issues'),
-      where('Open relay', 'issueType', 'Open relay', 'critical', 'Anyone can send through it'),
-      where('Weak TLS', 'issueType', 'Weak TLS', 'high', 'Old protocols or ciphers'),
-    ],
-    charts: [
-      {
-        title: 'Issues by type',
-        subtitle: 'Mail server findings',
-        kind: 'bar',
-        groupBy: 'issueType',
-      },
-      bySeverity('Mail server findings by severity'),
-    ],
-    table: {
-      title: 'Mail Server Health',
-      subtitle: 'MX hosts, TLS support and relay configuration',
-      searchPlaceholder: 'Search servers…',
-      columns: [
-        alertId,
-        col('domain', 'Domain', 'domain'),
-        col('server', 'Mail server', 'mono'),
-        col('issueType', 'Issue', 'text'),
-        status,
-        severity(),
-        detected(),
-        actions,
-      ],
-    },
-  },
-
+  // ─────────────────────── Email Security (code "mailshield") ───────────────────────
+  ...emailSecurityViews(),
   // ───────────────────────────── InfraSight ─────────────────────────────
   'infrasight/tech-stack': {
     idPrefix: 'IS-TS',
@@ -758,47 +724,138 @@ export const moduleViews: Record<string, ModuleViewSpec> = {
   ...leakViews(),
 }
 
-function mailRecordViews(): Record<string, ModuleViewSpec> {
-  const make = (key: string, record: string, prefix: string): [string, ModuleViewSpec] => [
-    `mailshield/${key}`,
-    {
-      idPrefix: prefix,
+/**
+ * Email Security sub-pages (template: Email Spoofing / Mail Security / BIMI Records). The cells come from the
+ * scan evidence; a "check" cell is a pill coloured by the row's `<key>Tone` value. Clicking a row opens the
+ * DNS evidence cards under it (EmailSecurityDetails).
+ */
+function emailSecurityViews(): Record<string, ModuleViewSpec> {
+  const check = (key: string, header: string): ColumnSpec => ({
+    ...col(key, header, 'check'),
+    sortable: false,
+  })
+  const domain: ColumnSpec = { ...col('domain', 'Domain', 'domain'), subKey: 'summary' }
+  const statusChart = (title: string, subtitle: string) => ({
+    title,
+    subtitle,
+    kind: 'donut' as const,
+    groupBy: 'summary',
+  })
+  return {
+    'mailshield/email-spoofing': {
+      idPrefix: 'ES-SP',
       kpis: [
-        distinct('Monitored domains', 'domain', 'Email sending domains'),
-        where(`Valid ${record}`, 'recordState', 'Valid', 'emerald', 'Strict enforcement'),
-        where('Issues', 'recordState', 'Issues', 'amber', 'Needs tuning'),
-        where('Missing / invalid', 'recordState', 'Invalid', 'critical', 'Spoofing risk'),
+        total('Domains monitored', 'Verified domains checked'),
+        where('Spoofable', 'summary', 'Spoofable', 'critical', 'No DMARC enforcement'),
+        where('Spoof-protected', 'summary', 'Spoof-protected', 'emerald', 'DMARC and SPF enforce'),
+        where(
+          'Partial protection',
+          'summary',
+          'Partial protection',
+          'amber',
+          'DMARC or SPF needs work',
+        ),
       ],
       charts: [
-        {
-          title: `${record} Health`,
-          subtitle: 'Record state across sending domains',
-          kind: 'donut',
-          groupBy: 'recordState',
-        },
-        bySeverity(`${record} findings by severity`),
+        statusChart('Spoofing Status', 'Protection across monitored domains'),
+        timeline('Activity Timeline', 'Domains first checked per day'),
       ],
       table: {
-        title: `${record} Record Status`,
-        subtitle: 'Current published value, triage status and the value that should be published',
-        searchPlaceholder: 'Search records…',
+        title: 'Email Spoofing',
+        subtitle: 'SPF, DMARC and DKIM of your verified domains – click a row for the DNS evidence',
+        searchPlaceholder: 'Search domain…',
         columns: [
           alertId,
-          col('domain', 'Domain', 'domain'),
+          domain,
+          check('spf', 'SPF'),
+          check('dmarc', 'DMARC'),
+          check('dkim', 'DKIM'),
           severity(),
           status,
-          col('record', `${record} record`, 'record'),
+          detected(),
           actions,
         ],
       },
     },
-  ]
-  return Object.fromEntries([
-    make('spf', 'SPF', 'MS-SPF'),
-    make('dkim', 'DKIM', 'MS-DKIM'),
-    make('dmarc', 'DMARC', 'MS-DMARC'),
-    make('dmarc-reports', 'DMARC', 'MS-DR'),
-  ])
+    'mailshield/mail-security': {
+      idPrefix: 'ES-MS',
+      kpis: [
+        total('Domains monitored', 'Verified domains checked'),
+        where('TLS enforced', 'summary', 'TLS enforced', 'emerald', 'MTA-STS in enforce mode'),
+        where(
+          'Opportunistic TLS',
+          'summary',
+          'Opportunistic TLS',
+          'amber',
+          'Senders may fall back to plain text',
+        ),
+        where(
+          'Unencrypted delivery',
+          'summary',
+          'Unencrypted delivery',
+          'critical',
+          'STARTTLS not offered',
+        ),
+      ],
+      charts: [
+        statusChart('Transport Security', 'Inbound mail protection across domains'),
+        timeline('Activity Timeline', 'Domains first checked per day'),
+      ],
+      table: {
+        title: 'Mail Security',
+        subtitle: 'MX, MTA-STS, TLS-RPT and STARTTLS – click a row for the DNS evidence',
+        searchPlaceholder: 'Search domain…',
+        columns: [
+          alertId,
+          domain,
+          check('mx', 'MX'),
+          check('mtaSts', 'MTA-STS'),
+          check('tlsRpt', 'TLS-RPT'),
+          check('starttls', 'STARTTLS'),
+          { ...col('issue', 'Issue', 'text', true), sortable: false },
+          severity(),
+          status,
+          detected(),
+          actions,
+        ],
+      },
+    },
+    'mailshield/bimi-records': {
+      idPrefix: 'ES-BI',
+      kpis: [
+        total('Domains monitored', 'Verified domains checked'),
+        where(
+          'BIMI ready',
+          'summary',
+          'BIMI ready',
+          'emerald',
+          'Record, logo and certificate valid',
+        ),
+        where('Needs fixes', 'summary', 'Needs fixes', 'amber', 'Published with problems'),
+        where('Not published', 'summary', 'Not published', 'cyan', 'No BIMI record'),
+      ],
+      charts: [
+        statusChart('BIMI Status', 'Brand indicators across domains'),
+        timeline('Activity Timeline', 'Domains first checked per day'),
+      ],
+      table: {
+        title: 'BIMI Records',
+        subtitle: 'Brand logo records and mark certificates – click a row for the details',
+        searchPlaceholder: 'Search domain…',
+        columns: [
+          alertId,
+          domain,
+          check('bimiVersion', 'BIMI version'),
+          { ...col('logo', 'Logo URL', 'mono', true), sortable: false },
+          { ...col('certificate', 'Certificate URL', 'mono', true), sortable: false },
+          severity(),
+          status,
+          detected(),
+          actions,
+        ],
+      },
+    },
+  }
 }
 
 function brandView(

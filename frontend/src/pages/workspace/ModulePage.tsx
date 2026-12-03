@@ -12,6 +12,7 @@ import { StatCard } from '../../components/ui/StatCard'
 import { moduleAccent, moduleIcon } from '../../config/module-icons'
 import { findModulePage, useModuleRegistry } from '../../features/catalog/api'
 import type { ColumnDefinition } from '../../features/catalog/api'
+import { EmailSecurityDetails } from '../../features/modules/EmailSecurityDetails'
 import { FindingDrawer } from '../../features/modules/FindingDrawer'
 import { FindingEvidence, FindingHistorySection } from '../../features/modules/FindingEvidence'
 import {
@@ -345,6 +346,14 @@ function ModuleView({
             onReveal={(row, field) => setDialog({ type: 'reveal', row, field })}
             onViewText={(heading, text) => setDialog({ type: 'text', title: heading, text })}
             loading={live && (findings.isPending || findings.isFetching)}
+            renderExpanded={
+              moduleKey === 'mailshield'
+                ? (row) =>
+                    row.findingId ? (
+                      <EmailSecurityDetails findingId={String(row.findingId)} />
+                    ) : null
+                : undefined
+            }
             emptyTitle="No results yet – they appear after the first scan of your verified identifiers"
             server={{
               total: findings.data?.totalCount ?? 0,
