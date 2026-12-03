@@ -1,7 +1,9 @@
 using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Http.Headers;
+using System.Net.Security;
 using System.Security.Authentication;
+using System.Security.Cryptography.X509Certificates;
 using System.Text;
 using System.Text.RegularExpressions;
 
@@ -10,7 +12,15 @@ using SolvoSky.Easm.Application.Common.Validation;
 namespace SolvoSky.Easm.Infrastructure.Scanning.Http;
 
 /// <summary>Result of a light HTTP check of one host. Error codes are fixed strings, never server text.</summary>
-internal sealed record ProbeResult(int? HttpStatus, int? HttpsStatus, bool? HttpsRedirect, string? Title, string? Server, string? Error);
+internal sealed record ProbeResult(
+    int? HttpStatus,
+    int? HttpsStatus,
+    bool? HttpsRedirect,
+    string? Title,
+    string? Server,
+    string? Error,
+    string? CertificateIssuer = null,
+    DateTimeOffset? CertificateExpiresAt = null);
 
 /// <summary>
 /// Light, read-only check of a proven host (SRS FR-AS-SD-05): one GET to http://host/ and one to https://host/,
@@ -31,6 +41,9 @@ internal sealed partial class SafeHttpProbe : IDisposable
     private static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(8);
 
     private readonly ConcurrentDictionary<string, IReadOnlyList<IPAddress>> pinned = new(StringComparer.Ordinal);
+
+    /// <summary>Issuer and expiry of the TLS certificate each host presented (read during the normal handshake).</summary>
+    private readonly ConcurrentDictionary<string, (string? Issuer, DateTimeOffset NotAfter)> certificates = new(StringComparer.Ordinal);
     private readonly HttpClient client;
     private readonly Pacer pacer;
 
@@ -53,6 +66,26 @@ internal sealed partial class SafeHttpProbe : IDisposable
                 return pinned.TryGetValue(host, out var addresses)
                     ? OutboundSafety.ConnectPublicAsync(context.DnsEndPoint, AllowedPorts, addresses, cancellationToken)
                     : throw new HttpRequestException(HttpRequestError.ConnectionError, "Host was not proven by the scanner.");
+            },
+            SslOptions = new SslClientAuthenticationOptions
+            {
+                // Validation is unchanged (only a valid chain is accepted); the callback just notes who issued the
+                // certificate, so the table can show "Issued by" even when the certificate is invalid.
+                RemoteCertificateValidationCallback = (sender, certificate, _, errors) =>
+                {
+                    var host = sender switch
+                    {
+                        HttpRequestMessage request => request.RequestUri?.Host,
+                        SslStream stream => stream.TargetHostName,
+                        _ => null,
+                    };
+                    if (host is not null && certificate is not null)
+                    {
+                        certificates[host.ToLowerInvariant()] = Describe(certificate);
+                    }
+
+                    return errors == SslPolicyErrors.None;
+                },
             },
         };
 
@@ -92,10 +125,19 @@ internal sealed partial class SafeHttpProbe : IDisposable
             };
 
             // Prefer what the HTTPS site says about itself; fall back to the HTTP answer.
+            certificates.TryGetValue(host, out var certificate);
             var title = https.Title ?? http.Title;
             var server = https.Server ?? http.Server;
             var error = https.Status is null && http.Status is null ? https.Error ?? http.Error : https.Status is null ? https.Error : null;
-            return new ProbeResult(http.Status, https.Status, redirect, title, server, error);
+            return new ProbeResult(
+                http.Status,
+                https.Status,
+                redirect,
+                title,
+                server,
+                error,
+                certificate.Issuer,
+                certificate.Issuer is null && certificate.NotAfter == default ? null : certificate.NotAfter);
         }
         finally
         {
@@ -178,6 +220,23 @@ internal sealed partial class SafeHttpProbe : IDisposable
 
     [GeneratedRegex("<title[^>]{0,200}>([^<]{0,1000})</title>", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 100)]
     private static partial Regex TitleRegex();
+
+    /// <summary>Issuer organisation (O=), else its common name, and the expiry date of a presented certificate.</summary>
+    internal static (string? Issuer, DateTimeOffset NotAfter) Describe(X509Certificate certificate)
+    {
+        using var copy = new X509Certificate2(certificate);
+        string? organisation = null;
+        foreach (var part in copy.IssuerName.EnumerateRelativeDistinguishedNames())
+        {
+            if (part.GetSingleElementType().Value == "2.5.4.10")
+            {
+                organisation = part.GetSingleElementValue();
+            }
+        }
+
+        var issuer = OutboundSafety.CleanText(organisation ?? copy.GetNameInfo(X509NameType.SimpleName, forIssuer: true), 100);
+        return (string.IsNullOrWhiteSpace(issuer) ? null : issuer, new DateTimeOffset(copy.NotAfter.ToUniversalTime()));
+    }
 
     private sealed record Answer(int? Status, Uri? Location, string? Title, string? Server, string? Error);
 }

@@ -5,6 +5,7 @@ using Microsoft.Extensions.Logging;
 
 using SolvoSky.Easm.Application.Admin;
 using SolvoSky.Easm.Application.Common.Time;
+using SolvoSky.Easm.Application.Common.Validation;
 using SolvoSky.Easm.Application.Scanning;
 using SolvoSky.Easm.Domain.Results;
 using SolvoSky.Easm.Domain.Scanning;
@@ -69,6 +70,12 @@ internal sealed partial class WhoisWatchGuardScanner(
             db.Assets.Add(asset);
         }
 
+        // Where the domain's website is hosted (for the Location column): proven by both resolvers, public only.
+        if (await HostingAddressesAsync(verifier, domain, cancellationToken).ConfigureAwait(false) is { } hosting)
+        {
+            asset.ObserveAddresses(hosting, now);
+        }
+
         var record = await db.WhoisRecords.SingleOrDefaultAsync(w => w.AssetId == asset.Id, cancellationToken).ConfigureAwait(false);
         var reuse = record is not null && run.Job.Trigger != ScanTrigger.Manual && now - record.FetchedAt < ReuseFor;
 
@@ -126,6 +133,32 @@ internal sealed partial class WhoisWatchGuardScanner(
 
         var opened = await findings.UpsertAsync(ModuleCode, SubModuleCode, FindingType, asset, domain, rule, cancellationToken).ConfigureAwait(false);
         run.Job.Count(newAsset ? 1 : 0, opened, 0);
+    }
+
+    /// <summary>
+    /// Public addresses of the domain itself, else of www.domain. Empty when neither exists; null when the resolvers
+    /// could not agree (the previous addresses are then kept).
+    /// </summary>
+    private static async Task<IReadOnlyList<string>?> HostingAddressesAsync(DnsVerifier verifier, string domain, CancellationToken cancellationToken)
+    {
+        var unconfirmed = false;
+        foreach (var host in new[] { domain, "www." + domain })
+        {
+            var resolution = await verifier.ResolveAsync(host, cancellationToken).ConfigureAwait(false);
+            if (resolution.Kind == ResolutionKind.Unconfirmed)
+            {
+                unconfirmed = true;
+                continue;
+            }
+
+            var addresses = resolution.Addresses.Where(IpRanges.IsPublic).Select(a => a.ToString()).ToList();
+            if (resolution.Kind == ResolutionKind.Resolved && addresses.Count > 0)
+            {
+                return addresses;
+            }
+        }
+
+        return unconfirmed ? null : [];
     }
 
     /// <summary>Registration values for the change history (no fetch time, no server/source names).</summary>

@@ -7,7 +7,7 @@ import type { FindingStatus, ResultRow, RowActivity, Severity } from './types'
 // {module}/{subModule}: the same calls serve every module table.
 
 export type ApiFindingStatus = 'Open' | 'Fixed' | 'AcceptedRisk' | 'FalsePositive'
-export type ApiSeverity = 'Info' | 'Low' | 'Medium' | 'High' | 'Critical'
+export type ApiSeverity = 'Low' | 'Medium' | 'High' | 'Critical'
 export type FindingEventKind =
   'Created' | 'SeverityChanged' | 'StatusChanged' | 'Comment' | 'Reopened' | 'AutoResolved'
 export type ScanStatus =
@@ -191,6 +191,12 @@ const STATUS_TO_API: Record<FindingStatus, ApiFindingStatus> = {
 
 export const toUiStatus = (status: ApiFindingStatus): FindingStatus => STATUS_TO_UI[status]
 export const toApiStatus = (status: FindingStatus): ApiFindingStatus => STATUS_TO_API[status]
+/** API severity → table severity; anything unexpected (e.g. an old "Info") is shown as Low. */
+export function toUiSeverity(severity: string): Severity {
+  const value = severity.toLowerCase()
+  return value === 'critical' || value === 'high' || value === 'medium' ? value : 'low'
+}
+
 export const toApiSeverity = (severity: Severity): ApiSeverity =>
   (severity.charAt(0).toUpperCase() + severity.slice(1)) as ApiSeverity
 
@@ -207,6 +213,9 @@ export const SORTABLE_KEYS = new Set([
   'registrar',
   'remainingDays',
   'privacy',
+  'expiresAt',
+  'registeredAt',
+  'issuedBy',
 ])
 
 /** A table row: column values plus the Alert ID, severity, status and the finding's ID for API calls. */
@@ -220,7 +229,7 @@ export function toResultRow(finding: FindingRow): ResultRow {
     ...values,
     id: finding.reference,
     findingId: finding.findingId,
-    severity: finding.severity.toLowerCase() as Severity,
+    severity: toUiSeverity(finding.severity),
     status: toUiStatus(finding.status),
     comments: finding.comments,
   }

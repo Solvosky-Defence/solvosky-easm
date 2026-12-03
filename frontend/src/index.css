@@ -294,3 +294,110 @@
     background-image: none;
   }
 }
+
+/* Global Threat Map markers: a pulse ring and a softly blinking core (still when reduced motion is preferred). */
+@keyframes threat-pulse {
+  0% {
+    transform: scale(0.6);
+    opacity: 0.75;
+  }
+  100% {
+    transform: scale(2.6);
+    opacity: 0;
+  }
+}
+
+@keyframes threat-blink {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.55;
+  }
+}
+
+.threat-pulse {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: threat-pulse 2.2s ease-out infinite;
+}
+
+.threat-core {
+  animation: threat-blink 2.2s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .threat-pulse,
+  .threat-core {
+    animation: none;
+  }
+
+  .threat-pulse {
+    opacity: 0.2;
+  }
+}
+
+/* Global Threat Map palette: light and dark theme. */
+.threat-map {
+  --map-ocean: #eef2f7;
+  --map-land: #d5dbe5;
+  --map-land-hover: #c3cbd8;
+  --map-border: #f8fafc;
+  --map-grid: rgba(15, 23, 42, 0.06);
+  --map-badge: #0f172a;
+}
+
+.dark .threat-map {
+  --map-ocean: #0b1020;
+  --map-land: #1c2336;
+  --map-land-hover: #26304a;
+  --map-border: #0b1020;
+  --map-grid: rgba(148, 163, 184, 0.07);
+  --map-badge: #e2e8f0;
+}
+
+.threat-map .map-surface {
+  background:
+    radial-gradient(
+      ellipse at 50% 0%,
+      color-mix(in oklab, var(--map-land) 35%, transparent),
+      transparent 70%
+    ),
+    var(--map-ocean);
+}
+
+.threat-map .map-graticule {
+  stroke: var(--map-grid);
+}
+
+.threat-map .map-country {
+  fill: var(--map-land);
+  transition: fill 150ms ease;
+}
+
+.threat-map .map-country:hover {
+  fill: var(--map-land-hover);
+}
+
+.threat-map .map-country-hosting {
+  fill: color-mix(in oklab, var(--host) 22%, var(--map-land));
+}
+
+.threat-map .map-borders {
+  stroke: var(--map-border);
+  stroke-linejoin: round;
+}
+
+.threat-map .map-badge {
+  fill: var(--map-badge);
+  font-weight: 700;
+  paint-order: stroke;
+  stroke: var(--map-ocean);
+  stroke-width: 2.5px;
+  pointer-events: none;
+}
+
+.threat-core-active {
+  filter: drop-shadow(0 0 4px currentColor);
+}

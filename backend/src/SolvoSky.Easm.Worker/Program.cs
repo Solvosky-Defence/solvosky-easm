@@ -61,6 +61,7 @@ try
     builder.Services.AddHostedService<ScanProcessingService>();
     builder.Services.AddHostedService<AutoScanService>();
     builder.Services.AddHostedService<HistoryRetentionService>();
+    builder.Services.AddHostedService<IpGeolocationService>();
 
     var host = builder.Build();
     await host.RunAsync();

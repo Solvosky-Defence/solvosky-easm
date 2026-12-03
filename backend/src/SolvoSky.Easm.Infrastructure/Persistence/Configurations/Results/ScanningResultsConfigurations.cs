@@ -72,6 +72,7 @@ internal sealed class AssetConfiguration : IEntityTypeConfiguration<Asset>
         builder.Property(a => a.HttpTitle).HasMaxLength(Asset.TitleMaxLength);
         builder.Property(a => a.HttpServer).HasMaxLength(Asset.ServerMaxLength);
         builder.Property(a => a.ProbeError).HasMaxLength(Asset.ErrorMaxLength);
+        builder.Property(a => a.TlsIssuer).HasMaxLength(Asset.ServerMaxLength);
 
         builder.HasIndex(a => new { a.OrganizationId, a.Kind, a.Value }).IsUnique().HasDatabaseName("ux_assets_organization_kind_value");
         builder.HasIndex(a => new { a.OrganizationId, a.RootDomain }).HasDatabaseName("ix_assets_organization_root_domain");
@@ -107,7 +108,7 @@ internal sealed class WhoisRecordConfiguration : IEntityTypeConfiguration<WhoisR
 }
 
 /// <summary>
-/// Findings. Severity is stored as a number (Info 0 … Critical 4) so it sorts correctly; the fingerprint is unique
+/// Findings. Severity is stored as a number (Low 1 … Critical 4) so it sorts correctly; the fingerprint is unique
 /// per organisation, which makes the scanner's upsert idempotent even if two runs overlap.
 /// </summary>
 internal sealed class FindingConfiguration : IEntityTypeConfiguration<Finding>
@@ -115,7 +116,7 @@ internal sealed class FindingConfiguration : IEntityTypeConfiguration<Finding>
     public void Configure(EntityTypeBuilder<Finding> builder)
     {
         builder.ToTable("findings", Schemas.Results, table =>
-            table.HasCheckConstraint("ck_findings_severity", "severity BETWEEN 0 AND 4"));
+            table.HasCheckConstraint("ck_findings_severity", "severity BETWEEN 1 AND 4"));
 
         builder.Property(f => f.Reference).HasMaxLength(Finding.ReferenceMaxLength).IsRequired();
         builder.Property(f => f.ModuleCode).HasMaxLength(Finding.CodeMaxLength).IsRequired();
@@ -206,5 +207,27 @@ internal sealed class FindingScanConfiguration : IEntityTypeConfiguration<Findin
         builder.HasOne<Finding>().WithMany().HasForeignKey(l => l.FindingId).OnDelete(DeleteBehavior.Cascade);
         builder.HasOne<ScanJob>().WithMany().HasForeignKey(l => l.ScanJobId).OnDelete(DeleteBehavior.Cascade);
         builder.HasOne<Organization>().WithMany().HasForeignKey(l => l.OrganizationId).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+/// <summary>IP geolocation cache (reference data shared by all organisations; no customer data).</summary>
+internal sealed class IpLocationConfiguration : IEntityTypeConfiguration<IpLocation>
+{
+    public void Configure(EntityTypeBuilder<IpLocation> builder)
+    {
+        builder.ToTable("ip_locations", Schemas.Results, table =>
+            table.HasCheckConstraint("ck_ip_locations_point", "(latitude IS NULL OR latitude BETWEEN -90 AND 90) AND (longitude IS NULL OR longitude BETWEEN -180 AND 180)"));
+
+        builder.Property(l => l.Ip).HasMaxLength(IpLocation.IpMaxLength).IsRequired();
+        builder.Property(l => l.CountryCode).HasMaxLength(2);
+        builder.Property(l => l.Country).HasMaxLength(IpLocation.TextMaxLength);
+        builder.Property(l => l.Region).HasMaxLength(IpLocation.TextMaxLength);
+        builder.Property(l => l.City).HasMaxLength(IpLocation.TextMaxLength);
+        builder.Property(l => l.Asn).HasMaxLength(20);
+        builder.Property(l => l.Network).HasMaxLength(IpLocation.NetworkMaxLength);
+        builder.Property(l => l.Source).HasMaxLength(IpLocation.SourceMaxLength).IsRequired();
+
+        builder.HasIndex(l => l.Ip).IsUnique().HasDatabaseName("ux_ip_locations_ip");
+        builder.HasIndex(l => l.LookedUpAt).HasDatabaseName("ix_ip_locations_looked_up_at");
     }
 }

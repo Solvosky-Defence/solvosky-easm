@@ -10,7 +10,9 @@ public static class SubdomainMapperColumns
         ArgumentNullException.ThrowIfNull(data);
         ArgumentNullException.ThrowIfNull(row);
         data["subdomain"] = row.AssetValue;
-        data["note"] = row.Note ?? string.Empty;
+        data["parentDomain"] = row.RootDomain ?? string.Empty; // second line under the subdomain
+        data["note"] = row.Note ?? string.Empty; // kept for export and search; no longer shown under the name
+        data["issuedBy"] = row.TlsIssuer ?? "—";
         data["ip"] = row.Addresses.Count == 0 ? "—" : row.Addresses[0];
         data["ips"] = row.Addresses;
         data["state"] = row.AssetState.ToString();

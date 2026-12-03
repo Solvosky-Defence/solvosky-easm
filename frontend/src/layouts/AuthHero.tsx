@@ -29,24 +29,24 @@ const ORBIT: { icon: LucideIcon; angle: number; label: string }[] = [
   { icon: AppWindow, angle: 218, label: 'Web' },
 ]
 
-type Severity = 'critical' | 'high' | 'medium' | 'info'
+type Severity = 'critical' | 'high' | 'medium' | 'low'
 
 const FEED: { text: string; target: string; severity: Severity }[] = [
-  { text: 'Subdomain discovered', target: 'api.example.com', severity: 'info' },
+  { text: 'Subdomain discovered', target: 'api.example.com', severity: 'low' },
   { text: 'Port 3389/tcp exposed', target: '203.0.113.24', severity: 'critical' },
   { text: 'TLS certificate expires in 9 days', target: 'shop.example.com', severity: 'medium' },
   { text: 'Look-alike domain registered', target: 'examp1e-login.com', severity: 'high' },
   { text: 'Outdated web server version', target: 'portal.example.com', severity: 'high' },
   { text: 'DMARC policy missing', target: 'mail.example.com', severity: 'medium' },
   { text: 'Leaked credential found', target: 'dark-web monitor', severity: 'critical' },
-  { text: 'New cloud storage bucket found', target: 'assets.example.com', severity: 'info' },
+  { text: 'New cloud storage bucket found', target: 'assets.example.com', severity: 'low' },
 ]
 
 const SEVERITY_STYLE: Record<Severity, string> = {
   critical: 'bg-[#e02028]/20 text-[#ff6b70] ring-[#e02028]/40',
   high: 'bg-orange-500/15 text-orange-300 ring-orange-500/30',
   medium: 'bg-yellow-500/15 text-yellow-200 ring-yellow-500/25',
-  info: 'bg-sky-500/15 text-sky-300 ring-sky-500/25',
+  low: 'bg-sky-500/15 text-sky-300 ring-sky-500/25',
 }
 
 /** Threat "pings" on the globe (x, y in globe coordinates, delay in seconds). */

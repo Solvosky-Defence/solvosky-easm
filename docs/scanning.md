@@ -68,6 +68,8 @@ free Cert Spotter key and store it: `dotnet user-secrets set "Scanning:CertSpott
 | `ProbeHttp` | `true` | light probe of ports 80 and 443 |
 | `CommonNames` | `true` | also try ~570 common host names (vpn, mail, uat, api …) through DoH |
 | `HistoryRetentionDays` | 365 | 30–3650; change history and scan links older than this are deleted daily |
+| `GeoLocation` / `GeoLookupsPerRun` | `true` / 60 | IP location lookups for the Global Threat Map (Worker, every 15 min, 1 per second) |
+| `GeoApiKey` | – | optional ipapi.co key for production volume; **user-secrets / secret store only** |
 | `AutoScanIntervalHours` | 24 | 6–168 |
 | `CertSpotterApiKey` | – | optional; **user-secrets / secret store only** |
 
@@ -88,6 +90,23 @@ historical names that no longer resolve are not shown. A guessed common name ans
   Mapper: resolving, addresses, CNAME, HTTP/HTTPS, title, server; WHOIS: registrar, dates, status, name servers,
   privacy, DNSSEC). Never updated (trigger); deleted after `HistoryRetentionDays` (365) except the latest per asset.
 - API: `GET /api/v1/findings/{id}/history`; shown as "Change history" in the details drawer.
+
+**Global Threat Map.** The Worker looks up where the public IP addresses of live assets are (ipinfo.io, then freeipapi.com,
+then ipapi.co – a rate-limited service is skipped for the rest of the run; only the IP is sent) and caches it in `results.ip_locations` (shared reference data, refreshed every 30 days, failures retried
+daily). `GET /api/v1/dashboard/threat-map` returns the current organisation's places (rounded to ~10 km) with assets,
+IPs, network owner and worst open finding; the dashboard draws them as blinking markers on a dotted world map.
+The free ipapi.co tier is limited (about 1,000 lookups a day) and meant for development – set a paid `GeoApiKey`, or
+switch the `IIpGeolocator` implementation, for production.
+
+**Severity.** Every module uses four levels: Critical, High, Medium, Low (no "Info"; older Info findings became Low).
+
+**Issued by (Subdomain Mapper).** The issuer of the certificate the host presents during the HTTPS check; for hosts
+that do not answer on HTTPS, the issuer of the newest certificate the CT logs list for the name (or a wildcard
+certificate of its parent).
+
+**Location (WHOIS WatchGuard).** WHOIS WatchGuard resolves the domain itself (else www.domain) on both resolvers;
+that address is located first, right after the scan. The column shows "City, Country", "Locating…" until the
+lookup is done, or "No public website" when neither name resolves.
 
 **Timing with several identifiers.** Identifiers of one scan are processed one after another (one database
 context), but the passive sources (crt.sh, Cert Spotter – usually the slowest step) of the next identifier already

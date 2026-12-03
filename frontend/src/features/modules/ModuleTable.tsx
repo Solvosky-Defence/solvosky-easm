@@ -21,7 +21,7 @@ import type { ColumnSpec, FindingStatus, ModuleViewSpec, ResultRow, Severity } f
 
 export const MODULE_PAGE_SIZE = 10
 
-const SEVERITIES: Severity[] = ['critical', 'high', 'medium', 'low', 'info']
+const SEVERITIES: Severity[] = ['critical', 'high', 'medium', 'low']
 
 export type SortState = { key: string; dir: 'asc' | 'desc' } | null
 
@@ -465,7 +465,7 @@ function stringValue(value: unknown): string | undefined {
   return Array.isArray(value) ? value.join(', ') : String(value)
 }
 
-const severityRank: Record<string, number> = { critical: 0, high: 1, medium: 2, low: 3, info: 4 }
+const severityRank: Record<string, number> = { critical: 0, high: 1, medium: 2, low: 3 }
 const statusRank: Record<string, number> = {
   Open: 0,
   'Accept Risk': 1,

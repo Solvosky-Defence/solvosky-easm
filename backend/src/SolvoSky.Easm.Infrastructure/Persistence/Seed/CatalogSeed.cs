@@ -126,7 +126,8 @@ internal static class CatalogSeed
     // ── Result table columns per sub-module (SRS FR-DYN-15) ─────────────────────────────
     // Key = row field and API sort/filter key. Same layout as frontend features/modules/view-specs.ts.
 
-    private sealed record Col(string Key, string Header, ColumnKind Kind, bool Optional = false);
+    /// <param name="Sortable">Override; by default every kind except <see cref="NotSortable"/> can be sorted.</param>
+    private sealed record Col(string Key, string Header, ColumnKind Kind, bool Optional = false, bool? Sortable = null);
 
     private static Col AlertId => new("id", "Alert ID", ColumnKind.Id);
 
@@ -177,13 +178,16 @@ internal static class CatalogSeed
         ["assetscope/subdomain-mapper"] =
         [
             AlertId, new("subdomain", "Subdomain", ColumnKind.Domain), new("ip", "IP", ColumnKind.Mono),
-            new("state", "State", ColumnKind.Muted, Optional: true), StatusCol, SeverityCol(), Detected(), ActionsCol,
+            new("issuedBy", "Issued by", ColumnKind.Text, Optional: true), new("state", "State", ColumnKind.Muted, Optional: true),
+            SeverityCol(), StatusCol, Detected(), ActionsCol,
         ],
         ["assetscope/whois-watchguard"] =
         [
             AlertId, new("domain", "Domain", ColumnKind.Domain), new("registrar", "Registrar", ColumnKind.Text, Optional: true),
-            new("remainingDays", "Remaining days", ColumnKind.Days), new("privacy", "WHOIS privacy", ColumnKind.Muted, Optional: true),
-            StatusCol, Detected("Created at"), ActionsCol,
+            new("registeredAt", "Registered date", ColumnKind.Date, Optional: true),
+            new("location", "Location", ColumnKind.Muted, Optional: true, Sortable: false),
+            new("expiresAt", "Expiry date", ColumnKind.Expiry), new("privacy", "WHOIS privacy", ColumnKind.Muted, Optional: true),
+            SeverityCol(), StatusCol, Detected(), ActionsCol,
         ],
         ["surfacewatch/open-ports"] =
         [
@@ -291,6 +295,18 @@ internal static class CatalogSeed
     private static readonly ColumnKind[] NotSortable =
         [ColumnKind.Actions, ColumnKind.Tags, ColumnKind.Masked, ColumnKind.Record, ColumnKind.LongText];
 
+    /// <summary>
+    /// Same ending for every results table in the tool: … | Severity | Status | Date detected | Actions. A table's own
+    /// header wording (e.g. "Risk level", "Detected at") is kept; a missing severity or date column is added.
+    /// </summary>
+    private static Col[] WithStandardEnd(Col[] columns)
+    {
+        string[] endKeys = ["severity", "status", "detected", "actions"];
+        var severity = columns.FirstOrDefault(c => c.Key == "severity") ?? SeverityCol();
+        var detected = columns.FirstOrDefault(c => c.Key == "detected") ?? Detected();
+        return [.. columns.Where(c => !endKeys.Contains(c.Key)), severity, StatusCol, detected, ActionsCol];
+    }
+
     /// <summary>Every column seed row; sub-modules without an entry get no columns (generic table).</summary>
     public static object[] Columns()
     {
@@ -308,7 +324,7 @@ internal static class CatalogSeed
         {
             var parts = entry.Key.Split('/');
             var subModuleId = SeedId.For($"submodule:{parts[0]}:{parts[1]}");
-            return entry.Value.Select((c, index) => (object)new
+            return WithStandardEnd(entry.Value).Select((c, index) => (object)new
             {
                 Id = SeedId.For($"column:{entry.Key}:{c.Key}"),
                 SubModuleDefinitionId = subModuleId,
@@ -317,7 +333,7 @@ internal static class CatalogSeed
                 c.Kind,
                 DisplayOrder = (index + 1) * 10,
                 IsOptional = c.Optional,
-                IsSortable = !NotSortable.Contains(c.Kind),
+                IsSortable = c.Sortable ?? !NotSortable.Contains(c.Kind),
                 IsVisible = true,
                 CreatedAt = SeededAt,
                 UpdatedAt = SeededAt,

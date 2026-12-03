@@ -185,8 +185,10 @@ internal sealed partial class SubdomainMapperScanner(
             Add(name, "dns");
         }
 
+        var certificateHints = new Dictionary<string, CertificateHint>(StringComparer.Ordinal);
         foreach (var result in await discovery.WaitAsync(cancellationToken).ConfigureAwait(false))
         {
+            CertificateHints.Merge(certificateHints, result.Certificates);
             Step(run, "discover:" + result.Source, root, result.Failed ? ScanStepStatus.Failed : ScanStepStatus.Succeeded, result.Names.Count, watch.Elapsed, result.ErrorCode);
             if (result.Failed && !result.Optional)
             {
@@ -255,10 +257,18 @@ internal sealed partial class SubdomainMapperScanner(
             known.TryGetValue(name, out var asset);
             switch (resolution.Kind)
             {
-                case ResolutionKind.Resolved when asset is null
-                    && candidates[name].All(s => s == CommonHostNames.Source)
-                    && IsWildcardMatch(resolution, wildcard):
-                    break; // a guessed name answered by wildcard DNS is not a real host
+                // Real hosts only: a name that resolves only because the domain answers every name (wildcard DNS)
+                // proves nothing about that host, whichever source suggested it. New ones are not added; known ones
+                // are treated as gone, so they turn Inactive and their findings resolve automatically.
+                case ResolutionKind.Resolved when name != root && IsWildcardMatch(resolution, wildcard):
+                    if (asset is not null)
+                    {
+                        before.TryAdd(asset.Id, Snapshot(asset));
+                        asset.ObserveMissing(now);
+                        gone.Add(asset);
+                    }
+
+                    break;
 
                 case ResolutionKind.Resolved or ResolutionKind.Dangling:
                     if (asset is null && elsewhere.TryGetValue(name, out var shared))
@@ -323,11 +333,23 @@ internal sealed partial class SubdomainMapperScanner(
                     lock (asset)
                     {
                         asset.RecordProbe(result.HttpStatus, result.HttpsStatus, result.HttpsRedirect, result.Title, result.Server, result.Error, clock.UtcNow);
+                        asset.RecordCertificate(result.CertificateIssuer, result.CertificateExpiresAt);
                     }
 
                     Interlocked.Increment(ref probed);
                 }).ConfigureAwait(false);
             Step(run, "probe", root, ScanStepStatus.Succeeded, probed, watch.Elapsed, null);
+        }
+
+        // "Issued by" for hosts whose own certificate could not be read (no HTTPS answer): the issuer of the newest
+        // certificate the CT logs list for the name, or for a wildcard certificate of its parent. A live certificate
+        // seen by the probe always takes precedence (it is recorded first and kept).
+        foreach (var asset in seen)
+        {
+            if (asset.TlsIssuer is null && CertificateHints.For(certificateHints, asset.Value) is { } hint)
+            {
+                asset.RecordCertificate(hint.Issuer, hint.NotAfter);
+            }
         }
 
         // Change history: one row per asset whose DNS or web answer changed (and one for each new asset).
@@ -423,6 +445,7 @@ internal sealed partial class SubdomainMapperScanner(
         title = asset.HttpTitle,
         server = asset.HttpServer,
         probeError = asset.ProbeError,
+        tlsIssuer = asset.TlsIssuer,
     });
 
     private static string RandomLabel() => "ssd-" + Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(8));

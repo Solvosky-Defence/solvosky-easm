@@ -68,6 +68,8 @@ public sealed class EasmDbContext(DbContextOptions<EasmDbContext> options, ICurr
 
     public DbSet<FindingScan> FindingScans => Set<FindingScan>();
 
+    public DbSet<IpLocation> IpLocations => Set<IpLocation>();
+
     public DbSet<Takedown> Takedowns => Set<Takedown>();
 
     public DbSet<AuditEntry> AuditEntries => Set<AuditEntry>();

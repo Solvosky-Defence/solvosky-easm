@@ -31,9 +31,10 @@ internal sealed class AdminQueries(EasmDbContext db, AdminReferenceData referenc
         var live = organizations.Where(o => o.Status == OrganizationStatus.Active && o.EndsOn >= today);
         var identifiers = LiveIdentifiers();
 
-        var recent = await ActivityRows(db.AuditEntries.IgnoreQueryFilters().AsNoTracking())
-            .OrderByDescending(a => a.OccurredAt)
-            .Take(8)
+        // Order and limit the audit rows first, then project: EF cannot sort on a member of the projected DTO.
+        var recent = await ActivityRows(db.AuditEntries.IgnoreQueryFilters().AsNoTracking()
+                .OrderByDescending(a => a.OccurredAt)
+                .Take(8))
             .ToListAsync(cancellationToken);
 
         return new AdminOverviewDto(

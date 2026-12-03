@@ -483,4 +483,4 @@ function subjectText(row: ResultRow, columns: ColumnSpec[]): string {
       : String(value)
 }
 
-const severityOrder = ['critical', 'high', 'medium', 'low', 'info']
+const severityOrder = ['critical', 'high', 'medium', 'low']

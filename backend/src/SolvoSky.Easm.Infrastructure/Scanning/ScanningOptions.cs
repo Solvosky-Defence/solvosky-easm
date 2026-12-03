@@ -44,6 +44,20 @@ public sealed class ScanningOptions
     /// </summary>
     public int HistoryRetentionDays { get; set; } = 365;
 
+    /// <summary>Look up where the public IP addresses of assets are (Global Threat Map). Default on.</summary>
+    public bool GeoLocation { get; set; } = true;
+
+    /// <summary>Optional ipapi.co API key (paid plan) – user-secrets / secret store only, never appsettings.</summary>
+    public string? GeoApiKey { get; set; }
+
+    /// <summary>IP addresses looked up per run (every 15 minutes), one per second.</summary>
+    public int GeoLookupsPerRun { get; set; } = 120;
+
+    /// <summary>Optional ipinfo.io token (higher limit) – user-secrets / secret store only, never appsettings.</summary>
+    public string? GeoIpinfoToken { get; set; }
+
+    internal int SafeGeoLookupsPerRun => Math.Clamp(GeoLookupsPerRun, 1, 1000);
+
     internal TimeSpan SafeHistoryRetention => TimeSpan.FromDays(Math.Clamp(HistoryRetentionDays, 30, 3650));
 
     public string UserAgent { get; set; } = "SolvoSkyDefender-Scanner/1.0 (+https://solvosky.in/scanner)";

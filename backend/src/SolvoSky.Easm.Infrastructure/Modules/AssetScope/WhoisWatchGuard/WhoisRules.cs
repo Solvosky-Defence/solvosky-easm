@@ -59,10 +59,10 @@ internal static class WhoisRules
 
         if (record.ExpiresAt is null)
         {
-            return new RuleResult(FindingSeverity.Info, "Expiry date not published by the registry");
+            return new RuleResult(FindingSeverity.Low, "Expiry date not published by the registry");
         }
 
-        return new RuleResult(FindingSeverity.Info, null);
+        return new RuleResult(FindingSeverity.Low, null); // registration healthy: lowest level
     }
 
     /// <summary>The registry says the domain does not exist AND both resolvers say it has no name servers.</summary>

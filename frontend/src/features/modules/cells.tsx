@@ -268,6 +268,30 @@ export function Cell({
             {text}
           </span>
         )
+      case 'expiry': {
+        // Expiry date, with the days left (or since expiry) on a second line in the band colour.
+        const raw = row.remainingDays
+        const days = raw === '' || raw == null ? Number.NaN : Number(raw)
+        return (
+          <span className="flex flex-col leading-tight">
+            <span className="whitespace-nowrap font-mono text-[11px] font-semibold">{text}</span>
+            {!Number.isNaN(days) && (
+              <span
+                className={cn(
+                  'mt-0.5 whitespace-nowrap text-[10px] font-semibold',
+                  daysClass(days),
+                )}
+              >
+                {days < 0
+                  ? `Expired ${Math.abs(days)} day${Math.abs(days) === 1 ? '' : 's'} ago`
+                  : days === 0
+                    ? 'Expires today'
+                    : `${days} day${days === 1 ? '' : 's'} left`}
+              </span>
+            )}
+          </span>
+        )
+      }
       case 'days': {
         const days = Number(value)
         return (
