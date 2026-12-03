@@ -24,7 +24,8 @@ internal sealed record GeoLookup(
     double? Latitude = null,
     double? Longitude = null,
     string? Asn = null,
-    string? Network = null)
+    string? Network = null,
+    string? Source = null)
 {
     public static readonly GeoLookup NotFound = new(false, false);
     public static readonly GeoLookup Limited = new(false, true);
@@ -37,14 +38,204 @@ internal interface IIpGeolocator
     Task<GeoLookup> LookupAsync(IPAddress address, CancellationToken cancellationToken);
 }
 
+/// <summary>One IP location service; several are tried in turn by <see cref="ChainedGeolocator"/>.</summary>
+internal interface IGeoProvider : IIpGeolocator
+{
+}
+
+/// <summary>
+/// Tries the configured free services in order (ipinfo.io, freeipapi.com, ipapi.co). A service that rate-limits is
+/// skipped for the rest of the run; one that has no answer for an address hands it to the next. Only the public IP
+/// address is ever sent. One instance per run (scoped), so the "rate limited" memory resets each run.
+/// </summary>
+internal sealed class ChainedGeolocator(IEnumerable<IGeoProvider> providers) : IIpGeolocator
+{
+    private readonly IReadOnlyList<IGeoProvider> providers = providers.ToList();
+    private readonly HashSet<string> limited = new(StringComparer.Ordinal);
+
+    public string Source => "chain";
+
+    public async Task<GeoLookup> LookupAsync(IPAddress address, CancellationToken cancellationToken)
+    {
+        foreach (var provider in providers)
+        {
+            if (limited.Contains(provider.Source))
+            {
+                continue;
+            }
+
+            var result = await provider.LookupAsync(address, cancellationToken).ConfigureAwait(false);
+            if (result.RateLimited)
+            {
+                limited.Add(provider.Source);
+                continue;
+            }
+
+            if (result.Found)
+            {
+                return result with { Source = provider.Source };
+            }
+        }
+
+        return limited.Count >= providers.Count ? GeoLookup.Limited : GeoLookup.NotFound;
+    }
+}
+
+/// <summary>ipinfo.io (HTTPS). Works without a token at a daily limit; an optional token (secret store) raises it.</summary>
+internal sealed class IpInfoGeolocator(IHttpClientFactory httpClientFactory, IOptions<ScanningOptions> options) : IGeoProvider
+{
+    public string Source => "ipinfo.io";
+
+    public async Task<GeoLookup> LookupAsync(IPAddress address, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(address);
+        var token = options.Value.GeoIpinfoToken;
+        var url = $"https://ipinfo.io/{Uri.EscapeDataString(address.ToString())}/json"
+            + (string.IsNullOrWhiteSpace(token) ? string.Empty : "?token=" + Uri.EscapeDataString(token.Trim()));
+        var body = await GeoHttp.GetAsync(httpClientFactory, url, cancellationToken).ConfigureAwait(false);
+        return body.Limited ? GeoLookup.Limited : body.Json is null ? GeoLookup.NotFound : Parse(body.Json);
+    }
+
+    internal static GeoLookup Parse(byte[] json)
+    {
+        using var document = JsonDocument.Parse(json, new JsonDocumentOptions { MaxDepth = 8 });
+        var root = document.RootElement;
+        if (root.ValueKind != JsonValueKind.Object || root.TryGetProperty("bogon", out _) || GeoHttp.Text(root, "error") is not null)
+        {
+            return GeoLookup.NotFound;
+        }
+
+        double? latitude = null, longitude = null;
+        var loc = GeoHttp.Text(root, "loc")?.Split(',');
+        if (loc is { Length: 2 }
+            && double.TryParse(loc[0], NumberStyles.Float, CultureInfo.InvariantCulture, out var lat)
+            && double.TryParse(loc[1], NumberStyles.Float, CultureInfo.InvariantCulture, out var lon))
+        {
+            latitude = lat;
+            longitude = lon;
+        }
+
+        var code = GeoHttp.Text(root, "country");
+        var org = GeoHttp.Text(root, "org"); // "AS16509 Amazon.com, Inc."
+        string? asn = null;
+        var network = org;
+        if (org is not null && org.StartsWith("AS", StringComparison.Ordinal) && org.IndexOf(' ', StringComparison.Ordinal) is > 2 and var space)
+        {
+            asn = org[..space];
+            network = org[(space + 1)..];
+        }
+
+        return new GeoLookup(true, false, code, GeoHttp.CountryName(code), GeoHttp.Text(root, "region"), GeoHttp.Text(root, "city"), latitude, longitude, asn, network);
+    }
+}
+
+/// <summary>freeipapi.com (HTTPS, about 60 lookups a minute without a key).</summary>
+internal sealed class FreeIpApiGeolocator(IHttpClientFactory httpClientFactory) : IGeoProvider
+{
+    public string Source => "freeipapi.com";
+
+    public async Task<GeoLookup> LookupAsync(IPAddress address, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(address);
+        var body = await GeoHttp.GetAsync(httpClientFactory, $"https://freeipapi.com/api/json/{Uri.EscapeDataString(address.ToString())}", cancellationToken).ConfigureAwait(false);
+        return body.Limited ? GeoLookup.Limited : body.Json is null ? GeoLookup.NotFound : Parse(body.Json);
+    }
+
+    internal static GeoLookup Parse(byte[] json)
+    {
+        using var document = JsonDocument.Parse(json, new JsonDocumentOptions { MaxDepth = 8 });
+        var root = document.RootElement;
+        if (root.ValueKind != JsonValueKind.Object)
+        {
+            return GeoLookup.NotFound;
+        }
+
+        var latitude = GeoHttp.Number(root, "latitude");
+        var longitude = GeoHttp.Number(root, "longitude");
+        if (latitude is null || longitude is null || (latitude == 0 && longitude == 0))
+        {
+            return GeoLookup.NotFound; // 0,0 = unknown in this service
+        }
+
+        return new GeoLookup(true, false, GeoHttp.Text(root, "countryCode"), GeoHttp.Text(root, "countryName"), GeoHttp.Text(root, "regionName"), GeoHttp.Text(root, "cityName"), latitude, longitude);
+    }
+}
+
+/// <summary>Shared HTTP and JSON helpers of the location services (HTTPS via the public-address guard, 64 KB max).</summary>
+internal static class GeoHttp
+{
+    public const string HttpClientName = "scanner-geo";
+    private const int MaxResponseBytes = 64 * 1024;
+
+    public static async Task<(byte[]? Json, bool Limited)> GetAsync(IHttpClientFactory factory, string url, CancellationToken cancellationToken)
+    {
+        try
+        {
+            using var response = await factory.CreateClient(HttpClientName).GetAsync(url, cancellationToken).ConfigureAwait(false);
+            if (response.StatusCode == HttpStatusCode.TooManyRequests)
+            {
+                return (null, true);
+            }
+
+            if (response.StatusCode != HttpStatusCode.OK)
+            {
+                return (null, false);
+            }
+
+            return (await OutboundSafety.ReadLimitedAsync(response.Content, MaxResponseBytes, cancellationToken).ConfigureAwait(false), false);
+        }
+        catch (Exception exception) when (exception is HttpRequestException or IOException
+            || (exception is OperationCanceledException && !cancellationToken.IsCancellationRequested))
+        {
+            return (null, false);
+        }
+    }
+
+    public static string? Text(JsonElement root, string name) =>
+        root.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
+
+    public static double? Number(JsonElement root, string name)
+    {
+        if (!root.TryGetProperty(name, out var value))
+        {
+            return null;
+        }
+
+        return value.ValueKind switch
+        {
+            JsonValueKind.Number when value.TryGetDouble(out var number) => number,
+            JsonValueKind.String when double.TryParse(value.GetString(), NumberStyles.Float, CultureInfo.InvariantCulture, out var parsed) => parsed,
+            _ => null,
+        };
+    }
+
+    /// <summary>English country name for an ISO 3166 alpha-2 code; null when unknown.</summary>
+    public static string? CountryName(string? code)
+    {
+        if (code is not { Length: 2 } || !code.All(char.IsAsciiLetter))
+        {
+            return null;
+        }
+
+        try
+        {
+            return new RegionInfo(code.ToUpperInvariant()).EnglishName;
+        }
+        catch (ArgumentException)
+        {
+            return null;
+        }
+    }
+}
+
 /// <summary>
 /// ipapi.co (HTTPS, JSON). Works without a key at a low daily limit (development); production should set
 /// <see cref="ScanningOptions.GeoApiKey"/> (paid plan, secret store). Only the public IP address is sent – never a
 /// host name, an organisation or any customer data.
 /// </summary>
-internal sealed class IpApiGeolocator(IHttpClientFactory httpClientFactory, IOptions<ScanningOptions> options) : IIpGeolocator
+internal sealed class IpApiGeolocator(IHttpClientFactory httpClientFactory, IOptions<ScanningOptions> options) : IGeoProvider
 {
-    public const string HttpClientName = "scanner-geo";
+    public const string HttpClientName = GeoHttp.HttpClientName;
     private const int MaxResponseBytes = 64 * 1024;
 
     public string Source => "ipapi.co";
@@ -142,7 +333,11 @@ internal sealed partial class IpGeolocationRefresher(
     private static readonly TimeSpan RefreshAfter = TimeSpan.FromDays(30);
     private static readonly TimeSpan RetryFailedAfter = TimeSpan.FromDays(1);
 
-    public async Task<int> RefreshAsync(CancellationToken cancellationToken)
+    public Task<int> RefreshAsync(CancellationToken cancellationToken) =>
+        RefreshAsync(options.Value.SafeGeoLookupsPerRun, cancellationToken);
+
+    /// <param name="maxLookups">Upper bound for this run (e.g. a few right after a scan).</param>
+    public async Task<int> RefreshAsync(int maxLookups, CancellationToken cancellationToken)
     {
         var settings = options.Value;
         if (!settings.GeoLocation)
@@ -151,13 +346,15 @@ internal sealed partial class IpGeolocationRefresher(
         }
 
         var now = clock.UtcNow;
-        var addressLists = await db.Assets.IgnoreQueryFilters().AsNoTracking()
+        var assets = await db.Assets.IgnoreQueryFilters().AsNoTracking()
             .Where(a => a.State != AssetState.Inactive && a.Addresses.Count > 0)
-            .Select(a => a.Addresses)
+            .Select(a => new { Main = a.Kind == AssetKind.Domain || a.Value == a.RootDomain, a.Addresses })
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
 
-        var addresses = addressLists.SelectMany(list => list)
+        // Addresses of the monitored domains themselves (WHOIS WatchGuard "Location") are located first.
+        var main = assets.Where(a => a.Main).SelectMany(a => a.Addresses).Select(Canonical).OfType<string>().ToHashSet(StringComparer.Ordinal);
+        var addresses = assets.SelectMany(a => a.Addresses)
             .Select(Canonical)
             .OfType<string>()
             .Distinct(StringComparer.Ordinal)
@@ -178,8 +375,9 @@ internal sealed partial class IpGeolocationRefresher(
 
         var due = addresses
             .Where(ip => !known.TryGetValue(ip, out var l) || l.LookedUpAt < now - (l.Failed ? RetryFailedAfter : RefreshAfter))
-            .OrderBy(ip => known.ContainsKey(ip)) // never-seen addresses first
-            .Take(settings.SafeGeoLookupsPerRun)
+            .OrderByDescending(ip => main.Contains(ip)) // the domains' own addresses first
+            .ThenBy(ip => known.ContainsKey(ip)) // then never-seen addresses
+            .Take(Math.Clamp(maxLookups, 1, 1000))
             .ToList();
 
         var done = 0;
@@ -203,7 +401,7 @@ internal sealed partial class IpGeolocationRefresher(
 
             if (result.Found)
             {
-                location.Apply(geolocator.Source, result.CountryCode, result.Country, result.Region, result.City, result.Latitude, result.Longitude, result.Asn, result.Network, clock.UtcNow);
+                location.Apply(result.Source ?? geolocator.Source, result.CountryCode, result.Country, result.Region, result.City, result.Latitude, result.Longitude, result.Asn, result.Network, clock.UtcNow);
             }
             else
             {

@@ -87,7 +87,11 @@ public static class DependencyInjection
         services.AddScoped<AssetObservationWriter>();
         services.AddScoped<HistoryRetention>();
         services.AddScannerHttpClient(IpApiGeolocator.HttpClientName, TimeSpan.FromSeconds(20));
-        services.AddScoped<IIpGeolocator, IpApiGeolocator>();
+        // IP location services, tried in this order; a rate-limited one is skipped for the rest of the run.
+        services.AddScoped<IGeoProvider, IpInfoGeolocator>();
+        services.AddScoped<IGeoProvider, FreeIpApiGeolocator>();
+        services.AddScoped<IGeoProvider, IpApiGeolocator>();
+        services.AddScoped<IIpGeolocator, ChainedGeolocator>();
         services.AddScoped<IpGeolocationRefresher>();
         services.AddScoped<IScanJobProcessor, ScanJobRunner>();
         services.AddScoped<AutoScanScheduler>();

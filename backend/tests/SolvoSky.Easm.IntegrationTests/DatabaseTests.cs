@@ -99,7 +99,7 @@ public sealed class DatabaseTests(PostgresApiFactory factory) : IClassFixture<Po
 
         var columns = openPorts.GetProperty("columns").EnumerateArray().ToList();
         columns.Select(c => c.GetProperty("key").GetString())
-            .ShouldBe(new[] { "id", "asset", "port", "service", "protocol", "detected", "status", "severity", "actions" });
+            .ShouldBe(new[] { "id", "asset", "port", "service", "protocol", "severity", "status", "detected", "actions" }); // same ending in every table
 
         var port = columns.Single(c => c.GetProperty("key").GetString() == "port");
         port.GetProperty("kind").GetString().ShouldBe("monoStrong");

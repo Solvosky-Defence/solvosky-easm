@@ -5,6 +5,8 @@ using SolvoSky.Easm.Api.Common;
 using SolvoSky.Easm.Api.Extensions;
 using SolvoSky.Easm.Api.Security;
 using SolvoSky.Easm.Application;
+using SolvoSky.Easm.Application.Catalog;
+using SolvoSky.Easm.Application.Common.Caching;
 using SolvoSky.Easm.Infrastructure;
 
 // Minimal console logger for startup failures; replaced by the configured logger once the host is built.
@@ -48,6 +50,10 @@ try
 
     app.UseApiPipeline();
 
+    // The module registry (sidebar, table columns) is reference data cached in Redis for an hour. It only changes
+    // with a migration or a release, which always restarts the API – so start every API with a fresh copy.
+    await ReferenceDataCache.ClearOnStartupAsync(app.Services);
+
     await app.RunAsync();
 }
 catch (Exception ex) when (ex is not HostAbortedException)
@@ -62,3 +68,23 @@ finally
 
 /// <summary>Entry point; public partial so integration tests can use WebApplicationFactory&lt;Program&gt;.</summary>
 public partial class Program;
+
+/// <summary>Clears cached reference data when the API starts (see Program).</summary>
+internal static class ReferenceDataCache
+{
+    public static async Task ClearOnStartupAsync(IServiceProvider services)
+    {
+        try
+        {
+            await using var scope = services.CreateAsyncScope();
+            await scope.ServiceProvider.GetRequiredService<IAppCache>().RemoveByTagAsync(GetModuleRegistryHandler.CacheTag);
+        }
+#pragma warning disable CA1031 // A cache problem (e.g. Redis down) must never stop the API from starting.
+        catch (Exception exception)
+#pragma warning restore CA1031
+        {
+            Log.Warning(exception, "Could not clear the module registry cache at startup; it expires within an hour");
+        }
+    }
+}
+

@@ -120,6 +120,12 @@ public sealed class Asset : Entity, ITenantOwned
 
     public DateTimeOffset? ProbedAt { get; private set; }
 
+    /// <summary>Who issued the TLS certificate the host presents (CA organisation, e.g. "DigiCert Inc").</summary>
+    public string? TlsIssuer { get; private set; }
+
+    /// <summary>When that certificate expires.</summary>
+    public DateTimeOffset? TlsExpiresAt { get; private set; }
+
     /// <param name="baseline">First scan of the organisation: everything found is Active, not New.</param>
     public static Asset Discover(Guid organizationId, AssetKind kind, string value, string rootDomain, Guid? identifierId, bool baseline, DateTimeOffset now)
     {
@@ -215,6 +221,33 @@ public sealed class Asset : Entity, ITenantOwned
     }
 
     /// <summary>Probe skipped (no public address, wildcard or dangling): clear stale results.</summary>
+    /// <summary>
+    /// Public addresses where a registered domain's website is hosted (WHOIS WatchGuard: the domain itself, else its
+    /// www host), used for its location. Does not change the asset's state or sources.
+    /// </summary>
+    public void ObserveAddresses(IEnumerable<string> addresses, DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(addresses);
+        Addresses = addresses.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).Take(MaxAddresses).ToList();
+        LastCheckedAt = now;
+    }
+
+    /// <summary>
+    /// The certificate seen on HTTPS. Only replaced when a certificate was actually presented, so a host that was
+    /// briefly unreachable keeps the last known issuer.
+    /// </summary>
+    public void RecordCertificate(string? issuer, DateTimeOffset? expiresAt)
+    {
+        if (string.IsNullOrWhiteSpace(issuer))
+        {
+            return;
+        }
+
+        var value = issuer.Trim();
+        TlsIssuer = value.Length > ServerMaxLength ? value[..ServerMaxLength] : value;
+        TlsExpiresAt = expiresAt;
+    }
+
     public void ClearProbe(string? reason, DateTimeOffset now) => RecordProbe(null, null, null, null, null, reason, now);
 
     private static string? Clip(string? value, int max)

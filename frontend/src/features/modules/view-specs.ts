@@ -100,11 +100,12 @@ export const moduleViews: Record<string, ModuleViewSpec> = {
       searchPlaceholder: 'Search subdomains…',
       columns: [
         alertId,
-        { ...col('subdomain', 'Subdomain', 'domain'), subKey: 'note' },
+        { ...col('subdomain', 'Subdomain', 'domain'), subKey: 'parentDomain' },
         col('ip', 'IP', 'mono'),
+        col('issuedBy', 'Issued by', 'text', true),
         col('state', 'State', 'muted', true),
-        status,
         severity(),
+        status,
         detected(),
         actions,
       ],
@@ -140,10 +141,13 @@ export const moduleViews: Record<string, ModuleViewSpec> = {
         alertId,
         col('domain', 'Domain', 'domain'),
         col('registrar', 'Registrar', 'text', true),
-        col('remainingDays', 'Remaining days', 'days'),
+        col('registeredAt', 'Registered date', 'date', true),
+        { ...col('location', 'Location', 'muted', true), sortable: false },
+        col('expiresAt', 'Expiry date', 'expiry'),
         col('privacy', 'WHOIS privacy', 'muted', true),
+        severity(),
         status,
-        detected('Created at'),
+        detected(),
         actions,
       ],
     },
@@ -936,28 +940,51 @@ export const defaultModuleView: ModuleViewSpec = {
  * Layout for a sub-page. Table columns come from the API catalogue when present (labels, order and
  * visibility are managed by the Super Admin); the built-in layout is the fallback.
  */
+const END_KEYS = ['severity', 'status', 'detected', 'actions'] as const
+
+/**
+ * Every results table in the tool ends the same way: … | Severity | Status | Date detected | Actions.
+ * A table's own header wording is kept; a missing severity or date column is added.
+ */
+export function withStandardEnd(columns: ColumnSpec[]): ColumnSpec[] {
+  const own = (key: string) => columns.find((c) => c.key === key)
+  return [
+    ...columns.filter((c) => !(END_KEYS as readonly string[]).includes(c.key)),
+    own('severity') ?? severity(),
+    own('status') ?? status,
+    own('detected') ?? detected(),
+    own('actions') ?? actions,
+  ]
+}
+
 export function moduleView(
   moduleKey: string,
   subKey: string | undefined,
   apiColumns: ColumnDefinition[] | undefined,
 ): ModuleViewSpec {
-  const base = (subKey ? moduleViews[`${moduleKey}/${subKey}`] : undefined) ?? defaultModuleView
+  const layout = (subKey ? moduleViews[`${moduleKey}/${subKey}`] : undefined) ?? defaultModuleView
+  const base = {
+    ...layout,
+    table: { ...layout.table, columns: withStandardEnd(layout.table.columns) },
+  }
   if (!apiColumns || apiColumns.length === 0) return base
 
   return {
     ...base,
     table: {
       ...base.table,
-      columns: apiColumns.map((c) => ({
-        key: c.key,
-        header: c.header,
-        // Unknown kinds (newer API than frontend) fall back to plain text – never to raw HTML.
-        kind: isCellKind(c.kind) ? c.kind : 'text',
-        optional: c.isOptional,
-        sortable: c.isSortable,
-        // Presentation-only extras (second line under the value) stay with the built-in layout.
-        subKey: base.table.columns.find((b) => b.key === c.key)?.subKey,
-      })),
+      columns: withStandardEnd(
+        apiColumns.map((c) => ({
+          key: c.key,
+          header: c.header,
+          // Unknown kinds (newer API than frontend) fall back to plain text – never to raw HTML.
+          kind: isCellKind(c.kind) ? c.kind : 'text',
+          optional: c.isOptional,
+          sortable: c.isSortable,
+          // Presentation-only extras (second line under the value) stay with the built-in layout.
+          subKey: base.table.columns.find((b) => b.key === c.key)?.subKey,
+        })),
+      ),
     },
   }
 }

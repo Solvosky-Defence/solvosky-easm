@@ -19,10 +19,10 @@ describe('moduleRisk', () => {
     expect(moduleRisk([row('critical', 'Open')])).toBe('critical')
   })
 
-  it('is empty when nothing is open or only info is open', () => {
+  it('is empty when nothing is open, and Low when only low findings are open', () => {
     expect(moduleRisk([])).toBeUndefined()
     expect(moduleRisk([row('critical', 'Fixed'), row('high', 'False Positive')])).toBeUndefined()
-    expect(moduleRisk([row('info', 'Open')])).toBeUndefined()
+    expect(moduleRisk([row('low', 'Open')])).toBe('low')
   })
 })
 
@@ -35,7 +35,7 @@ describe('moduleView', () => {
     ])
     const subdomain = view.table.columns.find((c) => c.key === 'subdomain')!
     expect(subdomain.header).toBe('Host')
-    expect(subdomain.subKey).toBe('note')
+    expect(subdomain.subKey).toBe('parentDomain')
     expect(subdomain.sortable).toBe(false)
     expect(view.table.columns.find((c) => c.key === 'evil')!.kind).toBe('text') // unknown kinds never render HTML
   })

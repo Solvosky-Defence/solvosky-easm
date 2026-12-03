@@ -2,10 +2,12 @@ using SolvoSky.Easm.Domain.Common;
 
 namespace SolvoSky.Easm.Domain.Results;
 
-/// <summary>Severity; stored as a number so sorting by severity is a plain ORDER BY.</summary>
+/// <summary>
+/// Severity, the same four levels in every module: Critical, High, Medium, Low. Stored as a number so sorting by
+/// severity is a plain ORDER BY. (Value 0 was "Info" until 2026-12-03; such rows were moved to Low.)
+/// </summary>
 public enum FindingSeverity
 {
-    Info = 0,
     Low = 1,
     Medium = 2,
     High = 3,

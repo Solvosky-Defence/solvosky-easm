@@ -32,10 +32,10 @@ public sealed class FindingLifecycleTests
     {
         var finding = NewFinding();
 
-        var changes = finding.Observe("shop.example.com", null, FindingSeverity.Info, Now.AddDays(1));
+        var changes = finding.Observe("shop.example.com", null, FindingSeverity.Low, Now.AddDays(1));
 
         changes.Single().Kind.ShouldBe(FindingEventKind.SeverityChanged);
-        finding.Severity.ShouldBe(FindingSeverity.Info);
+        finding.Severity.ShouldBe(FindingSeverity.Low);
         finding.LastSeenAt.ShouldBe(Now.AddDays(1));
         finding.FirstSeenAt.ShouldBe(Now);
     }
@@ -169,6 +169,11 @@ public sealed class FindingLifecycleTests
         data["state"].ShouldBe("New");
         data["detected"].ShouldBe("2026-12-01");
         FindingColumns.Data(Row("subdomain-mapper", addresses: []), Today)["ip"].ShouldBe("—");
+
+        var withParent = FindingColumns.Data(Row("subdomain-mapper") with { RootDomain = "example.com", TlsIssuer = "DigiCert Inc" }, Today);
+        withParent["parentDomain"].ShouldBe("example.com");
+        withParent["issuedBy"].ShouldBe("DigiCert Inc");
+        data["issuedBy"].ShouldBe("—"); // no certificate seen yet
     }
 
     [Fact]
@@ -182,7 +187,10 @@ public sealed class FindingLifecycleTests
         data["expiryBand"].ShouldBe("Critical (<30d)");
         data["privacy"].ShouldBe("Disabled");
         data["registrar"].ShouldBe("Example Registrar");
-        data["detected"].ShouldBe("2024-12-01");
+        data["registeredAt"].ShouldBe("2024-12-01");
+        data["expiresAt"].ShouldBe("2026-12-20");
+        data["location"].ShouldBe("—"); // not located yet
+        data["detected"].ShouldBe("2026-12-01"); // first found by us, not the registration date
     }
 
     [Theory]

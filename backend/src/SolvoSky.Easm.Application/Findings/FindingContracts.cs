@@ -24,7 +24,8 @@ public sealed class FindingListQuery : PagedQuery
 {
     /// <summary>Column keys of the module tables (catalog.column_definitions) that the API can sort on.</summary>
     public static readonly string[] SortFields =
-        ["id", "detected", "lastSeen", "severity", "status", "subdomain", "domain", "asset", "state", "registrar", "remainingDays", "privacy"];
+        ["id", "detected", "lastSeen", "severity", "status", "subdomain", "domain", "asset", "state", "registrar", "remainingDays", "privacy",
+         "expiresAt", "registeredAt", "issuedBy"];
 
     public FindingStatus? Status { get; init; }
 
@@ -67,7 +68,17 @@ public sealed record FindingRawRow(
     string? Registrar,
     DateTimeOffset? RegisteredAt,
     DateTimeOffset? ExpiresAt,
-    bool? PrivacyEnabled);
+    bool? PrivacyEnabled)
+{
+    /// <summary>The verified domain the asset was found under (Subdomain Mapper: "parent domain").</summary>
+    public string? RootDomain { get; init; }
+
+    /// <summary>Issuer of the TLS certificate the host presents.</summary>
+    public string? TlsIssuer { get; init; }
+
+    /// <summary>Hosting location ("City, Country") of the domain's own address (WHOIS WatchGuard).</summary>
+    public string? Location { get; init; }
+}
 
 /// <summary>
 /// One table row. <see cref="Data"/> holds the sub-module's column values keyed by column key (strings, numbers

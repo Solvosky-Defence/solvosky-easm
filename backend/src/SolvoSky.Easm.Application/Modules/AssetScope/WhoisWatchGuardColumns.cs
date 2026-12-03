@@ -13,10 +13,12 @@ public static class WhoisWatchGuardColumns
         data["domain"] = row.AssetValue;
         data["note"] = row.Note ?? string.Empty;
         data["registrar"] = row.Registrar ?? "Unknown";
-        data["remainingDays"] = remaining;
-        data["expiresAt"] = row.ExpiresAt is { } expires ? FindingColumns.IstDate(expires) : string.Empty;
+        data["location"] = row.Location ?? "—";
+        data["registeredAt"] = row.RegisteredAt is { } registered ? FindingColumns.IstDate(registered) : "—";
+        data["expiresAt"] = row.ExpiresAt is { } expires ? FindingColumns.IstDate(expires) : "—";
+        data["remainingDays"] = remaining; // shown under the expiry date
         data["expiryBand"] = FindingColumns.BandLabel(FindingColumns.Band(remaining));
         data["privacy"] = FindingColumns.PrivacyLabel(row.PrivacyEnabled);
-        data["detected"] = FindingColumns.IstDate(row.RegisteredAt ?? row.FirstSeenAt);
+        data["detected"] = FindingColumns.IstDate(row.FirstSeenAt); // when we first found the domain
     }
 }

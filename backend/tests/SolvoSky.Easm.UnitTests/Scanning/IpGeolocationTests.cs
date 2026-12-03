@@ -54,4 +54,57 @@ public sealed class IpGeolocationTests
         location.CountryCode.ShouldBe("US");
         location.City.ShouldBe("XY"); // control characters removed
     }
+
+    [Fact]
+    public void IpInfo_ReadsLocationAndSplitsTheNetwork()
+    {
+        var result = IpInfoGeolocator.Parse(Encoding.UTF8.GetBytes("""
+            {"ip":"3.109.135.188","city":"Mumbai","region":"Maharashtra","country":"IN","loc":"19.0728,72.8826","org":"AS16509 Amazon.com, Inc."}
+            """));
+
+        result.Found.ShouldBeTrue();
+        result.City.ShouldBe("Mumbai");
+        result.Country.ShouldBe("India");
+        result.Latitude.ShouldBe(19.0728);
+        result.Asn.ShouldBe("AS16509");
+        result.Network.ShouldBe("Amazon.com, Inc.");
+        IpInfoGeolocator.Parse(Encoding.UTF8.GetBytes("""{"ip":"10.0.0.1","bogon":true}""")).Found.ShouldBeFalse();
+    }
+
+    [Fact]
+    public void FreeIpApi_ReadsLocation_AndTreatsZeroZeroAsUnknown()
+    {
+        FreeIpApiGeolocator.Parse(Encoding.UTF8.GetBytes("""
+            {"latitude":19.07,"longitude":72.87,"countryName":"India","countryCode":"IN","cityName":"Mumbai","regionName":"Maharashtra"}
+            """)).City.ShouldBe("Mumbai");
+        FreeIpApiGeolocator.Parse(Encoding.UTF8.GetBytes("""{"latitude":0,"longitude":0}""")).Found.ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task Chain_SkipsARateLimitedService_AndUsesTheNext()
+    {
+        var limited = new FakeProvider("a", GeoLookup.Limited);
+        var found = new FakeProvider("b", new GeoLookup(true, false, City: "Mumbai", Latitude: 19, Longitude: 72));
+        var chain = new ChainedGeolocator([limited, found]);
+
+        (await chain.LookupAsync(System.Net.IPAddress.Parse("8.8.8.8"), CancellationToken.None)).Source.ShouldBe("b");
+        (await chain.LookupAsync(System.Net.IPAddress.Parse("8.8.4.4"), CancellationToken.None)).City.ShouldBe("Mumbai");
+        limited.Calls.ShouldBe(1); // not asked again in the same run
+
+        var allLimited = new ChainedGeolocator([new FakeProvider("a", GeoLookup.Limited)]);
+        (await allLimited.LookupAsync(System.Net.IPAddress.Parse("8.8.8.8"), CancellationToken.None)).RateLimited.ShouldBeTrue();
+    }
+
+    private sealed class FakeProvider(string source, GeoLookup answer) : IGeoProvider
+    {
+        public int Calls { get; private set; }
+
+        public string Source => source;
+
+        public Task<GeoLookup> LookupAsync(System.Net.IPAddress address, CancellationToken cancellationToken)
+        {
+            Calls++;
+            return Task.FromResult(answer);
+        }
+    }
 }

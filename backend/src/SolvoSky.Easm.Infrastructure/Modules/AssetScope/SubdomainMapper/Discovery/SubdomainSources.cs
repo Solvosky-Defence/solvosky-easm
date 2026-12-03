@@ -14,6 +14,9 @@ namespace SolvoSky.Easm.Infrastructure.Modules.AssetScope.SubdomainMapper.Discov
 /// </summary>
 internal sealed record SourceResult(string Source, IReadOnlyCollection<string> Names, bool Failed, string? ErrorCode, bool Optional = false)
 {
+    /// <summary>Certificate issuers per name (Certificate Transparency sources only).</summary>
+    public IReadOnlyDictionary<string, CertificateHint>? Certificates { get; init; }
+
     public static SourceResult Error(string source, string code) => new(source, [], true, code);
 }
 
@@ -127,6 +130,7 @@ internal sealed class CrtShSource(IHttpClientFactory httpClientFactory) : ISubdo
                     await using var body = await response.Content.ReadAsStreamAsync(timeout.Token).ConfigureAwait(false);
                     await using var limited = new LimitedStream(body, MaxResponseBytes);
                     var names = new HashSet<string>(StringComparer.Ordinal);
+                    var hints = new Dictionary<string, CertificateHint>(StringComparer.Ordinal);
                     var options = new JsonSerializerOptions { MaxDepth = 8 };
                     await foreach (var entry in JsonSerializer.DeserializeAsyncEnumerable<JsonElement>(limited, options, timeout.Token).ConfigureAwait(false))
                     {
@@ -138,6 +142,13 @@ internal sealed class CrtShSource(IHttpClientFactory httpClientFactory) : ISubdo
                         if (entry.TryGetProperty("name_value", out var value) && value.ValueKind == JsonValueKind.String)
                         {
                             CandidateNames.AddSplit(names, value.GetString(), rootDomain, maxNames);
+                            CertificateHints.Add(
+                                hints,
+                                value.GetString(),
+                                entry.TryGetProperty("issuer_name", out var issuer) && issuer.ValueKind == JsonValueKind.String ? issuer.GetString() : null,
+                                entry.TryGetProperty("not_after", out var notAfter) && notAfter.ValueKind == JsonValueKind.String ? CertificateHints.ParseDate(notAfter.GetString()) : null,
+                                rootDomain,
+                                maxNames * 2);
                         }
 
                         if (entry.TryGetProperty("common_name", out var common) && common.ValueKind == JsonValueKind.String)
@@ -151,7 +162,7 @@ internal sealed class CrtShSource(IHttpClientFactory httpClientFactory) : ISubdo
                         }
                     }
 
-                    return new SourceResult(Name, names, false, unexpiredOnly ? "unexpired_only" : null);
+                    return new SourceResult(Name, names, false, unexpiredOnly ? "unexpired_only" : null) { Certificates = hints };
                 }
             }
             catch (LimitedStream.LimitExceededException)
@@ -199,12 +210,14 @@ internal sealed class CertSpotterSource(IHttpClientFactory httpClientFactory, Mi
     public async Task<SourceResult> FindAsync(string rootDomain, int maxNames, CancellationToken cancellationToken)
     {
         var names = new HashSet<string>(StringComparer.Ordinal);
+        var hints = new Dictionary<string, CertificateHint>(StringComparer.Ordinal);
+        SourceResult Result(bool failed, string? code) => new(Name, names, failed, code) { Certificates = hints };
         string? after = null;
         var waits = 0;
 
         for (var page = 0; page < MaxPages && names.Count < maxNames; page++)
         {
-            var url = $"https://api.certspotter.com/v1/issuances?domain={Uri.EscapeDataString(rootDomain)}&include_subdomains=true&expand=dns_names"
+            var url = $"https://api.certspotter.com/v1/issuances?domain={Uri.EscapeDataString(rootDomain)}&include_subdomains=true&expand=dns_names&expand=issuer"
                 + (after is null ? string.Empty : "&after=" + Uri.EscapeDataString(after));
 
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
@@ -230,7 +243,7 @@ internal sealed class CertSpotterSource(IHttpClientFactory httpClientFactory, Mi
                         ?? TimeSpan.FromSeconds(20);
                     if (waits >= MaxRateLimitWaits || wait > MaxRateLimitWait)
                     {
-                        return new SourceResult(Name, names, true, "rate_limited");
+                        return Result(true, "rate_limited");
                     }
 
                     waits++;
@@ -241,19 +254,19 @@ internal sealed class CertSpotterSource(IHttpClientFactory httpClientFactory, Mi
 
                 if (response.StatusCode != HttpStatusCode.OK)
                 {
-                    return new SourceResult(Name, names, true, "http_" + ((int)response.StatusCode).ToString(CultureInfo.InvariantCulture));
+                    return Result(true, "http_" + ((int)response.StatusCode).ToString(CultureInfo.InvariantCulture));
                 }
 
                 var body = await OutboundSafety.ReadLimitedAsync(response.Content, MaxPageBytes, timeout.Token).ConfigureAwait(false);
                 if (body is null)
                 {
-                    return new SourceResult(Name, names, true, "response_too_large");
+                    return Result(true, "response_too_large");
                 }
 
                 using var document = JsonDocument.Parse(body, new JsonDocumentOptions { MaxDepth = 8 });
                 if (document.RootElement.ValueKind != JsonValueKind.Array)
                 {
-                    return new SourceResult(Name, names, true, "invalid_response");
+                    return Result(true, "invalid_response");
                 }
 
                 string? lastId = null;
@@ -276,6 +289,16 @@ internal sealed class CertSpotterSource(IHttpClientFactory httpClientFactory, Mi
                             if (dnsName.ValueKind == JsonValueKind.String)
                             {
                                 CandidateNames.AddSplit(names, dnsName.GetString(), rootDomain, maxNames);
+                                CertificateHints.Add(
+                                    hints,
+                                    dnsName.GetString(),
+                                    issuance.TryGetProperty("issuer", out var issuer) && issuer.ValueKind == JsonValueKind.Object
+                                        && issuer.TryGetProperty("name", out var issuerName) && issuerName.ValueKind == JsonValueKind.String
+                                        ? issuerName.GetString()
+                                        : null,
+                                    issuance.TryGetProperty("not_after", out var notAfter) && notAfter.ValueKind == JsonValueKind.String ? CertificateHints.ParseDate(notAfter.GetString()) : null,
+                                    rootDomain,
+                                    maxNames * 2);
                             }
                         }
                     }
@@ -284,26 +307,26 @@ internal sealed class CertSpotterSource(IHttpClientFactory httpClientFactory, Mi
                 // An empty page or no id means the end; an id that is not a plain number is not trusted for paging.
                 if (lastId is null || lastId.Length > 30 || !lastId.All(char.IsAsciiDigit))
                 {
-                    return new SourceResult(Name, names, false, null);
+                    return Result(false, null);
                 }
 
                 after = lastId;
             }
             catch (JsonException)
             {
-                return new SourceResult(Name, names, true, "invalid_response");
+                return Result(true, "invalid_response");
             }
             catch (HttpRequestException)
             {
-                return new SourceResult(Name, names, true, "unreachable");
+                return Result(true, "unreachable");
             }
             catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
             {
-                return new SourceResult(Name, names, true, "timeout");
+                return Result(true, "timeout");
             }
         }
 
-        return new SourceResult(Name, names, false, null);
+        return Result(false, null);
     }
 }
 

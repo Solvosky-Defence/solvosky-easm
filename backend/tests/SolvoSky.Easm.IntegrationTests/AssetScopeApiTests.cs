@@ -326,7 +326,7 @@ public sealed class AssetScopeApiTests(PostgresApiFactory factory) : IClassFixtu
 
             var writer = new SolvoSky.Easm.Infrastructure.Scanning.FindingWriter(db, clock);
             await writer.UpsertAsync("assetscope", "subdomain-mapper", "subdomain", asset, asset.Value,
-                new SolvoSky.Easm.Infrastructure.Scanning.RuleResult(FindingSeverity.Info, null), CancellationToken.None);
+                new SolvoSky.Easm.Infrastructure.Scanning.RuleResult(FindingSeverity.Low, null), CancellationToken.None);
             await db.SaveChangesAsync();
             return await db.Findings.IgnoreQueryFilters().Where(f => f.AssetId == asset.Id).Select(f => f.Reference).SingleAsync();
         }
@@ -343,7 +343,7 @@ public sealed class AssetScopeApiTests(PostgresApiFactory factory) : IClassFixtu
         await using var app = NoMfa(factory);
         using var superAdmin = Client(app, await SuperAdminTokenAsync(factory, app));
         var tenant = await CreateOrganizationAsync(app, superAdmin, AssetScope);
-        var rule = new SolvoSky.Easm.Infrastructure.Scanning.RuleResult(FindingSeverity.Info, null);
+        var rule = new SolvoSky.Easm.Infrastructure.Scanning.RuleResult(FindingSeverity.Low, null);
 
         await using var scope = factory.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<SolvoSky.Easm.Infrastructure.Persistence.EasmDbContext>();

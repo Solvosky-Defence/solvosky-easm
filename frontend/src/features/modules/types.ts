@@ -1,6 +1,7 @@
 import type { Accent } from '../../config/module-icons'
 
-export type Severity = 'critical' | 'high' | 'medium' | 'low' | 'info'
+/** The four severity levels used in every module. */
+export type Severity = 'critical' | 'high' | 'medium' | 'low'
 
 /** Triage states a user can set on a result (same set on every module table). */
 export const FINDING_STATUSES = ['Open', 'Fixed', 'Accept Risk', 'False Positive'] as const
@@ -37,6 +38,7 @@ export const CELL_KINDS = [
   'ssl',
   'record',
   'actions',
+  'expiry',
 ] as const
 
 export type CellKind = (typeof CELL_KINDS)[number]

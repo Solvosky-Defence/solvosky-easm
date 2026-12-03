@@ -11,6 +11,7 @@ using SolvoSky.Easm.Domain.Scanning;
 using SolvoSky.Easm.Infrastructure.Admin;
 using SolvoSky.Easm.Infrastructure.Persistence;
 using SolvoSky.Easm.Infrastructure.Persistence.Querying;
+using SolvoSky.Easm.Infrastructure.Scanning.Geo;
 
 namespace SolvoSky.Easm.Infrastructure.Findings;
 
@@ -47,6 +48,9 @@ internal sealed class FindingQueries(EasmDbContext db) : IFindingQueries
         ["registrar"] = s => s.Whois!.Registrar,
         ["remainingDays"] = s => s.Whois!.ExpiresAt,
         ["privacy"] = s => s.Whois!.PrivacyEnabled,
+        ["expiresAt"] = s => s.Whois!.ExpiresAt,
+        ["registeredAt"] = s => s.Whois!.RegisteredAt,
+        ["issuedBy"] = s => s.Asset.TlsIssuer,
     };
 
     public async Task<PagedResult<FindingRawRow>> ListAsync(string moduleCode, string subModuleCode, FindingListQuery query, DateOnly today, CancellationToken cancellationToken)
@@ -60,6 +64,7 @@ internal sealed class FindingQueries(EasmDbContext db) : IFindingQueries
         List<FindingRawRow> items = total <= page.Skip
             ? []
             : await Rows(source.ApplySort(sort, Sort).Skip(page.Skip).Take(page.PageSize)).ToListAsync(cancellationToken).ConfigureAwait(false);
+        items = await WithLocationsAsync(items, cancellationToken).ConfigureAwait(false);
 
         return new PagedResult<FindingRawRow>(items, page.Page, page.PageSize, total);
     }
@@ -68,9 +73,10 @@ internal sealed class FindingQueries(EasmDbContext db) : IFindingQueries
     {
         ArgumentNullException.ThrowIfNull(query);
         var sort = SortSpec.Parse(query.Sort, FindingListQuery.SortFields, "-severity,-detected");
-        return await Rows(Filtered(moduleCode, subModuleCode, query, today).ApplySort(sort, Sort).Take(Math.Clamp(max, 1, 50_000)))
+        var rows = await Rows(Filtered(moduleCode, subModuleCode, query, today).ApplySort(sort, Sort).Take(Math.Clamp(max, 1, 50_000)))
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
+        return await WithLocationsAsync(rows, cancellationToken).ConfigureAwait(false);
     }
 
     public async Task<FindingSummaryDto> SummaryAsync(string moduleCode, string subModuleCode, DateOnly today, CancellationToken cancellationToken)
@@ -299,10 +305,84 @@ internal sealed class FindingQueries(EasmDbContext db) : IFindingQueries
                 EF.Functions.ILike(s.Asset.Value, pattern, Like.EscapeCharacter)
                 || EF.Functions.ILike(s.Finding.Reference, pattern, Like.EscapeCharacter)
                 || (s.Finding.Note != null && EF.Functions.ILike(s.Finding.Note, pattern, Like.EscapeCharacter))
-                || (s.Whois != null && s.Whois.Registrar != null && EF.Functions.ILike(s.Whois.Registrar, pattern, Like.EscapeCharacter)));
+                || (s.Whois != null && s.Whois.Registrar != null && EF.Functions.ILike(s.Whois.Registrar, pattern, Like.EscapeCharacter))
+                || (s.Asset.TlsIssuer != null && EF.Functions.ILike(s.Asset.TlsIssuer, pattern, Like.EscapeCharacter)));
         }
 
         return source;
+    }
+
+    /// <summary>
+    /// Hosting location of WHOIS WatchGuard domains ("City, Country") from the IP location cache: the domain's own
+    /// address (resolved by WHOIS WatchGuard), else the apex host proven by the Subdomain Mapper. While an address is
+    /// not located yet the column says so instead of staying blank. One query per page, not one per row.
+    /// </summary>
+    private async Task<List<FindingRawRow>> WithLocationsAsync(List<FindingRawRow> rows, CancellationToken cancellationToken)
+    {
+        var whoisRows = rows.Where(r => r.SubModuleCode == ScanModules.WhoisWatchGuard).ToList();
+        if (whoisRows.Count == 0)
+        {
+            return rows;
+        }
+
+        static string? FirstPublic(IEnumerable<string> addresses) =>
+            addresses.Select(IpGeolocationRefresher.Canonical).FirstOrDefault(ip => ip is not null);
+
+        var addressOf = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var row in whoisRows)
+        {
+            if (FirstPublic(row.Addresses) is { } own)
+            {
+                addressOf[row.AssetValue] = own;
+            }
+        }
+
+        var missing = whoisRows.Select(r => r.AssetValue).Where(d => !addressOf.ContainsKey(d)).Distinct(StringComparer.Ordinal).ToList();
+        if (missing.Count > 0)
+        {
+            var hosts = await db.Assets.AsNoTracking()
+                .Where(a => a.Kind == AssetKind.Subdomain && missing.Contains(a.Value) && a.State != AssetState.Inactive)
+                .Select(a => new { a.Value, a.Addresses })
+                .ToListAsync(cancellationToken)
+                .ConfigureAwait(false);
+            foreach (var host in hosts)
+            {
+                if (!addressOf.ContainsKey(host.Value) && FirstPublic(host.Addresses) is { } ip)
+                {
+                    addressOf[host.Value] = ip;
+                }
+            }
+        }
+
+        var ips = addressOf.Values.Distinct(StringComparer.Ordinal).ToList();
+        var placeByIp = new Dictionary<string, string>(StringComparer.Ordinal);
+        if (ips.Count > 0)
+        {
+            var places = await db.IpLocations.AsNoTracking()
+                .Where(l => ips.Contains(l.Ip))
+                .Select(l => new { l.Ip, l.City, l.Country, l.Failed })
+                .ToListAsync(cancellationToken)
+                .ConfigureAwait(false);
+            foreach (var p in places)
+            {
+                placeByIp[p.Ip] = p.Failed
+                    ? "Location unknown"
+                    : string.Join(", ", new[] { p.City, p.Country }.Where(x => !string.IsNullOrWhiteSpace(x)));
+            }
+        }
+
+        return rows.Select(r =>
+        {
+            if (r.SubModuleCode != ScanModules.WhoisWatchGuard)
+            {
+                return r;
+            }
+
+            var location = !addressOf.TryGetValue(r.AssetValue, out var ip)
+                ? "No public website"
+                : placeByIp.TryGetValue(ip, out var place) && place.Length > 0 ? place : "Locating…";
+            return r with { Location = location };
+        }).ToList();
     }
 
     private IQueryable<FindingRawRow> Rows(IQueryable<FindingSource> source) =>
@@ -324,7 +404,11 @@ internal sealed class FindingQueries(EasmDbContext db) : IFindingQueries
             s.Whois == null ? null : s.Whois.Registrar,
             s.Whois == null ? null : s.Whois.RegisteredAt,
             s.Whois == null ? null : s.Whois.ExpiresAt,
-            s.Whois == null ? null : s.Whois.PrivacyEnabled));
+            s.Whois == null ? null : s.Whois.PrivacyEnabled)
+        {
+            RootDomain = s.Asset.RootDomain,
+            TlsIssuer = s.Asset.TlsIssuer,
+        });
 
     private static List<CountDto> Count(IEnumerable<string> values) =>
         values

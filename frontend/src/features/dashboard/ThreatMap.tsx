@@ -61,17 +61,10 @@ const severityColor: Record<MapSeverity | 'none', string> = {
   High: '#f97316',
   Medium: '#f59e0b',
   Low: '#38bdf8',
-  Info: '#22d3ee',
   none: '#2dd4bf',
 }
 
-const severityRank: Record<MapSeverity, number> = {
-  Info: 0,
-  Low: 1,
-  Medium: 2,
-  High: 3,
-  Critical: 4,
-}
+const severityRank: Record<MapSeverity, number> = { Low: 1, Medium: 2, High: 3, Critical: 4 }
 
 const legend: { label: string; key: MapSeverity | 'none' }[] = [
   { label: 'Critical', key: 'Critical' },

@@ -27,10 +27,10 @@ internal static class SubdomainRules
             return new RuleResult(FindingSeverity.High, $"Possible takeover: CNAME points to {asset.CnameChain[^1]}, which does not exist");
         }
 
-        // A wildcard match may not be a separate host: never raise it above Info.
+        // A wildcard match may not be a separate host: never raise it above Low.
         if (asset.IsWildcard)
         {
-            return new RuleResult(FindingSeverity.Info, "Resolves through wildcard DNS");
+            return new RuleResult(FindingSeverity.Low, "Resolves through wildcard DNS");
         }
 
         var reachable = asset.HttpStatus is not null || asset.HttpsStatus is not null;
@@ -51,10 +51,10 @@ internal static class SubdomainRules
 
         if (asset.State == AssetState.New)
         {
-            return new RuleResult(FindingSeverity.Info, "New subdomain");
+            return new RuleResult(FindingSeverity.Low, "New subdomain");
         }
 
-        return new RuleResult(FindingSeverity.Info, null);
+        return new RuleResult(FindingSeverity.Low, null); // exposed host, nothing wrong found: lowest level
     }
 
     /// <summary>

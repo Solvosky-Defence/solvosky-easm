@@ -50,7 +50,7 @@ public sealed class AssetScopeRulesTests
         asset.ObserveResolved(["crtsh"], ["203.0.113.10"], [], true, false, false, Now);
         asset.RecordProbe(200, null, false, null, null, null, Now);
 
-        SubdomainRules.Evaluate(asset).Severity.ShouldBe(FindingSeverity.Info);
+        SubdomainRules.Evaluate(asset).Severity.ShouldBe(FindingSeverity.Low);
     }
 
     [Fact]
@@ -68,7 +68,7 @@ public sealed class AssetScopeRulesTests
         var asset = Subdomain("jenkins.example.com");
         asset.RecordProbe(null, null, null, null, null, "timeout", Now);
 
-        SubdomainRules.Evaluate(asset).Severity.ShouldBe(FindingSeverity.Info);
+        SubdomainRules.Evaluate(asset).Severity.ShouldBe(FindingSeverity.Low);
     }
 
     [Fact]
@@ -96,11 +96,11 @@ public sealed class AssetScopeRulesTests
     {
         var asset = Subdomain("blog.example.com", baseline: false);
         asset.State.ShouldBe(AssetState.New);
-        SubdomainRules.Evaluate(asset).ShouldBe(new RuleResult(FindingSeverity.Info, "New subdomain"));
+        SubdomainRules.Evaluate(asset).ShouldBe(new RuleResult(FindingSeverity.Low, "New subdomain"));
 
         asset.ObserveResolved([], ["203.0.113.10"], [], false, false, false, Now.Add(Asset.NewPeriod));
         asset.State.ShouldBe(AssetState.Active);
-        SubdomainRules.Evaluate(asset).ShouldBe(new RuleResult(FindingSeverity.Info, null));
+        SubdomainRules.Evaluate(asset).ShouldBe(new RuleResult(FindingSeverity.Low, null));
     }
 
     [Fact]
@@ -154,7 +154,7 @@ public sealed class AssetScopeRulesTests
     [InlineData(29, FindingSeverity.Critical)]
     [InlineData(30, FindingSeverity.High)]
     [InlineData(59, FindingSeverity.High)]
-    [InlineData(60, FindingSeverity.Info)]
+    [InlineData(60, FindingSeverity.Low)]
     public void ExpiryBands(int remainingDays, FindingSeverity severity) =>
         WhoisRules.Evaluate(Whois(), remainingDays, Now).Severity.ShouldBe(severity);
 
@@ -165,7 +165,7 @@ public sealed class AssetScopeRulesTests
         record.Apply(Snapshot("Other Registrar", null, true, null), Now);
 
         WhoisRules.Evaluate(record, 300, Now).ShouldBe(new RuleResult(FindingSeverity.High, "Registrar changed (was Example Registrar)"));
-        WhoisRules.Evaluate(record, 300, Now.Add(WhoisRules.ChangeAlertPeriod)).Severity.ShouldBe(FindingSeverity.Info);
+        WhoisRules.Evaluate(record, 300, Now.Add(WhoisRules.ChangeAlertPeriod)).Severity.ShouldBe(FindingSeverity.Low);
     }
 
     [Fact]
@@ -192,8 +192,8 @@ public sealed class AssetScopeRulesTests
     public void MissingTransferLock_IsMedium_OnlyWhenTheRegistryPublishesStatusCodes()
     {
         WhoisRules.Evaluate(Whois(status: ["ok"]), 300, Now).Severity.ShouldBe(FindingSeverity.Medium);
-        WhoisRules.Evaluate(Whois(status: [], privacy: true), 300, Now).Severity.ShouldBe(FindingSeverity.Info);
-        WhoisRules.Evaluate(Whois(status: ["serverTransferProhibited"]), 300, Now).Severity.ShouldBe(FindingSeverity.Info);
+        WhoisRules.Evaluate(Whois(status: [], privacy: true), 300, Now).Severity.ShouldBe(FindingSeverity.Low);
+        WhoisRules.Evaluate(Whois(status: ["serverTransferProhibited"]), 300, Now).Severity.ShouldBe(FindingSeverity.Low);
     }
 
     [Fact]
@@ -209,7 +209,7 @@ public sealed class AssetScopeRulesTests
         var record = WhoisRecord.Create(OrganizationId, Guid.NewGuid(), "example.com");
         record.Apply(Snapshot("Example Registrar", null, true, null) with { ExpiresAt = null }, Now);
 
-        WhoisRules.Evaluate(record, null, Now).ShouldBe(new RuleResult(FindingSeverity.Info, "Expiry date not published by the registry"));
+        WhoisRules.Evaluate(record, null, Now).ShouldBe(new RuleResult(FindingSeverity.Low, "Expiry date not published by the registry"));
     }
 
     // ── Candidate names (scope) ──────────────────────────────────────────────────────────────────────

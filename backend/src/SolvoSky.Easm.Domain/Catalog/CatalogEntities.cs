@@ -93,6 +93,9 @@ public enum ColumnKind
     Ssl,
     Record,
     Actions,
+
+    /// <summary>A date with the remaining days on a second line (e.g. domain expiry). Added last: stored as text.</summary>
+    Expiry,
 }
 
 /// <summary>

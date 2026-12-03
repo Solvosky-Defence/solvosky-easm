@@ -62,6 +62,7 @@ internal sealed partial class ScanJobRunner(
     ILogger<ScanJobRunner> logger) : IScanJobProcessor
 {
     internal static readonly TimeSpan Lease = TimeSpan.FromMinutes(5);
+    private const int PostScanGeoLookups = 25;
     private static readonly TimeSpan HeartbeatInterval = TimeSpan.FromMinutes(1);
 
     /// <summary>Claims the next due scan, if any. Returns its ID.</summary>
@@ -170,6 +171,31 @@ internal sealed partial class ScanJobRunner(
         }
 
         await FinishAsync(job, CancellationToken.None).ConfigureAwait(false);
+        await LocateNewAddressesAsync(stoppingToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Locates a few of the addresses the scan just found (the monitored domains' own first), so the WHOIS Location
+    /// column and the threat map fill in right after the scan instead of at the next 15-minute run. Never affects
+    /// the scan result.
+    /// </summary>
+    private async Task LocateNewAddressesAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            await using var scope = scopes.CreateAsyncScope();
+            await scope.ServiceProvider.GetRequiredService<Geo.IpGeolocationRefresher>().RefreshAsync(PostScanGeoLookups, cancellationToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            // Worker shutting down.
+        }
+#pragma warning disable CA1031 // Location lookups are best effort; the scan has already been recorded.
+        catch (Exception exception)
+#pragma warning restore CA1031
+        {
+            LogGeoFailed(logger, exception);
+        }
     }
 
     private async Task<string?> RunTimeCheckAsync(ScanJob job, CancellationToken cancellationToken)
@@ -279,6 +305,9 @@ internal sealed partial class ScanJobRunner(
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Scan {ScanId} finished: {Status} ({Code})")]
     private static partial void LogFinished(ILogger logger, Guid scanId, string status, string code);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Locating new IP addresses after the scan failed; the 15-minute job will retry")]
+    private static partial void LogGeoFailed(ILogger logger, Exception exception);
 
     [LoggerMessage(Level = LogLevel.Error, Message = "Scan {ScanId} failed with an unexpected error")]
     private static partial void LogFailed(ILogger logger, Exception exception, Guid scanId);

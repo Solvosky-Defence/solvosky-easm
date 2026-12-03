@@ -257,6 +257,10 @@ public sealed class ExportFindingsHandler(FindingAccess access, IFindingQueries 
         "expiryBand" => "Expiry band",
         "privacy" => "WHOIS privacy",
         "asset" => "Asset",
+        "parentDomain" => "Parent domain",
+        "issuedBy" => "Certificate issued by",
+        "location" => "Hosting location",
+        "registeredAt" => "Registered on",
         _ => key,
     };
 }

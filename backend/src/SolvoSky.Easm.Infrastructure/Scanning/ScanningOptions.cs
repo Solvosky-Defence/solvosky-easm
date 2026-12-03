@@ -51,7 +51,10 @@ public sealed class ScanningOptions
     public string? GeoApiKey { get; set; }
 
     /// <summary>IP addresses looked up per run (every 15 minutes), one per second.</summary>
-    public int GeoLookupsPerRun { get; set; } = 60;
+    public int GeoLookupsPerRun { get; set; } = 120;
+
+    /// <summary>Optional ipinfo.io token (higher limit) – user-secrets / secret store only, never appsettings.</summary>
+    public string? GeoIpinfoToken { get; set; }
 
     internal int SafeGeoLookupsPerRun => Math.Clamp(GeoLookupsPerRun, 1, 1000);
 

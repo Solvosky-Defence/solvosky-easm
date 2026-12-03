@@ -19,7 +19,6 @@ const severityTiles: { label: string; accent: Accent; className: string }[] = [
   { label: 'High', accent: 'high', className: 'text-high' },
   { label: 'Medium', accent: 'amber', className: 'text-medium' },
   { label: 'Low', accent: 'cyan', className: 'text-low' },
-  { label: 'Info', accent: 'primary', className: 'text-info' },
 ]
 
 export function DashboardPage() {
@@ -48,8 +47,8 @@ export function DashboardPage() {
         </Panel>
 
         <Panel title="Security Overview" subtitle="Open findings by severity">
-          <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-6">
-            <div className="rounded-lg border border-border bg-surface-2 p-3 sm:col-span-3 lg:col-span-1">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+            <div className="rounded-lg border border-border bg-surface-2 p-3 sm:col-span-2 lg:col-span-1">
               <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
                 Rating
               </p>

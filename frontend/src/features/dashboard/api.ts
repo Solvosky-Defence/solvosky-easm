@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { apiClient } from '../../lib/api/client'
 
-export type MapSeverity = 'Info' | 'Low' | 'Medium' | 'High' | 'Critical'
+export type MapSeverity = 'Low' | 'Medium' | 'High' | 'Critical'
 
 /** One place on the Global Threat Map (the organisation's assets whose IPs are located there). */
 export interface ThreatMapPoint {
