@@ -9,6 +9,11 @@ public static class ScanModules
     public const string SubdomainMapper = "subdomain-mapper";
     public const string WhoisWatchGuard = "whois-watchguard";
 
+    public const string MailShield = "mailshield"; // shown as "Email Security"
+    public const string EmailSpoofing = "email-spoofing";
+    public const string MailSecurity = "mail-security";
+    public const string BimiRecords = "bimi-records";
+
     /// <summary>
     /// Which identifier types each scannable module works on. Verifying an identifier of one of these types
     /// starts the module's first (onboarding) scan. Later modules (IP, app URL …) add their entry here.
@@ -17,11 +22,13 @@ public static class ScanModules
         new Dictionary<string, IReadOnlySet<string>>(StringComparer.Ordinal)
         {
             [AssetScope] = new HashSet<string>(StringComparer.Ordinal) { "domain" },
+            [MailShield] = new HashSet<string>(StringComparer.Ordinal) { "domain" },
         };
 
     public static IReadOnlyList<string> SubModulesOf(string moduleCode) => moduleCode switch
     {
         AssetScope => [SubdomainMapper, WhoisWatchGuard],
+        MailShield => [EmailSpoofing, MailSecurity, BimiRecords],
         _ => [],
     };
 
@@ -32,6 +39,9 @@ public static class ScanModules
     {
         SubdomainMapper => "AS-SD",
         WhoisWatchGuard => "AS-WH",
+        EmailSpoofing => "ES-SP",
+        MailSecurity => "ES-MS",
+        BimiRecords => "ES-BI",
         _ => throw new ArgumentOutOfRangeException(nameof(subModuleCode), "No reference prefix for this sub-module."),
     };
 }

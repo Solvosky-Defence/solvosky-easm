@@ -74,7 +74,7 @@ describe('WorkspaceLayout', () => {
     expect(screen.getByText('Acme Payments')).toBeTruthy()
     expect(screen.getByText('acme.example.com · Free trial')).toBeTruthy()
     expect(screen.getByText('AssetScope')).toBeTruthy()
-    expect(screen.queryByText('MailShield')).toBeNull()
+    expect(screen.queryByText('Email Security')).toBeNull()
 
     expect(screen.getByRole('link', { name: /watch list/i })).toBeTruthy()
     expect(screen.getByRole('link', { name: /audit log/i })).toBeTruthy()

@@ -46,13 +46,11 @@ internal static class CatalogSeed
             new("certpulse", "CertPulse"),
             new("waflyzer", "WAFlyzer"),
         ]),
-        new("mailshield", "MailShield", "Email authentication and mail server health.", CatalogStatus.Active,
+        new("mailshield", "Email Security", "Email spoofing protection, mail transport security and BIMI brand records.", CatalogStatus.Active,
         [
-            new("spf", "SPF"),
-            new("dkim", "DKIM"),
-            new("dmarc", "DMARC Validation"),
-            new("mail-server-health", "Mail Server Health"),
-            new("dmarc-reports", "DMARC Reports", CatalogStatus.ComingSoon),
+            new("email-spoofing", "Email Spoofing"),
+            new("mail-security", "Mail Security"),
+            new("bimi-records", "BIMI Records"),
         ]),
         new("infrasight", "InfraSight", "Technology stack and hosting history.", CatalogStatus.Active,
         [
@@ -151,16 +149,6 @@ internal static class CatalogSeed
         ActionsCol,
     ];
 
-    private static Col[] MailRecord(string record) =>
-    [
-        AlertId,
-        new("domain", "Domain", ColumnKind.Domain),
-        SeverityCol(),
-        StatusCol,
-        new("record", $"{record} record", ColumnKind.Record),
-        ActionsCol,
-    ];
-
     private static Col[] Leak(string subjectHeader) =>
     [
         new("id", "Leak ID", ColumnKind.Id),
@@ -218,14 +206,28 @@ internal static class CatalogSeed
             new("vendor", "Vendor", ColumnKind.Muted), new("issue", "Issue", ColumnKind.LongText),
             StatusCol, SeverityCol(), Detected("Created at"), ActionsCol,
         ],
-        ["mailshield/spf"] = MailRecord("SPF"),
-        ["mailshield/dkim"] = MailRecord("DKIM"),
-        ["mailshield/dmarc"] = MailRecord("DMARC"),
-        ["mailshield/dmarc-reports"] = MailRecord("DMARC"),
-        ["mailshield/mail-server-health"] =
+        ["mailshield/email-spoofing"] =
         [
-            AlertId, new("domain", "Domain", ColumnKind.Domain), new("server", "Mail server", ColumnKind.Mono),
-            new("issueType", "Issue", ColumnKind.Text), StatusCol, SeverityCol(), Detected(), ActionsCol,
+            AlertId, new("domain", "Domain", ColumnKind.Domain),
+            new("spf", "SPF", ColumnKind.Check, Sortable: false), new("dmarc", "DMARC", ColumnKind.Check, Sortable: false),
+            new("dkim", "DKIM", ColumnKind.Check, Sortable: false),
+            SeverityCol(), StatusCol, Detected(), ActionsCol,
+        ],
+        ["mailshield/mail-security"] =
+        [
+            AlertId, new("domain", "Domain", ColumnKind.Domain),
+            new("mx", "MX", ColumnKind.Check, Sortable: false), new("mtaSts", "MTA-STS", ColumnKind.Check, Sortable: false),
+            new("tlsRpt", "TLS-RPT", ColumnKind.Check, Sortable: false), new("starttls", "STARTTLS", ColumnKind.Check, Sortable: false),
+            new("issue", "Issue", ColumnKind.Text, Optional: true, Sortable: false),
+            SeverityCol(), StatusCol, Detected(), ActionsCol,
+        ],
+        ["mailshield/bimi-records"] =
+        [
+            AlertId, new("domain", "Domain", ColumnKind.Domain),
+            new("bimiVersion", "BIMI version", ColumnKind.Check, Sortable: false),
+            new("logo", "Logo", ColumnKind.Mono, Optional: true, Sortable: false),
+            new("certificate", "Certificate", ColumnKind.Mono, Optional: true, Sortable: false),
+            SeverityCol(), StatusCol, Detected(), ActionsCol,
         ],
         ["infrasight/tech-stack"] =
         [

@@ -36,7 +36,7 @@ public sealed class DatabaseTests(PostgresApiFactory factory) : IClassFixture<Po
             await db.Permissions.CountAsync()));
 
         modules.ShouldBe(10);
-        subModules.ShouldBe(31);
+        subModules.ShouldBe(29); // Email Security: 3 sub-modules (was 5)
         identifierTypes.ShouldBe(9);
         permissions.ShouldBeGreaterThanOrEqualTo(20);
     }

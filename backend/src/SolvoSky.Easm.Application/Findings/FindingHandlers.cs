@@ -6,6 +6,7 @@ using SolvoSky.Easm.Application.Common.Caching;
 using SolvoSky.Easm.Application.Common.Exceptions;
 using SolvoSky.Easm.Application.Common.Paging;
 using SolvoSky.Easm.Application.Common.Time;
+using SolvoSky.Easm.Application.Modules.MailShield;
 using SolvoSky.Easm.Application.Workspace;
 using SolvoSky.Easm.Domain.Results;
 
@@ -198,7 +199,7 @@ public sealed class ExportFindingsHandler(FindingAccess access, IFindingQueries 
         var shaped = rows.Select(r => FindingColumns.Shape(r, today)).ToList();
         List<string> dataKeys = shaped.Count == 0
             ? []
-            : shaped[0].Data.Keys.Where(k => k is not "ips").ToList();
+            : shaped[0].Data.Keys.Where(k => k is not "ips" && !k.EndsWith(EmailSecurityColumns.ToneSuffix, StringComparison.Ordinal)).ToList();
 
         var csv = new StringBuilder();
         AppendRow(csv, ["Alert ID", .. dataKeys.Select(Header), "Status", "Severity", "First seen", "Last seen"]);

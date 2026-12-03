@@ -47,6 +47,15 @@ public sealed class ScanningOptions
     /// <summary>Look up where the public IP addresses of assets are (Global Threat Map). Default on.</summary>
     public bool GeoLocation { get; set; } = true;
 
+    /// <summary>
+    /// Email Security › Mail Security: light STARTTLS test of up to 3 MX hosts on port 25 (EHLO, STARTTLS, QUIT –
+    /// never sends mail). Off when the Worker's network blocks outgoing port 25.
+    /// </summary>
+    public bool SmtpStartTlsTest { get; set; } = true;
+
+    /// <summary>Host name the STARTTLS test introduces itself with (EHLO). Should be a name you own.</summary>
+    public string SmtpHeloName { get; set; } = "scanner.solvosky.in";
+
     /// <summary>Optional ipapi.co API key (paid plan) – user-secrets / secret store only, never appsettings.</summary>
     public string? GeoApiKey { get; set; }
 

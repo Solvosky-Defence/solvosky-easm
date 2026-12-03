@@ -17,6 +17,7 @@ export type FindingStatus = (typeof FINDING_STATUSES)[number]
  * - grade: A/B/C/F letter                 - days: days left, coloured by urgency
  * - blacklist: "✓ Clean" or "n detected"  - ssl: Secure / Insecure
  * - record: DNS record value in a code box - actions: comments / history button
+ * - check: result pill (Email Security), coloured by the row's `<key>Tone` (good / warn / bad / neutral)
  */
 export const CELL_KINDS = [
   'id',
@@ -39,6 +40,7 @@ export const CELL_KINDS = [
   'record',
   'actions',
   'expiry',
+  'check',
 ] as const
 
 export type CellKind = (typeof CELL_KINDS)[number]

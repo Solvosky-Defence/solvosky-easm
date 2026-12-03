@@ -14,7 +14,7 @@ public sealed class AuthOptions
 
     public string Issuer { get; set; } = "solvosky-easm";
 
-    public TimeSpan AccessTokenLifetime { get; set; } = TimeSpan.FromHours(24);
+    public TimeSpan AccessTokenLifetime { get; set; } = TimeSpan.FromMinutes(15);
 
     public TimeSpan RefreshTokenLifetime { get; set; } = TimeSpan.FromDays(7);
 

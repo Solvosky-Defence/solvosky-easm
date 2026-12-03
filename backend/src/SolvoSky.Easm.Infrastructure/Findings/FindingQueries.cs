@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 
 using SolvoSky.Easm.Application.Common.Paging;
 using SolvoSky.Easm.Application.Findings;
+using SolvoSky.Easm.Application.Modules.MailShield;
 using SolvoSky.Easm.Application.Scanning;
 using SolvoSky.Easm.Domain.Results;
 using SolvoSky.Easm.Domain.Scanning;
@@ -124,6 +125,14 @@ internal sealed class FindingQueries(EasmDbContext db) : IFindingQueries
                 groups["expiryBand"] = Count(whois.Select(w => FindingColumns.BandLabel(FindingColumns.Band(FindingColumns.RemainingDays(w.ExpiresAt, today)))));
                 groups["privacy"] = Count(whois.Select(w => FindingColumns.PrivacyLabel(w.PrivacyEnabled)));
                 groups["registrar"] = Count(whois.Select(w => w.Registrar ?? "Unknown"));
+                break;
+
+            case ScanModules.EmailSpoofing:
+            case ScanModules.MailSecurity:
+            case ScanModules.BimiRecords:
+                // One row per verified domain: status of each from its evidence (Spoofable, Spoof-protected …).
+                var evidence = await findings.Select(f => f.Evidence).ToListAsync(cancellationToken).ConfigureAwait(false);
+                groups["summary"] = Count(evidence.Select(EmailSecurityColumns.Summary));
                 break;
         }
 
@@ -408,6 +417,7 @@ internal sealed class FindingQueries(EasmDbContext db) : IFindingQueries
         {
             RootDomain = s.Asset.RootDomain,
             TlsIssuer = s.Asset.TlsIssuer,
+            Evidence = s.Finding.ModuleCode == ScanModules.MailShield ? s.Finding.Evidence : null,
         });
 
     private static List<CountDto> Count(IEnumerable<string> values) =>

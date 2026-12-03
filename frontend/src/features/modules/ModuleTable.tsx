@@ -8,7 +8,7 @@ import {
   Filter,
   Search,
 } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { Fragment, useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import { EmptyState } from '../../components/feedback/States'
 import { SkeletonRows, SkeletonStatusRow } from '../../components/ui/Skeleton'
@@ -66,6 +66,7 @@ export function ModuleTable({
   onViewText,
   server,
   loading = false,
+  renderExpanded,
 }: {
   spec: ModuleViewSpec['table']
   rows: ResultRow[]
@@ -82,6 +83,8 @@ export function ModuleTable({
   server?: ServerTable
   /** Rows are being loaded: placeholder rows on the first load, dimmed rows while a new page loads. */
   loading?: boolean
+  /** Details shown under a row when it is clicked (Email Security DNS evidence). Without it rows don't expand. */
+  renderExpanded?: (row: ResultRow) => ReactNode
 }) {
   const [query, setQuery] = useState('')
   const [hidden, setHidden] = useState<Set<string>>(() => new Set())
@@ -90,6 +93,7 @@ export function ModuleTable({
   const [sort, setSort] = useState<SortState>(null)
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(MODULE_PAGE_SIZE)
+  const [expandedId, setExpandedId] = useState<string | null>(null)
 
   const columns = spec.columns.filter((c) => !hidden.has(c.key))
   const hasStatus = spec.columns.some((c) => c.kind === 'status')
@@ -348,39 +352,85 @@ export function ModuleTable({
                 />
               </>
             )}
-            {pageRows.map((row) => (
-              <tr
-                key={row.id}
-                className="border-b border-border/50 transition-colors last:border-b-0 hover:bg-accent/40"
-              >
-                {columns.map((c) => (
-                  <td
-                    key={c.key}
-                    className={cn('px-3 py-2.5 align-middle', c.kind === 'actions' && 'text-right')}
+            {pageRows.map((row) => {
+              const expanded = !!renderExpanded && expandedId === row.id
+              const toggle = () => setExpandedId(expanded ? null : row.id)
+              return (
+                <Fragment key={row.id}>
+                  <tr
+                    className={cn(
+                      'border-b border-border/50 transition-colors last:border-b-0 hover:bg-accent/40',
+                      renderExpanded && 'cursor-pointer',
+                      expanded && 'bg-accent/30',
+                    )}
+                    aria-expanded={renderExpanded ? expanded : undefined}
+                    tabIndex={renderExpanded ? 0 : undefined}
+                    onClick={
+                      renderExpanded
+                        ? (event) => {
+                            // Buttons, links and selects in the row keep their own action.
+                            if (
+                              (event.target as HTMLElement).closest(
+                                'button, a, select, input, textarea',
+                              )
+                            )
+                              return
+                            toggle()
+                          }
+                        : undefined
+                    }
+                    onKeyDown={
+                      renderExpanded
+                        ? (event) => {
+                            if (event.target !== event.currentTarget) return
+                            if (event.key === 'Enter' || event.key === ' ') {
+                              event.preventDefault()
+                              toggle()
+                            }
+                          }
+                        : undefined
+                    }
                   >
-                    <Cell
-                      kind={c.kind}
-                      field={c.key}
-                      header={c.header}
-                      value={row[c.key]}
-                      subText={c.subKey ? stringValue(row[c.subKey]) : undefined}
-                      row={row}
-                      readOnly={readOnly}
-                      takedown={spec.takedown}
-                      commentCount={commentCounts[row.id]}
-                      actions={{
-                        onStatusChange: (status) => onStatusChange(row.id, status),
-                        onOpen: () => onOpen(row),
-                        onComments: () => onComments(row),
-                        onTakedown: onTakedown ? () => onTakedown(row) : undefined,
-                        onReveal: onReveal ? (field) => onReveal(row, field) : undefined,
-                        onViewText,
-                      }}
-                    />
-                  </td>
-                ))}
-              </tr>
-            ))}
+                    {columns.map((c) => (
+                      <td
+                        key={c.key}
+                        className={cn(
+                          'px-3 py-2.5 align-middle',
+                          c.kind === 'actions' && 'text-right',
+                        )}
+                      >
+                        <Cell
+                          kind={c.kind}
+                          field={c.key}
+                          header={c.header}
+                          value={row[c.key]}
+                          subText={c.subKey ? stringValue(row[c.subKey]) : undefined}
+                          row={row}
+                          readOnly={readOnly}
+                          takedown={spec.takedown}
+                          commentCount={commentCounts[row.id]}
+                          actions={{
+                            onStatusChange: (status) => onStatusChange(row.id, status),
+                            onOpen: () => onOpen(row),
+                            onComments: () => onComments(row),
+                            onTakedown: onTakedown ? () => onTakedown(row) : undefined,
+                            onReveal: onReveal ? (field) => onReveal(row, field) : undefined,
+                            onViewText,
+                          }}
+                        />
+                      </td>
+                    ))}
+                  </tr>
+                  {expanded && renderExpanded && (
+                    <tr className="border-b border-border/50 bg-surface-2/40">
+                      <td colSpan={columns.length} className="px-4 py-4">
+                        {renderExpanded(row)}
+                      </td>
+                    </tr>
+                  )}
+                </Fragment>
+              )
+            })}
           </tbody>
         </table>
       </div>

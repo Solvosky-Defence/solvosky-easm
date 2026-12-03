@@ -78,6 +78,9 @@ public sealed record FindingRawRow(
 
     /// <summary>Hosting location ("City, Country") of the domain's own address (WHOIS WatchGuard).</summary>
     public string? Location { get; init; }
+
+    /// <summary>Evidence JSON of the last scan (Email Security: column values and detail cards).</summary>
+    public string? Evidence { get; init; }
 }
 
 /// <summary>

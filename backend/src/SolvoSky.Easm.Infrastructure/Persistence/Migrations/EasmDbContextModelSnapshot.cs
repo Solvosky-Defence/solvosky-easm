@@ -1113,7 +1113,7 @@ namespace SolvoSky.Easm.Infrastructure.Persistence.Migrations
                         },
                         new
                         {
-                            Id = new Guid("342026b5-21ac-8229-b5f8-d808032dfa65"),
+                            Id = new Guid("7593aa2f-b3ee-8fc7-94f1-1b63faba547c"),
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             DisplayOrder = 10,
                             Header = "Alert ID",
@@ -1122,12 +1122,12 @@ namespace SolvoSky.Easm.Infrastructure.Persistence.Migrations
                             IsVisible = true,
                             Key = "id",
                             Kind = "Id",
-                            SubModuleDefinitionId = new Guid("6ef36710-e3a2-86ea-a627-53e9b18e7d55"),
+                            SubModuleDefinitionId = new Guid("7dadbe2b-9f9a-8752-9a92-e2e4f4ac53bc"),
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
                         },
                         new
                         {
-                            Id = new Guid("19c7114e-f0fa-8d35-beaf-ba4854a19a67"),
+                            Id = new Guid("f6debbb9-bf65-884f-b76d-878a044a17c7"),
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             DisplayOrder = 20,
                             Header = "Domain",
@@ -1136,483 +1136,385 @@ namespace SolvoSky.Easm.Infrastructure.Persistence.Migrations
                             IsVisible = true,
                             Key = "domain",
                             Kind = "Domain",
-                            SubModuleDefinitionId = new Guid("6ef36710-e3a2-86ea-a627-53e9b18e7d55"),
+                            SubModuleDefinitionId = new Guid("7dadbe2b-9f9a-8752-9a92-e2e4f4ac53bc"),
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
                         },
                         new
                         {
-                            Id = new Guid("0f67bbf5-1000-88b3-8f4f-5007b54a2e01"),
+                            Id = new Guid("3a819ae9-b6ed-875b-8104-981bd82ace0f"),
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             DisplayOrder = 30,
-                            Header = "SPF record",
+                            Header = "SPF",
                             IsOptional = false,
                             IsSortable = false,
                             IsVisible = true,
-                            Key = "record",
-                            Kind = "Record",
-                            SubModuleDefinitionId = new Guid("6ef36710-e3a2-86ea-a627-53e9b18e7d55"),
+                            Key = "spf",
+                            Kind = "Check",
+                            SubModuleDefinitionId = new Guid("7dadbe2b-9f9a-8752-9a92-e2e4f4ac53bc"),
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
                         },
                         new
                         {
-                            Id = new Guid("0a490ec1-2d59-8aad-9b7a-396359183016"),
+                            Id = new Guid("b860c738-0fa3-8234-b116-9de088dd720d"),
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             DisplayOrder = 40,
+                            Header = "DMARC",
+                            IsOptional = false,
+                            IsSortable = false,
+                            IsVisible = true,
+                            Key = "dmarc",
+                            Kind = "Check",
+                            SubModuleDefinitionId = new Guid("7dadbe2b-9f9a-8752-9a92-e2e4f4ac53bc"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("780e90d6-42ab-88b8-b497-907179944da3"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            DisplayOrder = 50,
+                            Header = "DKIM",
+                            IsOptional = false,
+                            IsSortable = false,
+                            IsVisible = true,
+                            Key = "dkim",
+                            Kind = "Check",
+                            SubModuleDefinitionId = new Guid("7dadbe2b-9f9a-8752-9a92-e2e4f4ac53bc"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("8a25aaa7-e95f-8b3e-8e04-7623f5276cf4"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            DisplayOrder = 60,
                             Header = "Severity",
                             IsOptional = false,
                             IsSortable = true,
                             IsVisible = true,
                             Key = "severity",
                             Kind = "Severity",
-                            SubModuleDefinitionId = new Guid("6ef36710-e3a2-86ea-a627-53e9b18e7d55"),
+                            SubModuleDefinitionId = new Guid("7dadbe2b-9f9a-8752-9a92-e2e4f4ac53bc"),
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
                         },
                         new
                         {
-                            Id = new Guid("ecdcb2d9-84f8-8eeb-83c9-2797ae207f19"),
+                            Id = new Guid("67cec504-bdbb-8ee1-bdd0-c8b38f59e8d5"),
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            DisplayOrder = 50,
+                            DisplayOrder = 70,
                             Header = "Status",
                             IsOptional = false,
                             IsSortable = true,
                             IsVisible = true,
                             Key = "status",
                             Kind = "Status",
-                            SubModuleDefinitionId = new Guid("6ef36710-e3a2-86ea-a627-53e9b18e7d55"),
+                            SubModuleDefinitionId = new Guid("7dadbe2b-9f9a-8752-9a92-e2e4f4ac53bc"),
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
                         },
                         new
                         {
-                            Id = new Guid("4569bab0-033b-8b4a-bcfa-afa5750c5c32"),
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            DisplayOrder = 60,
-                            Header = "Date detected",
-                            IsOptional = true,
-                            IsSortable = true,
-                            IsVisible = true,
-                            Key = "detected",
-                            Kind = "Date",
-                            SubModuleDefinitionId = new Guid("6ef36710-e3a2-86ea-a627-53e9b18e7d55"),
-                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
-                        },
-                        new
-                        {
-                            Id = new Guid("b154cd58-bbb4-8cba-b819-9c9b6d9be5fb"),
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            DisplayOrder = 70,
-                            Header = "Actions",
-                            IsOptional = false,
-                            IsSortable = false,
-                            IsVisible = true,
-                            Key = "actions",
-                            Kind = "Actions",
-                            SubModuleDefinitionId = new Guid("6ef36710-e3a2-86ea-a627-53e9b18e7d55"),
-                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
-                        },
-                        new
-                        {
-                            Id = new Guid("61506af8-ec3c-8154-887c-6e7479e3b660"),
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            DisplayOrder = 10,
-                            Header = "Alert ID",
-                            IsOptional = false,
-                            IsSortable = true,
-                            IsVisible = true,
-                            Key = "id",
-                            Kind = "Id",
-                            SubModuleDefinitionId = new Guid("3ea859a0-4a20-808a-92af-10cf729abb6b"),
-                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
-                        },
-                        new
-                        {
-                            Id = new Guid("df657921-d061-871f-9c09-08e45a4cec1f"),
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            DisplayOrder = 20,
-                            Header = "Domain",
-                            IsOptional = false,
-                            IsSortable = true,
-                            IsVisible = true,
-                            Key = "domain",
-                            Kind = "Domain",
-                            SubModuleDefinitionId = new Guid("3ea859a0-4a20-808a-92af-10cf729abb6b"),
-                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
-                        },
-                        new
-                        {
-                            Id = new Guid("55d78145-9bd0-8dbb-96d4-6329adca67f8"),
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            DisplayOrder = 30,
-                            Header = "DKIM record",
-                            IsOptional = false,
-                            IsSortable = false,
-                            IsVisible = true,
-                            Key = "record",
-                            Kind = "Record",
-                            SubModuleDefinitionId = new Guid("3ea859a0-4a20-808a-92af-10cf729abb6b"),
-                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
-                        },
-                        new
-                        {
-                            Id = new Guid("f320cc4a-a12d-810e-bc34-73fd97f21597"),
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            DisplayOrder = 40,
-                            Header = "Severity",
-                            IsOptional = false,
-                            IsSortable = true,
-                            IsVisible = true,
-                            Key = "severity",
-                            Kind = "Severity",
-                            SubModuleDefinitionId = new Guid("3ea859a0-4a20-808a-92af-10cf729abb6b"),
-                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
-                        },
-                        new
-                        {
-                            Id = new Guid("4660bb35-4f26-8eee-8796-e20e8d8cc457"),
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            DisplayOrder = 50,
-                            Header = "Status",
-                            IsOptional = false,
-                            IsSortable = true,
-                            IsVisible = true,
-                            Key = "status",
-                            Kind = "Status",
-                            SubModuleDefinitionId = new Guid("3ea859a0-4a20-808a-92af-10cf729abb6b"),
-                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
-                        },
-                        new
-                        {
-                            Id = new Guid("654f52c7-e0c5-876b-8c84-e25550fe22bb"),
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            DisplayOrder = 60,
-                            Header = "Date detected",
-                            IsOptional = true,
-                            IsSortable = true,
-                            IsVisible = true,
-                            Key = "detected",
-                            Kind = "Date",
-                            SubModuleDefinitionId = new Guid("3ea859a0-4a20-808a-92af-10cf729abb6b"),
-                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
-                        },
-                        new
-                        {
-                            Id = new Guid("0fc77db2-950d-8895-839f-a111b28c16a5"),
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            DisplayOrder = 70,
-                            Header = "Actions",
-                            IsOptional = false,
-                            IsSortable = false,
-                            IsVisible = true,
-                            Key = "actions",
-                            Kind = "Actions",
-                            SubModuleDefinitionId = new Guid("3ea859a0-4a20-808a-92af-10cf729abb6b"),
-                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
-                        },
-                        new
-                        {
-                            Id = new Guid("5f2ff54c-18f1-8828-8c33-c5fd4a8df9fe"),
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            DisplayOrder = 10,
-                            Header = "Alert ID",
-                            IsOptional = false,
-                            IsSortable = true,
-                            IsVisible = true,
-                            Key = "id",
-                            Kind = "Id",
-                            SubModuleDefinitionId = new Guid("1344ed1e-b4b0-8414-9d15-4a6199aa0b32"),
-                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
-                        },
-                        new
-                        {
-                            Id = new Guid("7a75fd39-e806-881b-b5b0-06e74444b971"),
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            DisplayOrder = 20,
-                            Header = "Domain",
-                            IsOptional = false,
-                            IsSortable = true,
-                            IsVisible = true,
-                            Key = "domain",
-                            Kind = "Domain",
-                            SubModuleDefinitionId = new Guid("1344ed1e-b4b0-8414-9d15-4a6199aa0b32"),
-                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
-                        },
-                        new
-                        {
-                            Id = new Guid("d4137f07-d375-85b6-8bed-04222307d935"),
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            DisplayOrder = 30,
-                            Header = "DMARC record",
-                            IsOptional = false,
-                            IsSortable = false,
-                            IsVisible = true,
-                            Key = "record",
-                            Kind = "Record",
-                            SubModuleDefinitionId = new Guid("1344ed1e-b4b0-8414-9d15-4a6199aa0b32"),
-                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
-                        },
-                        new
-                        {
-                            Id = new Guid("ec31f754-294f-890c-904f-92361610c336"),
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            DisplayOrder = 40,
-                            Header = "Severity",
-                            IsOptional = false,
-                            IsSortable = true,
-                            IsVisible = true,
-                            Key = "severity",
-                            Kind = "Severity",
-                            SubModuleDefinitionId = new Guid("1344ed1e-b4b0-8414-9d15-4a6199aa0b32"),
-                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
-                        },
-                        new
-                        {
-                            Id = new Guid("b1eab1d3-fd34-8f6d-a494-d820a51e75f4"),
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            DisplayOrder = 50,
-                            Header = "Status",
-                            IsOptional = false,
-                            IsSortable = true,
-                            IsVisible = true,
-                            Key = "status",
-                            Kind = "Status",
-                            SubModuleDefinitionId = new Guid("1344ed1e-b4b0-8414-9d15-4a6199aa0b32"),
-                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
-                        },
-                        new
-                        {
-                            Id = new Guid("2edc70b4-8216-8396-8b5f-fa612307c64a"),
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            DisplayOrder = 60,
-                            Header = "Date detected",
-                            IsOptional = true,
-                            IsSortable = true,
-                            IsVisible = true,
-                            Key = "detected",
-                            Kind = "Date",
-                            SubModuleDefinitionId = new Guid("1344ed1e-b4b0-8414-9d15-4a6199aa0b32"),
-                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
-                        },
-                        new
-                        {
-                            Id = new Guid("2b503629-f2f7-8b2c-a4d2-8ba141e1e737"),
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            DisplayOrder = 70,
-                            Header = "Actions",
-                            IsOptional = false,
-                            IsSortable = false,
-                            IsVisible = true,
-                            Key = "actions",
-                            Kind = "Actions",
-                            SubModuleDefinitionId = new Guid("1344ed1e-b4b0-8414-9d15-4a6199aa0b32"),
-                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
-                        },
-                        new
-                        {
-                            Id = new Guid("aecb2412-a722-8d67-81c0-cd0f1ad1af55"),
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            DisplayOrder = 10,
-                            Header = "Alert ID",
-                            IsOptional = false,
-                            IsSortable = true,
-                            IsVisible = true,
-                            Key = "id",
-                            Kind = "Id",
-                            SubModuleDefinitionId = new Guid("eea1120a-8077-851e-9a5b-3ac94db527bf"),
-                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
-                        },
-                        new
-                        {
-                            Id = new Guid("fd338938-2c0e-8082-93eb-878f21f21c3c"),
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            DisplayOrder = 20,
-                            Header = "Domain",
-                            IsOptional = false,
-                            IsSortable = true,
-                            IsVisible = true,
-                            Key = "domain",
-                            Kind = "Domain",
-                            SubModuleDefinitionId = new Guid("eea1120a-8077-851e-9a5b-3ac94db527bf"),
-                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
-                        },
-                        new
-                        {
-                            Id = new Guid("858ccc68-1941-8d70-8c15-8e429d925939"),
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            DisplayOrder = 30,
-                            Header = "DMARC record",
-                            IsOptional = false,
-                            IsSortable = false,
-                            IsVisible = true,
-                            Key = "record",
-                            Kind = "Record",
-                            SubModuleDefinitionId = new Guid("eea1120a-8077-851e-9a5b-3ac94db527bf"),
-                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
-                        },
-                        new
-                        {
-                            Id = new Guid("02e11513-c12c-841b-8087-f2de0f88ed8b"),
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            DisplayOrder = 40,
-                            Header = "Severity",
-                            IsOptional = false,
-                            IsSortable = true,
-                            IsVisible = true,
-                            Key = "severity",
-                            Kind = "Severity",
-                            SubModuleDefinitionId = new Guid("eea1120a-8077-851e-9a5b-3ac94db527bf"),
-                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
-                        },
-                        new
-                        {
-                            Id = new Guid("a16e8f7a-3041-888f-a4b5-35f95d131395"),
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            DisplayOrder = 50,
-                            Header = "Status",
-                            IsOptional = false,
-                            IsSortable = true,
-                            IsVisible = true,
-                            Key = "status",
-                            Kind = "Status",
-                            SubModuleDefinitionId = new Guid("eea1120a-8077-851e-9a5b-3ac94db527bf"),
-                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
-                        },
-                        new
-                        {
-                            Id = new Guid("9c138359-67bc-876c-a0e2-f6df6d442fac"),
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            DisplayOrder = 60,
-                            Header = "Date detected",
-                            IsOptional = true,
-                            IsSortable = true,
-                            IsVisible = true,
-                            Key = "detected",
-                            Kind = "Date",
-                            SubModuleDefinitionId = new Guid("eea1120a-8077-851e-9a5b-3ac94db527bf"),
-                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
-                        },
-                        new
-                        {
-                            Id = new Guid("f268d10b-f550-824d-be2d-e5d00bae5e20"),
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            DisplayOrder = 70,
-                            Header = "Actions",
-                            IsOptional = false,
-                            IsSortable = false,
-                            IsVisible = true,
-                            Key = "actions",
-                            Kind = "Actions",
-                            SubModuleDefinitionId = new Guid("eea1120a-8077-851e-9a5b-3ac94db527bf"),
-                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
-                        },
-                        new
-                        {
-                            Id = new Guid("9fb3251c-04c3-8ac8-bab6-0c6350107c64"),
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            DisplayOrder = 10,
-                            Header = "Alert ID",
-                            IsOptional = false,
-                            IsSortable = true,
-                            IsVisible = true,
-                            Key = "id",
-                            Kind = "Id",
-                            SubModuleDefinitionId = new Guid("27a0cd77-218a-8e45-bad8-453d9f60d8aa"),
-                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
-                        },
-                        new
-                        {
-                            Id = new Guid("d392a637-3ae9-81a1-88f2-3ef65783a5d7"),
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            DisplayOrder = 20,
-                            Header = "Domain",
-                            IsOptional = false,
-                            IsSortable = true,
-                            IsVisible = true,
-                            Key = "domain",
-                            Kind = "Domain",
-                            SubModuleDefinitionId = new Guid("27a0cd77-218a-8e45-bad8-453d9f60d8aa"),
-                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
-                        },
-                        new
-                        {
-                            Id = new Guid("51f9be51-57fd-8b88-b390-682fea94aa39"),
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            DisplayOrder = 30,
-                            Header = "Mail server",
-                            IsOptional = false,
-                            IsSortable = true,
-                            IsVisible = true,
-                            Key = "server",
-                            Kind = "Mono",
-                            SubModuleDefinitionId = new Guid("27a0cd77-218a-8e45-bad8-453d9f60d8aa"),
-                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
-                        },
-                        new
-                        {
-                            Id = new Guid("af2e36b0-aa53-828c-9553-c22b5dc0f7aa"),
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            DisplayOrder = 40,
-                            Header = "Issue",
-                            IsOptional = false,
-                            IsSortable = true,
-                            IsVisible = true,
-                            Key = "issueType",
-                            Kind = "Text",
-                            SubModuleDefinitionId = new Guid("27a0cd77-218a-8e45-bad8-453d9f60d8aa"),
-                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
-                        },
-                        new
-                        {
-                            Id = new Guid("c572eb5f-bfb7-8eb0-aa13-dc2c84e49928"),
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            DisplayOrder = 50,
-                            Header = "Severity",
-                            IsOptional = false,
-                            IsSortable = true,
-                            IsVisible = true,
-                            Key = "severity",
-                            Kind = "Severity",
-                            SubModuleDefinitionId = new Guid("27a0cd77-218a-8e45-bad8-453d9f60d8aa"),
-                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
-                        },
-                        new
-                        {
-                            Id = new Guid("b5830bb5-ec4a-8777-9191-bf176fb1cbf6"),
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            DisplayOrder = 60,
-                            Header = "Status",
-                            IsOptional = false,
-                            IsSortable = true,
-                            IsVisible = true,
-                            Key = "status",
-                            Kind = "Status",
-                            SubModuleDefinitionId = new Guid("27a0cd77-218a-8e45-bad8-453d9f60d8aa"),
-                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
-                        },
-                        new
-                        {
-                            Id = new Guid("0cbbe157-53c5-8d57-9a12-d61d02d2c728"),
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            DisplayOrder = 70,
-                            Header = "Date detected",
-                            IsOptional = true,
-                            IsSortable = true,
-                            IsVisible = true,
-                            Key = "detected",
-                            Kind = "Date",
-                            SubModuleDefinitionId = new Guid("27a0cd77-218a-8e45-bad8-453d9f60d8aa"),
-                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
-                        },
-                        new
-                        {
-                            Id = new Guid("0164750e-3528-8836-8b0c-8ff87f41e80e"),
+                            Id = new Guid("6c2d14ac-c388-861a-ae26-1a6002d4022f"),
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             DisplayOrder = 80,
+                            Header = "Date detected",
+                            IsOptional = true,
+                            IsSortable = true,
+                            IsVisible = true,
+                            Key = "detected",
+                            Kind = "Date",
+                            SubModuleDefinitionId = new Guid("7dadbe2b-9f9a-8752-9a92-e2e4f4ac53bc"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("2ff6109a-34a5-8e53-accc-b3b05884e544"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            DisplayOrder = 90,
                             Header = "Actions",
                             IsOptional = false,
                             IsSortable = false,
                             IsVisible = true,
                             Key = "actions",
                             Kind = "Actions",
-                            SubModuleDefinitionId = new Guid("27a0cd77-218a-8e45-bad8-453d9f60d8aa"),
+                            SubModuleDefinitionId = new Guid("7dadbe2b-9f9a-8752-9a92-e2e4f4ac53bc"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("c9b92239-e875-8560-951e-95f3fb1d2fc9"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            DisplayOrder = 10,
+                            Header = "Alert ID",
+                            IsOptional = false,
+                            IsSortable = true,
+                            IsVisible = true,
+                            Key = "id",
+                            Kind = "Id",
+                            SubModuleDefinitionId = new Guid("09b89598-4d59-8cf0-afff-512e8fec3265"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("338e9ee7-c885-8949-83e3-ee808d7e428b"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            DisplayOrder = 20,
+                            Header = "Domain",
+                            IsOptional = false,
+                            IsSortable = true,
+                            IsVisible = true,
+                            Key = "domain",
+                            Kind = "Domain",
+                            SubModuleDefinitionId = new Guid("09b89598-4d59-8cf0-afff-512e8fec3265"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("2e36b0e9-fa3e-8ddd-b5b9-cf544f425b19"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            DisplayOrder = 30,
+                            Header = "MX",
+                            IsOptional = false,
+                            IsSortable = false,
+                            IsVisible = true,
+                            Key = "mx",
+                            Kind = "Check",
+                            SubModuleDefinitionId = new Guid("09b89598-4d59-8cf0-afff-512e8fec3265"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("3ba2d6d0-8d6d-8605-bb82-e4af9d2ea529"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            DisplayOrder = 40,
+                            Header = "MTA-STS",
+                            IsOptional = false,
+                            IsSortable = false,
+                            IsVisible = true,
+                            Key = "mtaSts",
+                            Kind = "Check",
+                            SubModuleDefinitionId = new Guid("09b89598-4d59-8cf0-afff-512e8fec3265"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("fdc8ba0e-9c01-875d-968c-b95a38d597fc"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            DisplayOrder = 50,
+                            Header = "TLS-RPT",
+                            IsOptional = false,
+                            IsSortable = false,
+                            IsVisible = true,
+                            Key = "tlsRpt",
+                            Kind = "Check",
+                            SubModuleDefinitionId = new Guid("09b89598-4d59-8cf0-afff-512e8fec3265"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("f0c2dfff-730d-8544-8039-52ed3a527d60"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            DisplayOrder = 60,
+                            Header = "STARTTLS",
+                            IsOptional = false,
+                            IsSortable = false,
+                            IsVisible = true,
+                            Key = "starttls",
+                            Kind = "Check",
+                            SubModuleDefinitionId = new Guid("09b89598-4d59-8cf0-afff-512e8fec3265"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("e4f80cdb-9b42-8971-a262-ca48dad4211c"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            DisplayOrder = 70,
+                            Header = "Issue",
+                            IsOptional = true,
+                            IsSortable = false,
+                            IsVisible = true,
+                            Key = "issue",
+                            Kind = "Text",
+                            SubModuleDefinitionId = new Guid("09b89598-4d59-8cf0-afff-512e8fec3265"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("93037439-e91d-825c-9441-e08e12bfb62d"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            DisplayOrder = 80,
+                            Header = "Severity",
+                            IsOptional = false,
+                            IsSortable = true,
+                            IsVisible = true,
+                            Key = "severity",
+                            Kind = "Severity",
+                            SubModuleDefinitionId = new Guid("09b89598-4d59-8cf0-afff-512e8fec3265"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("9aaddaf1-bbcf-840f-9306-5d2d024b5e19"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            DisplayOrder = 90,
+                            Header = "Status",
+                            IsOptional = false,
+                            IsSortable = true,
+                            IsVisible = true,
+                            Key = "status",
+                            Kind = "Status",
+                            SubModuleDefinitionId = new Guid("09b89598-4d59-8cf0-afff-512e8fec3265"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("77603e22-8149-8e4f-ac35-0d8ce7eaf1d6"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            DisplayOrder = 100,
+                            Header = "Date detected",
+                            IsOptional = true,
+                            IsSortable = true,
+                            IsVisible = true,
+                            Key = "detected",
+                            Kind = "Date",
+                            SubModuleDefinitionId = new Guid("09b89598-4d59-8cf0-afff-512e8fec3265"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("ed0cb855-0513-85af-8cf7-147043f811eb"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            DisplayOrder = 110,
+                            Header = "Actions",
+                            IsOptional = false,
+                            IsSortable = false,
+                            IsVisible = true,
+                            Key = "actions",
+                            Kind = "Actions",
+                            SubModuleDefinitionId = new Guid("09b89598-4d59-8cf0-afff-512e8fec3265"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("2ecf97ee-67df-8d08-a37c-4940a0fce1bc"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            DisplayOrder = 10,
+                            Header = "Alert ID",
+                            IsOptional = false,
+                            IsSortable = true,
+                            IsVisible = true,
+                            Key = "id",
+                            Kind = "Id",
+                            SubModuleDefinitionId = new Guid("7ac2e1c6-016c-8aae-8d1a-47bfe5732856"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("06070dfc-d910-87ce-a4f7-fdad7a5f3c1d"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            DisplayOrder = 20,
+                            Header = "Domain",
+                            IsOptional = false,
+                            IsSortable = true,
+                            IsVisible = true,
+                            Key = "domain",
+                            Kind = "Domain",
+                            SubModuleDefinitionId = new Guid("7ac2e1c6-016c-8aae-8d1a-47bfe5732856"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("ca644fff-6a01-8f57-894c-af4ef322a35c"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            DisplayOrder = 30,
+                            Header = "BIMI version",
+                            IsOptional = false,
+                            IsSortable = false,
+                            IsVisible = true,
+                            Key = "bimiVersion",
+                            Kind = "Check",
+                            SubModuleDefinitionId = new Guid("7ac2e1c6-016c-8aae-8d1a-47bfe5732856"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("04efe2c7-72f5-8ad0-beea-de058d5610f8"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            DisplayOrder = 40,
+                            Header = "Logo",
+                            IsOptional = true,
+                            IsSortable = false,
+                            IsVisible = true,
+                            Key = "logo",
+                            Kind = "Mono",
+                            SubModuleDefinitionId = new Guid("7ac2e1c6-016c-8aae-8d1a-47bfe5732856"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("79b35223-72a1-8477-bb32-b3c325b161a0"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            DisplayOrder = 50,
+                            Header = "Certificate",
+                            IsOptional = true,
+                            IsSortable = false,
+                            IsVisible = true,
+                            Key = "certificate",
+                            Kind = "Mono",
+                            SubModuleDefinitionId = new Guid("7ac2e1c6-016c-8aae-8d1a-47bfe5732856"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("573bb14b-72cc-8fd1-b64d-d3895bd0f608"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            DisplayOrder = 60,
+                            Header = "Severity",
+                            IsOptional = false,
+                            IsSortable = true,
+                            IsVisible = true,
+                            Key = "severity",
+                            Kind = "Severity",
+                            SubModuleDefinitionId = new Guid("7ac2e1c6-016c-8aae-8d1a-47bfe5732856"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("4c812311-e265-8625-bf39-bda142601fcb"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            DisplayOrder = 70,
+                            Header = "Status",
+                            IsOptional = false,
+                            IsSortable = true,
+                            IsVisible = true,
+                            Key = "status",
+                            Kind = "Status",
+                            SubModuleDefinitionId = new Guid("7ac2e1c6-016c-8aae-8d1a-47bfe5732856"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("86e0e0fd-c1bc-868c-853d-e73e45185061"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            DisplayOrder = 80,
+                            Header = "Date detected",
+                            IsOptional = true,
+                            IsSortable = true,
+                            IsVisible = true,
+                            Key = "detected",
+                            Kind = "Date",
+                            SubModuleDefinitionId = new Guid("7ac2e1c6-016c-8aae-8d1a-47bfe5732856"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("6ebba2a4-723b-80b2-979e-01b916aaf7e8"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            DisplayOrder = 90,
+                            Header = "Actions",
+                            IsOptional = false,
+                            IsSortable = false,
+                            IsVisible = true,
+                            Key = "actions",
+                            Kind = "Actions",
+                            SubModuleDefinitionId = new Guid("7ac2e1c6-016c-8aae-8d1a-47bfe5732856"),
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
                         },
                         new
@@ -4114,10 +4016,10 @@ namespace SolvoSky.Easm.Infrastructure.Persistence.Migrations
                             Id = new Guid("71ba5edd-5e98-8a79-bcd2-3f60cd1067ad"),
                             Code = "mailshield",
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            Description = "Email authentication and mail server health.",
+                            Description = "Email spoofing protection, mail transport security and BIMI brand records.",
                             DisplayOrder = 30,
                             IconKey = "mailshield",
-                            Name = "MailShield",
+                            Name = "Email Security",
                             RouteKey = "mailshield",
                             Status = "Active",
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
@@ -5174,62 +5076,38 @@ namespace SolvoSky.Easm.Infrastructure.Persistence.Migrations
                         },
                         new
                         {
-                            Id = new Guid("6ef36710-e3a2-86ea-a627-53e9b18e7d55"),
-                            Code = "spf",
+                            Id = new Guid("7dadbe2b-9f9a-8752-9a92-e2e4f4ac53bc"),
+                            Code = "email-spoofing",
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             DisplayOrder = 10,
                             ModuleDefinitionId = new Guid("71ba5edd-5e98-8a79-bcd2-3f60cd1067ad"),
-                            Name = "SPF",
-                            RouteKey = "spf",
+                            Name = "Email Spoofing",
+                            RouteKey = "email-spoofing",
                             Status = "Active",
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
                         },
                         new
                         {
-                            Id = new Guid("3ea859a0-4a20-808a-92af-10cf729abb6b"),
-                            Code = "dkim",
+                            Id = new Guid("09b89598-4d59-8cf0-afff-512e8fec3265"),
+                            Code = "mail-security",
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             DisplayOrder = 20,
                             ModuleDefinitionId = new Guid("71ba5edd-5e98-8a79-bcd2-3f60cd1067ad"),
-                            Name = "DKIM",
-                            RouteKey = "dkim",
+                            Name = "Mail Security",
+                            RouteKey = "mail-security",
                             Status = "Active",
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
                         },
                         new
                         {
-                            Id = new Guid("1344ed1e-b4b0-8414-9d15-4a6199aa0b32"),
-                            Code = "dmarc",
+                            Id = new Guid("7ac2e1c6-016c-8aae-8d1a-47bfe5732856"),
+                            Code = "bimi-records",
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             DisplayOrder = 30,
                             ModuleDefinitionId = new Guid("71ba5edd-5e98-8a79-bcd2-3f60cd1067ad"),
-                            Name = "DMARC Validation",
-                            RouteKey = "dmarc",
+                            Name = "BIMI Records",
+                            RouteKey = "bimi-records",
                             Status = "Active",
-                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
-                        },
-                        new
-                        {
-                            Id = new Guid("27a0cd77-218a-8e45-bad8-453d9f60d8aa"),
-                            Code = "mail-server-health",
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            DisplayOrder = 40,
-                            ModuleDefinitionId = new Guid("71ba5edd-5e98-8a79-bcd2-3f60cd1067ad"),
-                            Name = "Mail Server Health",
-                            RouteKey = "mail-server-health",
-                            Status = "Active",
-                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
-                        },
-                        new
-                        {
-                            Id = new Guid("eea1120a-8077-851e-9a5b-3ac94db527bf"),
-                            Code = "dmarc-reports",
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            DisplayOrder = 50,
-                            ModuleDefinitionId = new Guid("71ba5edd-5e98-8a79-bcd2-3f60cd1067ad"),
-                            Name = "DMARC Reports",
-                            RouteKey = "dmarc-reports",
-                            Status = "ComingSoon",
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
                         },
                         new

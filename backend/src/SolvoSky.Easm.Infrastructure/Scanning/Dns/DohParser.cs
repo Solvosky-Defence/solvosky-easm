@@ -12,6 +12,7 @@ internal enum DnsRecordType
     NS = 2,
     CNAME = 5,
     MX = 15,
+    TXT = 16,
     AAAA = 28,
 }
 
@@ -28,7 +29,8 @@ internal enum DnsOutcome
 }
 
 /// <summary>One validated answer record. <see cref="Data"/> is a normalised name or a strictly parsed address.</summary>
-internal sealed record DnsAnswer(string Name, DnsRecordType Type, string Data);
+/// <param name="Preference">MX preference (lower = preferred); null for other types.</param>
+internal sealed record DnsAnswer(string Name, DnsRecordType Type, string Data, int? Preference = null);
 
 internal sealed record DnsResponse(DnsOutcome Outcome, IReadOnlyList<DnsAnswer> Answers)
 {
@@ -42,6 +44,12 @@ internal sealed record DnsResponse(DnsOutcome Outcome, IReadOnlyList<DnsAnswer> 
 internal static class DohParser
 {
     public const int MaxAnswers = 64;
+
+    /// <summary>Longest TXT value kept (SPF/DKIM/DMARC records are far shorter; DKIM 4096-bit keys fit).</summary>
+    public const int MaxTextLength = 4096;
+
+    /// <summary>"." as an MX exchange: the domain accepts no email (RFC 7505 null MX).</summary>
+    public const string NullMx = ".";
 
     public static DnsResponse Parse(ReadOnlySpan<byte> json)
     {
@@ -111,7 +119,7 @@ internal static class DohParser
             return false;
         }
 
-        if (!DomainName.TryNormalize(nameElement.GetString(), out var name))
+        if (!TryName(nameElement.GetString(), out var name))
         {
             return false;
         }
@@ -127,17 +135,28 @@ internal static class DohParser
                 answer = new DnsAnswer(name, DnsRecordType.AAAA, v6.ToString());
                 return true;
 
-            case DnsRecordType.CNAME or DnsRecordType.NS when DomainName.TryNormalize(data, out var target):
+            case DnsRecordType.CNAME or DnsRecordType.NS when TryName(data, out var target):
                 answer = new DnsAnswer(name, (DnsRecordType)typeCode, target);
+                return true;
+
+            case DnsRecordType.TXT when ReadText(data) is { } text:
+                answer = new DnsAnswer(name, DnsRecordType.TXT, text);
                 return true;
 
             case DnsRecordType.MX:
                 // "10 mail.example.com." – preference then exchange.
                 var parts = data.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-                if (parts.Length == 2 && ushort.TryParse(parts[0], System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out _)
+                if (parts.Length == 2 && ushort.TryParse(parts[0], System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var preference)
+                    && parts[1] == NullMx)
+                {
+                    answer = new DnsAnswer(name, DnsRecordType.MX, NullMx, preference);
+                    return true;
+                }
+
+                if (parts.Length == 2 && ushort.TryParse(parts[0], System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out preference)
                     && DomainName.TryNormalize(parts[1], out var exchange))
                 {
-                    answer = new DnsAnswer(name, DnsRecordType.MX, exchange);
+                    answer = new DnsAnswer(name, DnsRecordType.MX, exchange, preference);
                     return true;
                 }
 
@@ -146,6 +165,89 @@ internal static class DohParser
             default:
                 return false;
         }
+    }
+
+    /// <summary>
+    /// A DNS name as returned by a resolver: a normal domain name, or a service name with underscore labels
+    /// (_dmarc.example.com, selector1._domainkey.example.com, _mta-sts.example.com). Lower-case ASCII only.
+    /// </summary>
+    internal static bool TryName(string? raw, out string name)
+    {
+        if (DomainName.TryNormalize(raw, out var normal))
+        {
+            name = normal;
+            return true;
+        }
+
+        name = string.Empty;
+        var value = raw?.Trim().TrimEnd('.').ToLowerInvariant();
+        if (string.IsNullOrEmpty(value) || value.Length > DomainName.MaxLength)
+        {
+            return false;
+        }
+
+        var labels = value.Split('.');
+        if (labels.Length < 2 || !labels.Any(l => l.StartsWith('_')))
+        {
+            return false;
+        }
+
+        foreach (var label in labels)
+        {
+            if (label.Length is 0 or > 63 || label[0] == '-' || label[^1] == '-'
+                || !label.All(c => c is (>= 'a' and <= 'z') or (>= '0' and <= '9') or '-' or '_'))
+            {
+                return false;
+            }
+        }
+
+        name = value;
+        return true;
+    }
+
+    /// <summary>
+    /// TXT data as one string: resolvers return either the plain text or one or more quoted character-strings
+    /// ("v=DKIM1; k=rsa; " "p=MIIB…") that belong together. Control characters are removed; over-long values dropped.
+    /// </summary>
+    internal static string? ReadText(string? data)
+    {
+        if (string.IsNullOrEmpty(data))
+        {
+            return null;
+        }
+
+        var trimmed = data.Trim();
+        string text;
+        if (trimmed.StartsWith('"'))
+        {
+            var builder = new System.Text.StringBuilder();
+            var inside = false;
+            for (var i = 0; i < trimmed.Length; i++)
+            {
+                var c = trimmed[i];
+                if (c == '\\' && inside && i + 1 < trimmed.Length)
+                {
+                    builder.Append(trimmed[++i]);
+                }
+                else if (c == '"')
+                {
+                    inside = !inside;
+                }
+                else if (inside)
+                {
+                    builder.Append(c);
+                }
+            }
+
+            text = builder.ToString();
+        }
+        else
+        {
+            text = trimmed;
+        }
+
+        text = new string(text.Where(c => !char.IsControl(c)).ToArray());
+        return text.Length is 0 or > MaxTextLength ? null : text;
     }
 
     /// <summary>Follows the CNAME records in an answer, starting at <paramref name="name"/> (max 8 hops, loop-safe).</summary>
