@@ -557,6 +557,32 @@ public sealed class AdminHandlerTests
     }
 
     [Fact]
+    public async Task AnIpAddressIdentifier_QueuesTheModulesThatScanAddresses()
+    {
+        var organization = Organization.Create(
+            "ORG-2026-90",
+            "Multi",
+            Today,
+            new Allowances(1, 1, 10),
+            new SubscriptionTerms(PlanTier.Starter, SubscriptionTerm.OneYear, Today, SubscriptionTerms.EndFor(Today, SubscriptionTerm.OneYear), 100),
+            ["assetscope", "mailshield", "infrasight"]);
+        _store.Organizations.Add(organization);
+        var address = Identifier.Submit(organization.Id, "ip-address", "8.8.8.8");
+        var subdomain = Identifier.Submit(organization.Id, "subdomain", "shop.example.com");
+        address.Approve(AdminId, Now, null);
+        subdomain.Approve(AdminId, Now, null);
+
+        await _onboarding.QueueFirstScansAsync(organization, [address], default);
+
+        // AssetScope and Email Security work on names only: an address alone starts InfraSight.
+        _queue.Requests.Select(r => r.ModuleCode).ShouldBe(["infrasight"]);
+
+        _queue.Requests.Clear();
+        await _onboarding.QueueFirstScansAsync(organization, [subdomain], default);
+        _queue.Requests.Select(r => r.ModuleCode).ShouldBe(["assetscope", "mailshield", "infrasight"], ignoreOrder: true);
+    }
+
+    [Fact]
     public async Task NoOnboardingScan_ForRejections_OtherTypes_OrOrganisationsThatCannotScan()
     {
         var organization = AddOrganization();

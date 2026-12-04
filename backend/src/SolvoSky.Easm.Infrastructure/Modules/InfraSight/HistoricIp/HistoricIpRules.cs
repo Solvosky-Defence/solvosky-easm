@@ -1,4 +1,6 @@
 using System.Globalization;
+using System.Net;
+using System.Net.Sockets;
 using System.Text.RegularExpressions;
 
 using SolvoSky.Easm.Domain.Results;
@@ -27,15 +29,66 @@ internal sealed record HostFacts(
     IReadOnlyList<IpHistory> Addresses,
     IReadOnlyDictionary<string, IpPlace> Places);
 
-internal sealed record IpOutcome(string Ip, RuleResult Rule, FindingEvidence Evidence);
+/// <summary>One row of the IP history table in the details dialog (dates yyyy-MM-dd, UTC).</summary>
+internal sealed record IpTrackingAddress(
+    string Ip,
+    string Version,
+    string Location,
+    string? Asn,
+    string Network,
+    string? FirstSeen,
+    string? LastSeen,
+    string Status,
+    string Tone,
+    IReadOnlyList<string> Sources);
+
+/// <summary>Summary cards of the details dialog: the host's current address and what changed.</summary>
+internal sealed record IpTrackingProfile(
+    string CurrentIp,
+    string? PreviousIp,
+    string IpVersion,
+    string Asn,
+    string Network,
+    string Location,
+    string? FirstSeen,
+    string? LastChanged,
+    int TotalIps,
+    string? Edge);
+
+/// <summary>A host name that pointed to an IP address identifier (passive DNS), dates yyyy-MM-dd.</summary>
+internal sealed record IpTrackingHostname(string Host, string? FirstSeen, string? LastSeen);
 
 /// <summary>
-/// Severity per address: an earlier address that still serves the site behind today's CDN/WAF (origin exposed)
-/// High; a current address on a new country or network since an address used in the last 30 days (hosting moved)
-/// Medium; everything else Low (history record).
+/// Evidence of one IP Tracking row (one per host, or per IP address identifier): the shared columns / checks /
+/// facets plus the profile and the address history the details dialog shows. <see cref="Kind"/>: "host" or
+/// "address"; an address row also lists the host names seen on it.
+/// </summary>
+internal sealed record IpTrackingEvidence(
+    string Summary,
+    string? Grade,
+    IReadOnlyDictionary<string, CellValue> Columns,
+    IReadOnlyList<EvidenceCard> Checks,
+    IReadOnlyDictionary<string, IReadOnlyList<string>> Facets,
+    IpTrackingProfile Profile,
+    IReadOnlyList<IpTrackingAddress> Addresses,
+    string Kind = "host",
+    IReadOnlyList<IpTrackingHostname>? Hostnames = null);
+
+internal sealed record HostOutcome(RuleResult Rule, IpTrackingEvidence Evidence);
+
+/// <summary>
+/// IP Tracking: one result per host with its current address. Severity: an earlier address that still serves the
+/// site behind today's CDN/WAF (origin exposed) High; the current address on a new country or network since an
+/// address used in the last 30 days (hosting moved) Medium; everything else Low (tracking record).
 /// </summary>
 internal static partial class HistoricIpRules
 {
+    public const string Current = "Current";
+    public const string Historical = "Historical";
+    public const string Exposed = "Origin exposed";
+
+    private const int MaxHostnames = 50;
+
     private static readonly TimeSpan RecentChange = TimeSpan.FromDays(30);
 
     /// <summary>Networks of CDN / WAF edges (by the owner name the location services report).</summary>
@@ -79,83 +132,203 @@ internal static partial class HistoricIpRules
         return CultureInfo.InvariantCulture.TextInfo.ToTitleCase(name.ToLowerInvariant());
     }
 
-    public static IReadOnlyList<IpOutcome> Evaluate(HostFacts facts, IReadOnlyDictionary<string, string> exposed, DateTimeOffset now)
+    /// <summary>The host's single result: current address in the columns, every address in the history.</summary>
+    public static HostOutcome Evaluate(HostFacts facts, IReadOnlyDictionary<string, string> exposed, DateTimeOffset now)
     {
         ArgumentNullException.ThrowIfNull(facts);
         ArgumentNullException.ThrowIfNull(exposed);
         var edge = EdgeProvider(facts);
         var moved = HostingMove(facts, now);
-        var outcomes = new List<IpOutcome>(facts.Addresses.Count);
 
-        foreach (var address in facts.Addresses)
+        // Current first (IPv4 before IPv6), then the most recently used.
+        var ordered = facts.Addresses
+            .OrderByDescending(a => facts.Current.Contains(a.Ip))
+            .ThenBy(a => VersionOf(a.Ip) == "IPv4" ? 0 : 1)
+            .ThenByDescending(a => a.LastSeen)
+            .ToList();
+        var current = ordered.Where(a => facts.Current.Contains(a.Ip)).ToList();
+        var previous = ordered.Where(a => !facts.Current.Contains(a.Ip)).ToList();
+        var exposedIps = previous.Where(a => exposed.ContainsKey(a.Ip)).Select(a => a.Ip).ToList();
+
+        var history = ordered.Select(a => Row(a, facts, exposed, now)).ToList();
+        var primary = current.FirstOrDefault();
+        var place = primary is null ? null : facts.Places.GetValueOrDefault(primary.Ip);
+        var lastPrevious = previous.FirstOrDefault();
+
+        RuleResult rule;
+        string summary;
+        if (exposedIps.Count > 0)
         {
-            var isCurrent = facts.Current.Contains(address.Ip);
-            facts.Places.TryGetValue(address.Ip, out var place);
-            var exposure = exposed.GetValueOrDefault(address.Ip);
-
-            string state;
-            string stateTone;
-            RuleResult rule;
-            string summary;
-            if (exposure is not null)
-            {
-                (state, stateTone) = ("Origin exposed", Tone.Bad);
-                rule = new RuleResult(FindingSeverity.High, $"Origin still reachable behind {edge}");
-                summary = $"Earlier address still serves the site · bypasses {edge}";
-            }
-            else if (isCurrent && moved is not null)
-            {
-                (state, stateTone) = ("Current", Tone.Warn);
-                rule = new RuleResult(FindingSeverity.Medium, moved);
-                summary = $"Current IP · {moved}";
-            }
-            else if (isCurrent)
-            {
-                (state, stateTone) = ("Current", Tone.Good);
-                rule = new RuleResult(FindingSeverity.Low, null);
-                summary = edge is null ? "Current IP" : $"Current IP · behind {edge}";
-            }
-            else
-            {
-                (state, stateTone) = ("Previous", Tone.Neutral);
-                rule = new RuleResult(FindingSeverity.Low, null);
-                summary = address.LastSeen is { } last ? $"Previous IP · last seen {Date(last)}" : "Previous IP";
-            }
-
-            var lastSeen = isCurrent ? now : address.LastSeen;
-            var columns = new Dictionary<string, CellValue>(StringComparer.Ordinal)
-            {
-                ["ip"] = new(address.Ip, stateTone),
-                ["location"] = new(place?.Location ?? "Unknown", Tone.Neutral),
-                ["provider"] = new(place?.Network ?? "Unknown network", Tone.Neutral),
-                ["firstSeen"] = new(address.FirstSeen is { } first ? Date(first) : "—", Tone.Neutral),
-                ["lastSeen"] = new(lastSeen is { } l ? Date(l) : "—", Tone.Neutral),
-                ["ipState"] = new(state, stateTone),
-            };
-
-            var facets = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal)
-            {
-                ["host"] = [facts.Host],
-                ["ipState"] = [isCurrent ? "Current" : "Previous"],
-                ["country"] = [CountryOf(place)],
-                ["exposure"] = [exposure is null ? "Not exposed" : "Exposed"],
-            };
-
-            var cards = new List<EvidenceCard> { AddressCard(address, place, isCurrent, lastSeen) };
-            if (edge is not null && !isCurrent)
-            {
-                cards.Add(OriginCard(facts.Host, edge, exposure));
-            }
-
-            if (isCurrent && moved is not null)
-            {
-                cards.Add(new EvidenceCard("Hosting change", "Recent move", Tone.Warn, [moved], [], "Confirm the move was planned; an unexpected hosting change can mean a hijacked DNS record."));
-            }
-
-            outcomes.Add(new IpOutcome(address.Ip, rule, new FindingEvidence(summary, null, columns, cards, facets)));
+            rule = new RuleResult(FindingSeverity.High, $"Origin still reachable behind {edge}");
+            summary = $"Origin exposed · {string.Join(", ", exposedIps)} bypasses {edge}";
+        }
+        else if (moved is not null)
+        {
+            rule = new RuleResult(FindingSeverity.Medium, moved);
+            summary = moved;
+        }
+        else
+        {
+            rule = new RuleResult(FindingSeverity.Low, null);
+            summary = primary is null
+                ? $"Not resolving now · {previous.Count} earlier IP{(previous.Count == 1 ? string.Empty : "s")}"
+                : edge is not null
+                    ? $"Behind {edge} · {ordered.Count} IP{(ordered.Count == 1 ? string.Empty : "s")} seen"
+                    : previous.Count == 0
+                        ? "No IP change recorded"
+                        : $"{ordered.Count} IPs seen · last change {(primary.FirstSeen is { } changed ? Date(changed) : "unknown")}";
         }
 
-        return outcomes;
+        var ipText = primary is null
+            ? "Not resolving"
+            : current.Count > 1 ? $"{primary.Ip} +{current.Count - 1}" : primary.Ip;
+        var versions = current.Select(a => VersionOf(a.Ip)).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToList();
+        var columns = new Dictionary<string, CellValue>(StringComparer.Ordinal)
+        {
+            ["ip"] = new(ipText, primary is null ? Tone.Warn : moved is not null ? Tone.Warn : Tone.Neutral),
+            ["ipVersion"] = new(versions.Count == 0 ? "—" : string.Join(" + ", versions), Tone.Neutral),
+            ["asn"] = new(place?.Asn ?? "Unknown", Tone.Neutral),
+            ["provider"] = new(place?.Network ?? "Unknown network", Tone.Neutral),
+            ["location"] = new(place?.Location ?? "Unknown", Tone.Neutral),
+        };
+
+        var countries = current.Select(a => CountryOf(facts.Places.GetValueOrDefault(a.Ip))).Distinct(StringComparer.Ordinal).ToList();
+        var networks = current.Select(a => facts.Places.GetValueOrDefault(a.Ip)?.Network ?? "Unknown").Distinct(StringComparer.Ordinal).ToList();
+        var facets = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal)
+        {
+            ["host"] = [facts.Host],
+            ["country"] = countries.Count == 0 ? ["Unknown"] : countries,
+            ["network"] = networks.Count == 0 ? ["Unknown"] : networks,
+            ["ipChange"] = [moved is not null ? "Recently moved" : previous.Count > 0 ? "Changed before" : "No change"],
+            ["exposure"] = [exposedIps.Count > 0 ? "Exposed" : "Not exposed"],
+        };
+        if (previous.Count > 0)
+        {
+            facets["previousIp"] = previous.Select(a => a.Ip).ToList();
+        }
+
+        var cards = new List<EvidenceCard>();
+        foreach (var ip in exposedIps)
+        {
+            cards.Add(OriginCard(facts.Host, edge!, ip, exposed[ip]));
+        }
+
+        if (moved is not null)
+        {
+            cards.Add(new EvidenceCard("Hosting change", "Recent move", Tone.Warn, [moved], [],
+                "Confirm the move was planned; an unexpected hosting change can mean a hijacked DNS record."));
+        }
+
+        if (edge is not null && exposedIps.Count == 0 && previous.Count > 0)
+        {
+            cards.Add(new EvidenceCard("Origin exposure", "Not exposed", Tone.Good,
+                [$"{facts.Host} is behind {edge} today.", "No earlier address served the site over HTTPS (or none was tested)."], [],
+                "No change indicated by this check."));
+        }
+
+        var profile = new IpTrackingProfile(
+            primary?.Ip ?? "Not resolving",
+            lastPrevious?.Ip,
+            primary is null ? "—" : VersionOf(primary.Ip),
+            place?.Asn ?? "Unknown",
+            place?.Network ?? "Unknown network",
+            place?.Location ?? "Unknown",
+            ordered.Select(a => a.FirstSeen).Where(d => d is not null).Min() is { } first ? Date(first) : null,
+            previous.Count == 0 ? null : primary?.FirstSeen is { } since ? Date(since) : lastPrevious?.LastSeen is { } left ? Date(left) : null,
+            ordered.Count,
+            edge);
+
+        return new HostOutcome(rule, new IpTrackingEvidence(summary, null, columns, cards, facets, profile, history));
+    }
+
+    private static IpTrackingAddress Row(IpHistory address, HostFacts facts, IReadOnlyDictionary<string, string> exposed, DateTimeOffset now)
+    {
+        var isCurrent = facts.Current.Contains(address.Ip);
+        var place = facts.Places.GetValueOrDefault(address.Ip);
+        var (status, tone) = isCurrent ? (Current, Tone.Good) : exposed.ContainsKey(address.Ip) ? (Exposed, Tone.Bad) : (Historical, Tone.Neutral);
+        var lastSeen = isCurrent ? now : address.LastSeen;
+        return new IpTrackingAddress(
+            address.Ip,
+            VersionOf(address.Ip),
+            place?.Location ?? "Unknown",
+            place?.Asn,
+            place?.Network ?? "Unknown network",
+            address.FirstSeen is { } first ? Date(first) : null,
+            lastSeen is { } last ? Date(last) : null,
+            status,
+            tone,
+            address.Sources);
+    }
+
+    /// <summary>
+    /// IP address identifier: its network, ASN and location now, the host names passive DNS saw on it, and a change
+    /// of network owner since the previous scan (the address was handed to someone else) as Medium.
+    /// </summary>
+    public static HostOutcome EvaluateAddress(
+        string ip,
+        IpPlace? place,
+        IReadOnlyList<PassiveDnsRecord> hostnames,
+        string? earlierNetwork,
+        IReadOnlyList<string> sources,
+        DateTimeOffset now)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(ip);
+        ArgumentNullException.ThrowIfNull(hostnames);
+        ArgumentNullException.ThrowIfNull(sources);
+        var network = place?.Network;
+        var changed = earlierNetwork is not null && network is not null && !string.Equals(earlierNetwork, network, StringComparison.OrdinalIgnoreCase)
+            ? $"Network owner changed from {OutboundSafety.CleanText(earlierNetwork, 60)} to {OutboundSafety.CleanText(network, 60)}"
+            : null;
+
+        var names = hostnames
+            .GroupBy(h => h.Host, StringComparer.Ordinal)
+            .Select(g => new
+            {
+                Host = g.Key,
+                First = g.Select(h => h.FirstSeen).Where(d => d is not null).Min(),
+                Last = g.Select(h => h.LastSeen).Where(d => d is not null).Max(),
+            })
+            .OrderByDescending(h => h.Last)
+            .ThenBy(h => h.Host, StringComparer.Ordinal)
+            .Take(MaxHostnames)
+            .ToList();
+        var firstSeen = names.Select(h => h.First).Where(d => d is not null).Min();
+
+        var rule = changed is null ? new RuleResult(FindingSeverity.Low, null) : new RuleResult(FindingSeverity.Medium, changed);
+        var summary = changed
+            ?? (names.Count == 0 ? "No host names recorded on this IP" : $"{names.Count} host name{(names.Count == 1 ? string.Empty : "s")} seen on this IP");
+
+        var columns = new Dictionary<string, CellValue>(StringComparer.Ordinal)
+        {
+            ["ip"] = new(ip, changed is null ? Tone.Neutral : Tone.Warn),
+            ["ipVersion"] = new(VersionOf(ip), Tone.Neutral),
+            ["asn"] = new(place?.Asn ?? "Unknown", Tone.Neutral),
+            ["provider"] = new(network ?? "Unknown network", Tone.Neutral),
+            ["location"] = new(place?.Location ?? "Unknown", Tone.Neutral),
+        };
+        var facets = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal)
+        {
+            ["host"] = [ip],
+            ["country"] = [CountryOf(place)],
+            ["network"] = [network ?? "Unknown"],
+            ["ipChange"] = [changed is null ? "No change" : "Recently moved"],
+            ["exposure"] = ["Not exposed"],
+        };
+
+        var cards = new List<EvidenceCard>();
+        if (changed is not null)
+        {
+            cards.Add(new EvidenceCard("Network change", "Owner changed", Tone.Warn, [changed], [ip],
+                "Confirm the address is still yours; an address returned to the provider can be given to someone else."));
+        }
+
+        var row = new IpTrackingAddress(ip, VersionOf(ip), place?.Location ?? "Unknown", place?.Asn, network ?? "Unknown network",
+            firstSeen is { } f ? Date(f) : null, Date(now), Current, Tone.Good, sources);
+        var profile = new IpTrackingProfile(ip, null, VersionOf(ip), place?.Asn ?? "Unknown", network ?? "Unknown network",
+            place?.Location ?? "Unknown", firstSeen is { } first ? Date(first) : null, null, 1, null);
+        var hosts = names.Select(h => new IpTrackingHostname(h.Host, h.First is { } a ? Date(a) : null, h.Last is { } b ? Date(b) : null)).ToList();
+
+        return new HostOutcome(rule, new IpTrackingEvidence(summary, null, columns, cards, facets, profile, [row], "address", hosts));
     }
 
     /// <summary>"Hosting moved from Germany (Hetzner) to India (Amazon)" when the current addresses' country or network differ from an address used in the last 30 days.</summary>
@@ -183,6 +356,9 @@ internal static partial class HistoricIpRules
         return $"Hosting moved from {Describe(previous)} to {Describe(to)}";
     }
 
+    internal static string VersionOf(string ip) =>
+        IPAddress.TryParse(ip, out var parsed) && parsed.AddressFamily == AddressFamily.InterNetworkV6 ? "IPv6" : "IPv4";
+
     private static string Describe(IpPlace place) =>
         place.Network is null ? place.Location ?? "unknown" : $"{place.Location ?? "unknown"} ({OutboundSafety.CleanText(place.Network, 40)})";
 
@@ -191,34 +367,8 @@ internal static partial class HistoricIpRules
 
     private static string Date(DateTimeOffset value) => value.UtcDateTime.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 
-    private static EvidenceCard AddressCard(IpHistory address, IpPlace? place, bool isCurrent, DateTimeOffset? lastSeen)
-    {
-        var lines = new List<string>
-        {
-            isCurrent ? "In use now: both resolvers return this address." : "No longer returned by DNS.",
-            $"First seen {(address.FirstSeen is { } f ? Date(f) : "unknown")} · last seen {(lastSeen is { } l ? Date(l) : "unknown")}",
-            $"Sources: {string.Join(", ", address.Sources)}",
-        };
-        if (place is not null)
-        {
-            lines.Add($"Location: {place.Location ?? "unknown"}");
-            lines.Add($"Network: {place.Network ?? "unknown"}{(place.Asn is { } asn ? $" ({asn})" : string.Empty)}");
-        }
-        else
-        {
-            lines.Add("Location: not looked up yet (next scan).");
-        }
-
-        return new EvidenceCard("IP address", isCurrent ? "Current" : "Previous", isCurrent ? Tone.Good : Tone.Neutral, lines, [address.Ip],
-            isCurrent ? "No change indicated by this check." : "Make sure this address no longer runs your services, or restrict it to your CDN/WAF.");
-    }
-
-    private static EvidenceCard OriginCard(string host, string edge, string? exposure) =>
-        exposure is null
-            ? new EvidenceCard("Origin exposure", "Not exposed", Tone.Good,
-                [$"{host} is behind {edge} today.", "This earlier address did not serve the site over HTTPS (or was not tested)."], [],
-                "No change indicated by this check.")
-            : new EvidenceCard("Origin exposure", "Exposed", Tone.Bad,
-                [$"{host} is behind {edge} today, but this earlier address still answers for it.", exposure], [],
-                $"Allow inbound web traffic on this server only from {edge}'s address ranges, or move the origin to a new, unpublished address.");
+    private static EvidenceCard OriginCard(string host, string edge, string ip, string exposure) =>
+        new("Origin exposure", "Exposed", Tone.Bad,
+            [$"{host} is behind {edge} today, but the earlier address {ip} still answers for it.", exposure], [ip],
+            $"Allow inbound web traffic on this server only from {edge}'s address ranges, or move the origin to a new, unpublished address.");
 }

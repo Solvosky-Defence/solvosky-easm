@@ -16,16 +16,23 @@ namespace SolvoSky.Easm.Infrastructure.Modules.InfraSight;
 internal sealed record ScopeHost(Asset Asset, IReadOnlyList<IPAddress> Addresses, IReadOnlyList<string> CnameChain);
 
 /// <summary>
-/// Which hosts InfraSight looks at: the live hosts AssetScope found for a verified domain (the domain itself first,
-/// then the shortest names), capped by <see cref="ScanningOptions.InfraSightMaxHosts"/>. Without an AssetScope
-/// scan only the domain itself is used. Every host is resolved again on both resolvers; only proven public
-/// addresses are ever contacted.
+/// Which hosts InfraSight looks at: the live hosts AssetScope found for a verified domain or subdomain (the
+/// identifier itself first, then the shortest names), capped by <see cref="ScanningOptions.InfraSightMaxHosts"/>.
+/// Without an AssetScope scan only the identifier itself is used. Every host is resolved again on both resolvers;
+/// only proven public addresses are ever contacted. An IP address identifier is one host of its own: its verified,
+/// public address is used as it is (no DNS).
 /// </summary>
 internal static class InfraSightScope
 {
     /// <param name="webOnly">Only hosts that answered on HTTP or HTTPS in the last AssetScope probe (Tech Stack).</param>
     public static async Task<IReadOnlyList<Asset>> HostsAsync(EasmDbContext db, ScanRunContext run, ScanTarget target, bool webOnly, int max, DateTimeOffset now, CancellationToken cancellationToken)
     {
+        ArgumentNullException.ThrowIfNull(target);
+        if (target.IsAddress)
+        {
+            return [await AddressAssets.GetOrAddAsync(db, run, target, now, cancellationToken).ConfigureAwait(false)];
+        }
+
         var root = target.Domain;
         var assets = await db.Assets
             .Where(a => a.RootDomain == root && (a.Kind == AssetKind.Subdomain || a.Kind == AssetKind.Domain)
@@ -60,12 +67,31 @@ internal static class InfraSightScope
         return hosts;
     }
 
-    /// <summary>Resolves the hosts on both resolvers (paced); unresolved or private-only hosts are left out.</summary>
+    /// <summary>The asset of an IP address identifier (shared by Tech Stack and IP Tracking, see <see cref="AddressAssets"/>).</summary>
+    public static Task<Asset> AddressAssetAsync(EasmDbContext db, ScanRunContext run, ScanTarget target, DateTimeOffset now, CancellationToken cancellationToken) =>
+        AddressAssets.GetOrAddAsync(db, run, target, now, cancellationToken);
+
+    /// <summary>
+    /// Resolves the hosts on both resolvers (paced); unresolved or private-only hosts are left out. An IP address
+    /// asset needs no DNS: its own address, if public.
+    /// </summary>
     public static async Task<IReadOnlyList<ScopeHost>> ResolveAsync(IReadOnlyList<Asset> hosts, DnsVerifier dns, CancellationToken cancellationToken)
     {
+        ArgumentNullException.ThrowIfNull(hosts);
+        ArgumentNullException.ThrowIfNull(dns);
         var resolved = new List<ScopeHost>(hosts.Count);
         foreach (var host in hosts)
         {
+            if (host.Kind == AssetKind.IpAddress)
+            {
+                if (IPAddress.TryParse(host.Value, out var own) && IpRanges.IsPublic(own))
+                {
+                    resolved.Add(new ScopeHost(host, [own], []));
+                }
+
+                continue;
+            }
+
             var resolution = await dns.ResolveAsync(host.Value, cancellationToken).ConfigureAwait(false);
             var addresses = resolution.Kind == ResolutionKind.Resolved
                 ? resolution.Addresses.Where(IpRanges.IsPublic).ToList()

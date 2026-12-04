@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 
 using SolvoSky.Easm.Application.Common.Caching;
 using SolvoSky.Easm.Application.Common.Paging;
+using SolvoSky.Easm.Application.Scanning;
 using SolvoSky.Easm.Application.Workspace;
 using SolvoSky.Easm.Domain.Identity;
 using SolvoSky.Easm.Domain.Scope;
@@ -42,7 +43,9 @@ internal sealed class PermissionReader(EasmDbContext db, IAppCache cache) : IPer
 /// </summary>
 internal sealed class WorkspaceQueries(EasmDbContext db) : IWorkspaceQueries
 {
-    private const string DomainType = "domain";
+    private const string DomainType = ScanModules.DomainType;
+    private const string SubdomainType = ScanModules.SubdomainType;
+    private const string IpAddressType = ScanModules.IpAddressType;
 
     public Task<MeUserRow?> GetUserAsync(Guid userId, CancellationToken cancellationToken) =>
         db.Users
@@ -62,8 +65,9 @@ internal sealed class WorkspaceQueries(EasmDbContext db) : IWorkspaceQueries
         // Root domain: the first verified domain identifier (tenant filter applies – same organisation).
         var rootDomain = await db.Identifiers
             .AsNoTracking()
-            .Where(i => i.OrganizationId == organizationId && i.TypeCode == DomainType)
+            .Where(i => i.OrganizationId == organizationId && (i.TypeCode == DomainType || i.TypeCode == SubdomainType || i.TypeCode == IpAddressType))
             .OrderBy(i => i.Status == VerificationStatus.Verified ? 0 : 1)
+            .ThenBy(i => i.TypeCode == DomainType ? 0 : i.TypeCode == SubdomainType ? 1 : 2)
             .ThenBy(i => i.CreatedAt)
             .Select(i => i.Value)
             .FirstOrDefaultAsync(cancellationToken);

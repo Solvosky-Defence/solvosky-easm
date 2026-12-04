@@ -38,6 +38,9 @@ internal sealed partial class TechStackScanner(
 
     public string SubModuleCode => ScanModules.TechStack;
 
+    /// <summary>Hosts of domains and subdomains, and the web server on an IP address identifier.</summary>
+    public IReadOnlySet<ScanTargetKind> TargetKinds => ScanTarget.NamesAndAddresses;
+
     public async Task RunAsync(ScanRunContext run, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(run);
@@ -96,9 +99,9 @@ internal sealed partial class TechStackScanner(
             }
 
             run.Job.Count(0, opened, 0);
-            InfraSightScope.Step(db, run, SubModuleCode, target.Domain, ScanStepStatus.Succeeded, fingerprinted, watch, null);
+            InfraSightScope.Step(db, run, SubModuleCode, target.Value, ScanStepStatus.Succeeded, fingerprinted, watch, null);
             await InfraSightScope.FinishTargetAsync(db, run, cancellationToken).ConfigureAwait(false);
-            LogChecked(logger, run.Job.Id, target.Domain, fingerprinted, live.Count);
+            LogChecked(logger, run.Job.Id, target.Value, fingerprinted, live.Count);
         }
     }
 

@@ -36,7 +36,7 @@ const REASONS: Record<string, string> = {
     'Organization cannot scan (paused, suspended or subscription not active)',
   module_not_in_plan: 'Module not in the subscription',
   module_not_scannable: 'Module has no scanner yet',
-  no_verified_identifiers: 'No verified domain to scan',
+  no_verified_identifiers: 'No verified domain, subdomain or IP address to scan',
   daily_manual_limit: 'Daily manual scan limit reached',
   cancelled_before_start: 'Cancelled before it started',
   failed_superseded: 'Failed; a newer scan replaced it',

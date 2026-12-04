@@ -3,6 +3,7 @@ using SolvoSky.Easm.Infrastructure.Modules.AssetScope.SubdomainMapper;
 using SolvoSky.Easm.Infrastructure.Modules.AssetScope.SubdomainMapper.Discovery;
 using SolvoSky.Easm.Infrastructure.Modules.AssetScope.WhoisWatchGuard;
 using SolvoSky.Easm.Infrastructure.Scanning;
+using SolvoSky.Easm.Infrastructure.Scanning.Dns;
 
 namespace SolvoSky.Easm.UnitTests.Modules.AssetScope;
 
@@ -17,6 +18,21 @@ public sealed class AssetScopeRulesTests
         var asset = Asset.Discover(OrganizationId, AssetKind.Subdomain, name, "example.com", null, baseline, Now);
         asset.ObserveResolved(["crtsh"], ["203.0.113.10"], [], false, false, false, Now);
         return asset;
+    }
+
+    [Fact]
+    public void OnlyNamesWithAnAddressOrADanglingCname_AreHosts()
+    {
+        var address = System.Net.IPAddress.Parse("203.0.113.10");
+
+        // A DNS server that answers NOERROR with no record for every name made guessed names (dev, gql, tomcat …) "exist".
+        SubdomainMapperScanner.IsHost("tomcat.example.com", "example.com", new Resolution(ResolutionKind.Resolved, [], [])).ShouldBeFalse();
+        SubdomainMapperScanner.IsHost("www.example.com", "example.com", new Resolution(ResolutionKind.Resolved, [], ["example.com"])).ShouldBeFalse();
+        SubdomainMapperScanner.IsHost("www.example.com", "example.com", new Resolution(ResolutionKind.Resolved, [address], [])).ShouldBeTrue();
+        SubdomainMapperScanner.IsHost("old.example.com", "example.com", new Resolution(ResolutionKind.Dangling, [], ["gone.azurewebsites.net"])).ShouldBeTrue();
+        SubdomainMapperScanner.IsHost("example.com", "example.com", new Resolution(ResolutionKind.Resolved, [], [])).ShouldBeTrue(); // the identifier itself
+        SubdomainMapperScanner.IsHost("x.example.com", "example.com", Resolution.NotFound).ShouldBeFalse();
+        SubdomainMapperScanner.IsHost("x.example.com", "example.com", Resolution.Unconfirmed).ShouldBeFalse();
     }
 
     [Theory]

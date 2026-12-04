@@ -64,6 +64,9 @@ const semanticColors: Record<string, string> = {
   Current: 'var(--emerald)',
   Previous: 'var(--muted-foreground)',
   Exposed: 'var(--critical)',
+  'Recently moved': 'var(--high)',
+  'Changed before': 'var(--cyan)',
+  'No change': 'var(--emerald)',
   'Not exposed': 'var(--emerald)',
   'Version hidden': 'var(--muted-foreground)',
   // Neutral: nothing good or bad to report

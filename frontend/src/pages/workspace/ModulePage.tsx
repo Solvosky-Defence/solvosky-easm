@@ -15,6 +15,7 @@ import type { ColumnDefinition } from '../../features/catalog/api'
 import { EvidenceDetails } from '../../features/modules/EvidenceDetails'
 import { FindingDrawer } from '../../features/modules/FindingDrawer'
 import { FindingEvidence, FindingHistorySection } from '../../features/modules/FindingEvidence'
+import { IpTrackingDetails } from '../../features/modules/IpTrackingDetails'
 import {
   SORTABLE_KEYS,
   downloadFindingsCsv,
@@ -142,8 +143,9 @@ function ModuleView({
     () => moduleView(moduleKey, subKey, apiColumns),
     [moduleKey, subKey, apiColumns],
   )
-  const evidenceSource =
-    subKey && PLAIN_ROWS.has(`${moduleKey}/${subKey}`) ? undefined : EVIDENCE_SOURCES[moduleKey]
+  const viewKey = subKey ? `${moduleKey}/${subKey}` : ''
+  const ipTracking = viewKey === IP_TRACKING
+  const evidenceSource = PLAIN_ROWS.has(viewKey) ? undefined : EVIDENCE_SOURCES[moduleKey]
   const accent = moduleAccent(iconKey)
   const title = subName ?? moduleName
   const [openId, setOpenId] = useState<string | null>(null)
@@ -351,9 +353,11 @@ function ModuleView({
             renderExpanded={
               evidenceSource
                 ? (row) =>
-                    row.findingId ? (
+                    !row.findingId ? null : ipTracking ? (
+                      <IpTrackingDetails findingId={String(row.findingId)} />
+                    ) : (
                       <EvidenceDetails findingId={String(row.findingId)} source={evidenceSource} />
-                    ) : null
+                    )
                 : undefined
             }
             emptyTitle="No results yet – they appear after the first scan of your verified identifiers"
@@ -472,6 +476,9 @@ const EVIDENCE_SOURCES: Record<string, string> = {
 
 /** Informational sub-modules: the table row says it all, rows do not open detail cards. */
 const PLAIN_ROWS = new Set(['mailshield/bimi-records'])
+
+/** IP Tracking rows expand into the host's IP details and history instead of evidence cards. */
+const IP_TRACKING = 'infrasight/historic-ip'
 
 function summaryGroup(
   summary: FindingSummary | undefined,

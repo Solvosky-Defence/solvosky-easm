@@ -87,7 +87,11 @@ internal sealed class FindingQueries(EasmDbContext db) : IFindingQueries
 
     public async Task<FindingSummaryDto> SummaryAsync(string moduleCode, string subModuleCode, DateOnly today, CancellationToken cancellationToken)
     {
-        var findings = db.Findings.AsNoTracking().Where(f => f.ModuleCode == moduleCode && f.SubModuleCode == subModuleCode);
+        var oneRowPerHost = subModuleCode == ScanModules.HistoricIp;
+        var namesOnly = subModuleCode == ScanModules.SubdomainMapper;
+        var findings = db.Findings.AsNoTracking().Where(f => f.ModuleCode == moduleCode && f.SubModuleCode == subModuleCode
+            && (!oneRowPerHost || f.Key == string.Empty)
+            && (!namesOnly || db.Assets.Any(a => a.Id == f.AssetId && a.Kind != AssetKind.IpAddress)));
         var groups = new Dictionary<string, IReadOnlyList<CountDto>>(StringComparer.Ordinal);
 
         var total = await findings.LongCountAsync(cancellationToken).ConfigureAwait(false);
@@ -312,7 +316,13 @@ internal sealed class FindingQueries(EasmDbContext db) : IFindingQueries
 
     private IQueryable<FindingSource> Filtered(string moduleCode, string subModuleCode, FindingListQuery query, DateOnly today)
     {
-        var source = Joined().Where(s => s.Finding.ModuleCode == moduleCode && s.Finding.SubModuleCode == subModuleCode);
+        // IP Tracking shows one row per host (no key); per-address rows of the earlier layout are history only.
+        // Subdomain Mapper lists host names only (an IP address row from an earlier version is not shown).
+        var oneRowPerHost = subModuleCode == ScanModules.HistoricIp;
+        var namesOnly = subModuleCode == ScanModules.SubdomainMapper;
+        var source = Joined().Where(s => s.Finding.ModuleCode == moduleCode && s.Finding.SubModuleCode == subModuleCode
+            && (!oneRowPerHost || s.Finding.Key == string.Empty)
+            && (!namesOnly || s.Asset.Kind != AssetKind.IpAddress));
 
         if (query.Status is { } status)
         {

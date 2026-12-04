@@ -46,12 +46,37 @@ organisation and sub-module** (`results.finding_counters`, atomic upsert), so ea
 and reveal nothing about other customers. The number never resets; it is unique per organisation. Re-scans keep the
 Alert ID of a finding (same fingerprint).
 
-## Identifiers: domains and hosts
-An identifier of type domain can be a registered domain (`hdfc.bank.in`) or a host below one
-(`onlinesbi.sbi.bank.in`). Subdomain Mapper always shows the identifier itself as a row and everything found below
-it; WHOIS WatchGuard looks up the registered domain (it walks up from the identifier until the registry knows the
-name, e.g. `sbi.bank.in`). Overlapping identifiers share one row per host. Every verified identifier of the
-organisation is scanned in the same scan, one after another (10 minutes at most per identifier).
+## Identifiers: domains, subdomains and IP addresses
+An organisation can have several identifiers of different types; every verified one is scanned in the same scan,
+one after another (domains, then subdomains, then IP addresses; 10 minutes at most per identifier). Adding any of
+them in the CPanel starts the first scan of every module in the plan that works on that type
+(`ScanModules.IdentifierTypes`); each sub-module then scans only the kinds it supports
+(`IModuleScanner.TargetKinds`), and the scan's progress counts exactly those.
+
+| Sub-module | Domain | Subdomain | IP address |
+|---|---|---|---|
+| Subdomain Mapper | ✓ (identifier + names below it) | ✓ (identifier + names below it) | – (the inventory is built from domain names; addresses are InfraSight's) |
+| WHOIS WatchGuard | ✓ | ✓ (registered parent) | – (no registration data for addresses) |
+| Email Spoofing · Mail Security · BIMI | ✓ | ✓ | – (e-mail security lives in DNS under a name) |
+| Tech Stack | ✓ live hosts | ✓ live hosts | ✓ the web server on the address |
+| IP Tracking | ✓ one row per host | ✓ one row per host | ✓ one row: network, ASN, location, host names seen on it (passive DNS); network owner changed since the last scan = Medium |
+
+A domain-type identifier can also be a host below a registered domain (`onlinesbi.sbi.bank.in`). Subdomain Mapper
+always shows the identifier itself as a row and everything found below it; WHOIS WatchGuard looks up the registered
+domain (it walks up from the identifier until the registry knows the name, e.g. `sbi.bank.in`). Overlapping
+identifiers share one row per host. An IP address identifier is scanned by InfraSight only, so adding just an IP
+starts InfraSight (not AssetScope or Email Security).
+
+**What counts as a subdomain.** A candidate name (from CT logs, the domain's MX/NS records or the common-names
+list) is stored only when both resolvers return at least one IP address for it, or when it is a dangling CNAME
+(takeover risk). Some DNS servers answer "exists, no record" (NOERROR/NODATA) for every name; such names have no
+address, nothing runs there, and they are not stored – a known one turns Inactive and its finding resolves after two
+scans. A host with an address that serves no web page (mail, VPN, API, firewalled) is still real and stays listed.
+
+Safety: the Worker validates every identifier again before scanning (a valid host name, or a public IPv4/IPv6
+address in canonical form – private, reserved and odd forms such as `127.1` are never scanned); an address is
+contacted only on ports 80/443, pinned, through the same public-address guard as host names. Asking a name-only
+check for the domain of an address target fails at once (`ScanTarget.Domain`), so no DNS check runs on an address.
 
 Cert Spotter allows few requests without an API key; it is retried twice after its "too many requests" answer and
 otherwise marks the scan **Partial** (crt.sh and DNS results are still saved). For many or large identifiers, create a
@@ -70,8 +95,8 @@ free Cert Spotter key and store it: `dotnet user-secrets set "Scanning:CertSpott
 | `HistoryRetentionDays` | 365 | 30–3650; change history and scan links older than this are deleted daily |
 | `SmtpStartTlsTest` | `true` | Email Security › Mail Security: EHLO / STARTTLS / QUIT on port 25 of up to 3 MX hosts (never sends mail); `false` when the Worker's network blocks port 25 |
 | `SmtpHeloName` | `scanner.solvosky.in` | host name used in EHLO (must be a valid host name) |
-| `InfraSightMaxHosts` | 150 | 10–1000 live hosts per verified domain for Tech Stack and Historic IP |
-| `OriginExposureCheck` | `true` | Historic IP: test whether earlier (pre-CDN) addresses still serve the site |
+| `InfraSightMaxHosts` | 150 | 10–1000 live hosts per verified domain for Tech Stack and IP Tracking |
+| `OriginExposureCheck` | `true` | IP Tracking: test whether earlier (pre-CDN) addresses still serve the site |
 | `GeoLocation` / `GeoLookupsPerRun` | `true` / 60 | IP location lookups for the Global Threat Map (Worker, every 15 min, 1 per second) |
 | `GeoApiKey` | – | optional ipapi.co key for production volume; **user-secrets / secret store only** |
 | `AutoScanIntervalHours` | 24 | 6–168 |
@@ -142,9 +167,14 @@ Works on the live hosts AssetScope found for each verified domain (the domain it
 | Sub-module | How | Severity |
 |---|---|---|
 | Tech Stack (`IS-TS`, one row per host) | One read-only page request (HTTPS, then HTTP; same-host redirects only; 512 KB max). Headers, cookie **names**, HTML and the CNAME chain are matched against our own signature set (`TechSignatures.cs`, linear-time regexes); versions are checked against endoflife.date (product name only, cached 12 h) | 2+ end-of-life components Critical · 1 High · outdated version Medium · else Low |
-| Historic IP (`IS-HI`, one row per host and address) | Current DNS (both resolvers) + AlienVault OTX passive DNS (domain name only) + earlier scans; location and network from `ip_locations` (≤ 30 new lookups per run). Behind a CDN/WAF today, earlier non-CDN addresses get one pinned HTTPS request: a valid certificate for the host there = origin exposed | origin exposed High · recent move to another country/network Medium · else Low |
+| IP Tracking (code `historic-ip`, `IS-HI`, one row per host: current IP, IP version, ASN, network, location) | Current DNS (both resolvers) + AlienVault OTX passive DNS (domain name only) + earlier scans; location and network from `ip_locations` (≤ 30 new lookups per run). Behind a CDN/WAF today, earlier non-CDN addresses get one pinned HTTPS request: a valid certificate for the host there = origin exposed | origin exposed High · recent move to another country/network Medium · else Low |
 
-Clicking a row opens the evidence cards (`evidence.checks`), like Email Security.
+Clicking a Tech Stack row opens the evidence cards (`evidence.checks`), like Email Security. Clicking an IP
+Tracking row expands it the same way into **Domain IP details**: summary cards (`evidence.profile`: current and previous IP,
+ASN, network owner, location, total IPs seen) and the IP address history (`evidence.addresses`, up to 25 per host, current first; IP
+address, location, network, date detected, status). The
+history of each scan is carried into the next one, so addresses are kept even after passive DNS forgets them.
+Rows of the earlier one-row-per-address layout are hidden from the table and resolve on their own.
 
 ## API
 Customer workspace (permission in brackets):

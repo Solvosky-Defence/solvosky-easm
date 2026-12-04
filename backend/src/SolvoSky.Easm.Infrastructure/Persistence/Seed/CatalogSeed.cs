@@ -55,7 +55,7 @@ internal static class CatalogSeed
         new("infrasight", "InfraSight", "Technology stack and hosting history.", CatalogStatus.Active,
         [
             new("tech-stack", "Tech Stack"),
-            new("historic-ip", "Historic IP"),
+            new("historic-ip", "IP Tracking"),
         ]),
         new("vulnintel", "VulnIntel", "Known vulnerabilities and exposed admin portals.", CatalogStatus.ComingSoon,
         [
@@ -240,11 +240,12 @@ internal static class CatalogSeed
         ],
         ["infrasight/historic-ip"] =
         [
-            AlertId, new("domain", "Domain name", ColumnKind.Domain),
+            AlertId, new("domain", "Domain", ColumnKind.Domain),
             new("ip", "IP address", ColumnKind.Mono, Sortable: false),
-            new("location", "Current location", ColumnKind.Text, Sortable: false),
-            new("firstSeen", "First seen", ColumnKind.Date, Optional: true, Sortable: false),
-            new("lastSeen", "Last changed", ColumnKind.Date, Sortable: false),
+            new("ipVersion", "IP version", ColumnKind.Text, Sortable: false),
+            new("asn", "ASN", ColumnKind.Mono, Sortable: false),
+            new("provider", "Network", ColumnKind.Text, Sortable: false),
+            new("location", "Location", ColumnKind.Text, Sortable: false),
             SeverityCol(), StatusCol, Detected(), ActionsCol,
         ],
         ["vulnintel/vulnerabilities"] =

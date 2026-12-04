@@ -18,16 +18,22 @@ public static class ScanModules
     public const string TechStack = "tech-stack";
     public const string HistoricIp = "historic-ip";
 
+    /// <summary>Identifier type codes (catalog.identifier_types) the scanners understand.</summary>
+    public const string DomainType = "domain";
+    public const string SubdomainType = "subdomain";
+    public const string IpAddressType = "ip-address";
+
     /// <summary>
     /// Which identifier types each scannable module works on. Verifying an identifier of one of these types
-    /// starts the module's first (onboarding) scan. Later modules (IP, app URL …) add their entry here.
+    /// starts the module's first (onboarding) scan; a scan reads all of them, and each sub-module picks the kinds it
+    /// supports (AssetScope and Email Security: host names only; InfraSight: names and IP addresses). Later modules (app URL …) add their entry here.
     /// </summary>
     public static readonly IReadOnlyDictionary<string, IReadOnlySet<string>> IdentifierTypes =
         new Dictionary<string, IReadOnlySet<string>>(StringComparer.Ordinal)
         {
-            [AssetScope] = new HashSet<string>(StringComparer.Ordinal) { "domain" },
-            [MailShield] = new HashSet<string>(StringComparer.Ordinal) { "domain" },
-            [InfraSight] = new HashSet<string>(StringComparer.Ordinal) { "domain" },
+            [AssetScope] = new HashSet<string>(StringComparer.Ordinal) { DomainType, SubdomainType },
+            [MailShield] = new HashSet<string>(StringComparer.Ordinal) { DomainType, SubdomainType },
+            [InfraSight] = new HashSet<string>(StringComparer.Ordinal) { DomainType, SubdomainType, IpAddressType },
         };
 
     public static IReadOnlyList<string> SubModulesOf(string moduleCode) => moduleCode switch
