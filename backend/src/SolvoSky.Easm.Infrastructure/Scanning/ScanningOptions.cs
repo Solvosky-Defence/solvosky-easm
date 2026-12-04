@@ -53,6 +53,14 @@ public sealed class ScanningOptions
     /// </summary>
     public bool SmtpStartTlsTest { get; set; } = true;
 
+    /// <summary>InfraSight: live hosts checked per verified domain (Tech Stack and Historic IP), 10–1000.</summary>
+    public int InfraSightMaxHosts { get; set; } = 150;
+
+    /// <summary>InfraSight Historic IP: test whether old (pre-CDN) addresses still serve the site. Default on.</summary>
+    public bool OriginExposureCheck { get; set; } = true;
+
+    internal int SafeInfraSightMaxHosts => Math.Clamp(InfraSightMaxHosts, 10, 1000);
+
     /// <summary>Host name the STARTTLS test introduces itself with (EHLO). Should be a name you own.</summary>
     public string SmtpHeloName { get; set; } = "scanner.solvosky.in";
 

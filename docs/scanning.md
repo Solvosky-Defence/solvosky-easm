@@ -70,6 +70,8 @@ free Cert Spotter key and store it: `dotnet user-secrets set "Scanning:CertSpott
 | `HistoryRetentionDays` | 365 | 30–3650; change history and scan links older than this are deleted daily |
 | `SmtpStartTlsTest` | `true` | Email Security › Mail Security: EHLO / STARTTLS / QUIT on port 25 of up to 3 MX hosts (never sends mail); `false` when the Worker's network blocks port 25 |
 | `SmtpHeloName` | `scanner.solvosky.in` | host name used in EHLO (must be a valid host name) |
+| `InfraSightMaxHosts` | 150 | 10–1000 live hosts per verified domain for Tech Stack and Historic IP |
+| `OriginExposureCheck` | `true` | Historic IP: test whether earlier (pre-CDN) addresses still serve the site |
 | `GeoLocation` / `GeoLookupsPerRun` | `true` / 60 | IP location lookups for the Global Threat Map (Worker, every 15 min, 1 per second) |
 | `GeoApiKey` | – | optional ipapi.co key for production volume; **user-secrets / secret store only** |
 | `AutoScanIntervalHours` | 24 | 6–168 |
@@ -132,6 +134,17 @@ otherwise the previous result is kept (step `dns_unconfirmed`).
 The scanners store table values and the detail cards in the finding evidence; clicking a row opens the cards
 (`GET /findings/{id}/history` → `evidence.checks`). Files (MTA-STS policy, logo, certificate) are fetched only over
 HTTPS on port 443 from public addresses, without redirects, with size limits.
+
+## InfraSight (module code `infrasight`)
+Works on the live hosts AssetScope found for each verified domain (the domain itself first, capped by
+`InfraSightMaxHosts`); every host is resolved again on both resolvers and only proven public addresses are contacted.
+
+| Sub-module | How | Severity |
+|---|---|---|
+| Tech Stack (`IS-TS`, one row per host) | One read-only page request (HTTPS, then HTTP; same-host redirects only; 512 KB max). Headers, cookie **names**, HTML and the CNAME chain are matched against our own signature set (`TechSignatures.cs`, linear-time regexes); versions are checked against endoflife.date (product name only, cached 12 h) | 2+ end-of-life components Critical · 1 High · outdated version Medium · else Low |
+| Historic IP (`IS-HI`, one row per host and address) | Current DNS (both resolvers) + AlienVault OTX passive DNS (domain name only) + earlier scans; location and network from `ip_locations` (≤ 30 new lookups per run). Behind a CDN/WAF today, earlier non-CDN addresses get one pinned HTTPS request: a valid certificate for the host there = origin exposed | origin exposed High · recent move to another country/network Medium · else Low |
+
+Clicking a row opens the evidence cards (`evidence.checks`), like Email Security.
 
 ## API
 Customer workspace (permission in brackets):

@@ -1,4 +1,19 @@
-import { Check, ExternalLink, Eye, Lock, MessageSquare, ShieldOff, X } from 'lucide-react'
+import {
+  Check,
+  CircleHelp,
+  ExternalLink,
+  Eye,
+  EyeOff,
+  Lock,
+  MessageSquare,
+  ShieldAlert,
+  ShieldCheck,
+  ShieldHalf,
+  ShieldOff,
+  ShieldQuestion,
+  X,
+} from 'lucide-react'
+import type { LucideIcon } from 'lucide-react'
 import { Badge, severityTone } from '../../components/ui/Badge'
 import { cn } from '../../lib/cn'
 import { asText, hostLink } from './text'
@@ -124,16 +139,28 @@ export function Cell({
           <button
             type="button"
             onClick={actions.onOpen}
-            className="font-mono text-[11px] font-semibold text-cyan hover:underline"
+            className="whitespace-nowrap font-mono text-[11px] font-semibold text-cyan hover:underline"
             aria-label={`Open details of ${text}`}
           >
             {text}
           </button>
         ) : (
-          <span className="font-mono text-[11px] font-semibold text-cyan">{text}</span>
+          <span className="whitespace-nowrap font-mono text-[11px] font-semibold text-cyan">
+            {text}
+          </span>
         )
       case 'mono':
-        return <span className="font-mono text-[11px]">{text}</span>
+        // Long URLs (BIMI logo / certificate …) wrap onto up to 3 lines in a narrow column; full value on hover.
+        return /^https?:\/\//i.test(text) ? (
+          <span
+            className="line-clamp-3 block w-[15rem] max-w-[15rem] break-all font-mono text-[10.5px] leading-snug"
+            title={text}
+          >
+            {text}
+          </span>
+        ) : (
+          <span className="font-mono text-[11px]">{text}</span>
+        )
       case 'monoStrong':
         return <span className="font-mono text-[11px] font-bold">{text}</span>
       case 'domain': {
@@ -330,6 +357,10 @@ export function Cell({
           </span>
         )
       }
+      case 'privacy':
+        return <PrivacyIcon value={text} />
+      case 'verdict':
+        return <VerdictBadge text={text} tone={asText(row[`${field}Tone`])} />
       case 'check':
         return <CheckPill text={text} tone={asText(row[`${field}Tone`])} />
       case 'record':
@@ -399,5 +430,81 @@ export function CheckPill({ text, tone }: { text: string; tone: string }) {
     >
       {text || '—'}
     </span>
+  )
+}
+
+const verdictIcons = {
+  good: ShieldCheck,
+  bad: ShieldAlert,
+  warn: ShieldHalf,
+  neutral: ShieldQuestion,
+} as const
+
+const verdictColor = {
+  good: 'text-emerald',
+  bad: 'text-critical',
+  warn: 'text-amber',
+  neutral: 'text-muted-foreground',
+} as const
+
+/**
+ * An icon-only status (no text, no box): the name shows in a tooltip above the icon on hover or keyboard focus,
+ * and is the icon's accessible label, so the meaning never depends on colour or shape alone.
+ */
+function StatusIcon({
+  icon: Icon,
+  color,
+  label,
+}: {
+  icon: LucideIcon
+  color: string
+  label: string
+}) {
+  return (
+    <span
+      className="group relative inline-flex rounded outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      tabIndex={0}
+      role="img"
+      aria-label={label}
+    >
+      <Icon className={cn('size-5 shrink-0', color)} aria-hidden="true" />
+      <span
+        className="pointer-events-none absolute bottom-full left-1/2 z-20 mb-1.5 -translate-x-1/2 whitespace-nowrap rounded-md border border-border bg-popover px-2 py-1 text-[11px] font-semibold text-popover-foreground opacity-0 shadow-lg transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100"
+        aria-hidden="true"
+      >
+        <span className={color}>●</span> {label}
+      </span>
+    </span>
+  )
+}
+
+/** Overall verdict of a row (Spoof-protected, Spoofable, Partial protection, Unverified) as a shield icon. */
+export function VerdictBadge({ text, tone }: { text: string; tone: string }) {
+  const key = (tone in verdictIcons ? tone : 'neutral') as keyof typeof verdictIcons
+  return <StatusIcon icon={verdictIcons[key]} color={verdictColor[key]} label={text || 'Unknown'} />
+}
+
+/** WHOIS privacy: open eye = enabled (green), crossed-out eye = disabled (red), question mark = unknown. */
+export function PrivacyIcon({ value }: { value: string }) {
+  if (value === 'Enabled') {
+    return (
+      <StatusIcon
+        icon={Eye}
+        color="text-emerald"
+        label="WHOIS privacy enabled – registrant details hidden"
+      />
+    )
+  }
+  if (value === 'Disabled') {
+    return (
+      <StatusIcon
+        icon={EyeOff}
+        color="text-critical"
+        label="WHOIS privacy disabled – registrant details public"
+      />
+    )
+  }
+  return (
+    <StatusIcon icon={CircleHelp} color="text-muted-foreground" label="WHOIS privacy unknown" />
   )
 }

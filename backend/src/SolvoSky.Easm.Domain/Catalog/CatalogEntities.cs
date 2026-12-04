@@ -99,6 +99,12 @@ public enum ColumnKind
 
     /// <summary>Result of one check as a coloured pill (e.g. SPF "Hard fail"); the tone comes with the row data.</summary>
     Check,
+
+    /// <summary>Overall verdict with a shield icon (e.g. Spoof-protected / Spoofable); the tone comes with the row data.</summary>
+    Verdict,
+
+    /// <summary>WHOIS privacy shown as an icon (Enabled / Disabled / Unknown) with a tooltip.</summary>
+    Privacy,
 }
 
 /// <summary>

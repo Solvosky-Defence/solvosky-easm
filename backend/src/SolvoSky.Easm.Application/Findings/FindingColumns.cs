@@ -2,6 +2,7 @@ using System.Globalization;
 
 using SolvoSky.Easm.Application.Admin;
 using SolvoSky.Easm.Application.Modules.AssetScope;
+using SolvoSky.Easm.Application.Modules.InfraSight;
 using SolvoSky.Easm.Application.Modules.MailShield;
 using SolvoSky.Easm.Application.Scanning;
 using SolvoSky.Easm.Domain.Results;
@@ -49,9 +50,23 @@ public static class FindingColumns
                 break;
 
             case ScanModules.EmailSpoofing:
+                EmailSpoofingColumns.Fill(data, row);
+                break;
+
             case ScanModules.MailSecurity:
+                MailSecurityColumns.Fill(data, row);
+                break;
+
             case ScanModules.BimiRecords:
-                EmailSecurityColumns.Fill(data, row);
+                BimiRecordsColumns.Fill(data, row);
+                break;
+
+            case ScanModules.TechStack:
+                TechStackColumns.Fill(data, row);
+                break;
+
+            case ScanModules.HistoricIp:
+                HistoricIpColumns.Fill(data, row);
                 break;
 
             default:

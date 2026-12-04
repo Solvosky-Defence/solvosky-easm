@@ -2,6 +2,8 @@ using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using System.Text;
 
+using SolvoSky.Easm.Infrastructure.Scanning.Evidence;
+
 namespace SolvoSky.Easm.Infrastructure.Modules.MailShield.Bimi;
 
 internal sealed record LogoResult(string Status, string Tone, string Detail);

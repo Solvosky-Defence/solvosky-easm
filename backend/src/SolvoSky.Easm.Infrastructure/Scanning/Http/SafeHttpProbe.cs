@@ -23,6 +23,24 @@ internal sealed record ProbeResult(
     DateTimeOffset? CertificateExpiresAt = null);
 
 /// <summary>
+/// One web page as the scanner saw it (InfraSight Tech Stack): status, response headers (lower-case names, cleaned
+/// values), cookie names (never values), the first part of the HTML and where an off-host redirect points.
+/// </summary>
+internal sealed record PageResult(
+    Uri? Url,
+    int? Status,
+    IReadOnlyDictionary<string, string> Headers,
+    IReadOnlyList<string> CookieNames,
+    string Html,
+    string? RedirectsTo,
+    string? CertificateIssuer,
+    string? Error)
+{
+    public static PageResult Failed(string error) =>
+        new(null, null, new Dictionary<string, string>(StringComparer.Ordinal), [], string.Empty, null, null, error);
+}
+
+/// <summary>
 /// Light, read-only check of a proven host (SRS FR-AS-SD-05): one GET to http://host/ and one to https://host/,
 /// ports 80 and 443 only. Safety:
 /// <list type="bullet">
@@ -37,6 +55,10 @@ internal sealed record ProbeResult(
 internal sealed partial class SafeHttpProbe : IDisposable
 {
     private const int MaxBodyBytes = 64 * 1024;
+    private const int MaxPageBytes = 512 * 1024;
+    private const int MaxHeaders = 80;
+    private const int MaxCookies = 30;
+    private const int MaxRedirects = 3;
     private static readonly int[] AllowedPorts = [80, 443];
     private static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(8);
 
@@ -143,6 +165,131 @@ internal sealed partial class SafeHttpProbe : IDisposable
         {
             pinned.TryRemove(host, out _);
         }
+    }
+
+    /// <summary>
+    /// Reads the home page of a proven host for technology fingerprinting: https first, then http. Redirects are
+    /// followed only on the same host (at most 3); an off-host redirect is reported, not followed. Same safety rules
+    /// as <see cref="ProbeAsync"/>: pinned public addresses, valid certificates, no cookies sent, size-capped.
+    /// </summary>
+    public async Task<PageResult> FetchPageAsync(string host, IReadOnlyList<IPAddress> addresses, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(host);
+        ArgumentNullException.ThrowIfNull(addresses);
+
+        var publicAddresses = addresses.Where(IpRanges.IsPublic).ToList();
+        if (publicAddresses.Count == 0)
+        {
+            return PageResult.Failed("no_public_address");
+        }
+
+        pinned[host] = publicAddresses;
+        try
+        {
+            var page = await FollowAsync(new Uri($"https://{host}/"), host, cancellationToken).ConfigureAwait(false);
+            if (page.Status is null)
+            {
+                var plain = await FollowAsync(new Uri($"http://{host}/"), host, cancellationToken).ConfigureAwait(false);
+                if (plain.Status is not null)
+                {
+                    page = plain;
+                }
+            }
+
+            certificates.TryGetValue(host, out var certificate);
+            return page with { CertificateIssuer = certificate.Issuer };
+        }
+        finally
+        {
+            pinned.TryRemove(host, out _);
+        }
+    }
+
+    private async Task<PageResult> FollowAsync(Uri start, string host, CancellationToken cancellationToken)
+    {
+        var uri = start;
+        for (var hop = 0; ; hop++)
+        {
+            await pacer.WaitAsync(cancellationToken).ConfigureAwait(false);
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            timeout.CancelAfter(RequestTimeout);
+            try
+            {
+                using var request = new HttpRequestMessage(HttpMethod.Get, uri);
+                using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token).ConfigureAwait(false);
+                var status = (int)response.StatusCode;
+                var location = response.Headers.Location is { } l ? (l.IsAbsoluteUri ? l : new Uri(uri, l)) : null;
+                if (status is >= 300 and < 400 && location is not null && location.Scheme is "http" or "https")
+                {
+                    var sameHost = string.Equals(location.Host, host, StringComparison.OrdinalIgnoreCase) && location.IsDefaultPort;
+                    if (sameHost && hop < MaxRedirects)
+                    {
+                        uri = location;
+                        continue;
+                    }
+
+                    var target = sameHost ? null : OutboundSafety.CleanText(location.Host.ToLowerInvariant(), 253);
+                    return Read(response, uri, string.Empty, target);
+                }
+
+                var html = response.Content.Headers.ContentType?.MediaType is "text/html" or "application/xhtml+xml"
+                    ? await ReadTextAsync(response.Content, MaxPageBytes, timeout.Token).ConfigureAwait(false)
+                    : string.Empty;
+                return Read(response, uri, html, null);
+            }
+            catch (HttpRequestException exception) when (exception.InnerException is AuthenticationException)
+            {
+                return PageResult.Failed("tls_invalid");
+            }
+            catch (Exception exception) when (exception is HttpRequestException or IOException
+                || (exception is OperationCanceledException && !cancellationToken.IsCancellationRequested))
+            {
+                return PageResult.Failed(exception is OperationCanceledException ? "timeout" : "unreachable");
+            }
+        }
+    }
+
+    private static PageResult Read(HttpResponseMessage response, Uri url, string html, string? redirectsTo)
+    {
+        var headers = new Dictionary<string, string>(StringComparer.Ordinal);
+        var cookies = new List<string>();
+        foreach (var (name, values) in response.Headers.Concat(response.Content.Headers))
+        {
+            var key = name.ToLowerInvariant();
+            if (key == "set-cookie")
+            {
+                // Cookie NAMES only (they identify the platform); values are never read or stored.
+                foreach (var cookie in values.Take(MaxCookies))
+                {
+                    var equals = cookie.IndexOf('=', StringComparison.Ordinal);
+                    if (equals > 0 && OutboundSafety.CleanText(cookie[..equals].Trim(), 60) is { } cookieName)
+                    {
+                        cookies.Add(cookieName);
+                    }
+                }
+            }
+            else if (headers.Count < MaxHeaders && OutboundSafety.CleanText(string.Join(", ", values), 300) is { } value)
+            {
+                headers[key] = value;
+            }
+        }
+
+        return new PageResult(url, (int)response.StatusCode, headers, cookies.Distinct(StringComparer.Ordinal).ToList(), html, redirectsTo, null, null);
+    }
+
+    private static async Task<string> ReadTextAsync(HttpContent content, int maxBytes, CancellationToken cancellationToken)
+    {
+        // Read at most maxBytes, whatever the server claims about the length.
+        await using var stream = await content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
+        var buffer = new byte[maxBytes];
+        var total = 0;
+        int read;
+        while (total < buffer.Length && (read = await stream.ReadAsync(buffer.AsMemory(total), cancellationToken).ConfigureAwait(false)) > 0)
+        {
+            total += read;
+        }
+
+        return Encoding.UTF8.GetString(buffer, 0, total);
     }
 
     public void Dispose()

@@ -55,7 +55,7 @@ internal static class CatalogSeed
         new("infrasight", "InfraSight", "Technology stack and hosting history.", CatalogStatus.Active,
         [
             new("tech-stack", "Tech Stack"),
-            new("historic-ip", "Historic IP", CatalogStatus.ComingSoon),
+            new("historic-ip", "Historic IP"),
         ]),
         new("vulnintel", "VulnIntel", "Known vulnerabilities and exposed admin portals.", CatalogStatus.ComingSoon,
         [
@@ -174,7 +174,7 @@ internal static class CatalogSeed
             AlertId, new("domain", "Domain", ColumnKind.Domain), new("registrar", "Registrar", ColumnKind.Text, Optional: true),
             new("registeredAt", "Registered date", ColumnKind.Date, Optional: true),
             new("location", "Location", ColumnKind.Muted, Optional: true, Sortable: false),
-            new("expiresAt", "Expiry date", ColumnKind.Expiry), new("privacy", "WHOIS privacy", ColumnKind.Muted, Optional: true),
+            new("expiresAt", "Expiry date", ColumnKind.Expiry), new("privacy", "WHOIS privacy", ColumnKind.Privacy, Optional: true),
             SeverityCol(), StatusCol, Detected(), ActionsCol,
         ],
         ["surfacewatch/open-ports"] =
@@ -209,6 +209,7 @@ internal static class CatalogSeed
         ["mailshield/email-spoofing"] =
         [
             AlertId, new("domain", "Domain", ColumnKind.Domain),
+            new("spoofStatus", "Spoofing status", ColumnKind.Verdict, Sortable: false),
             new("spf", "SPF", ColumnKind.Check, Sortable: false), new("dmarc", "DMARC", ColumnKind.Check, Sortable: false),
             new("dkim", "DKIM", ColumnKind.Check, Sortable: false),
             SeverityCol(), StatusCol, Detected(), ActionsCol,
@@ -231,13 +232,20 @@ internal static class CatalogSeed
         ],
         ["infrasight/tech-stack"] =
         [
-            AlertId, new("domain", "Domain", ColumnKind.Domain), new("technology", "Technologies", ColumnKind.Tags),
-            new("category", "Category", ColumnKind.Muted), SeverityCol("Risk"), StatusCol, ActionsCol,
+            AlertId, new("domain", "Domain", ColumnKind.Domain),
+            new("technology", "Technologies", ColumnKind.Tags, Sortable: false),
+            new("category", "Category", ColumnKind.Muted, Sortable: false),
+            new("versionState", "Version status", ColumnKind.Check, Optional: true, Sortable: false),
+            SeverityCol(), StatusCol, Detected(), ActionsCol,
         ],
         ["infrasight/historic-ip"] =
         [
-            AlertId, new("domain", "Domain name", ColumnKind.Domain), new("ip", "IP address", ColumnKind.Mono),
-            new("location", "Current location", ColumnKind.Text), new("detected", "Last changed", ColumnKind.Date), ActionsCol,
+            AlertId, new("domain", "Domain name", ColumnKind.Domain),
+            new("ip", "IP address", ColumnKind.Mono, Sortable: false),
+            new("location", "Current location", ColumnKind.Text, Sortable: false),
+            new("firstSeen", "First seen", ColumnKind.Date, Optional: true, Sortable: false),
+            new("lastSeen", "Last changed", ColumnKind.Date, Sortable: false),
+            SeverityCol(), StatusCol, Detected(), ActionsCol,
         ],
         ["vulnintel/vulnerabilities"] =
         [

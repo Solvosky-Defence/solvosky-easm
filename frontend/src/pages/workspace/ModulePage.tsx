@@ -12,7 +12,7 @@ import { StatCard } from '../../components/ui/StatCard'
 import { moduleAccent, moduleIcon } from '../../config/module-icons'
 import { findModulePage, useModuleRegistry } from '../../features/catalog/api'
 import type { ColumnDefinition } from '../../features/catalog/api'
-import { EmailSecurityDetails } from '../../features/modules/EmailSecurityDetails'
+import { EvidenceDetails } from '../../features/modules/EvidenceDetails'
 import { FindingDrawer } from '../../features/modules/FindingDrawer'
 import { FindingEvidence, FindingHistorySection } from '../../features/modules/FindingEvidence'
 import {
@@ -142,6 +142,8 @@ function ModuleView({
     () => moduleView(moduleKey, subKey, apiColumns),
     [moduleKey, subKey, apiColumns],
   )
+  const evidenceSource =
+    subKey && PLAIN_ROWS.has(`${moduleKey}/${subKey}`) ? undefined : EVIDENCE_SOURCES[moduleKey]
   const accent = moduleAccent(iconKey)
   const title = subName ?? moduleName
   const [openId, setOpenId] = useState<string | null>(null)
@@ -347,10 +349,10 @@ function ModuleView({
             onViewText={(heading, text) => setDialog({ type: 'text', title: heading, text })}
             loading={live && (findings.isPending || findings.isFetching)}
             renderExpanded={
-              moduleKey === 'mailshield'
+              evidenceSource
                 ? (row) =>
                     row.findingId ? (
-                      <EmailSecurityDetails findingId={String(row.findingId)} />
+                      <EvidenceDetails findingId={String(row.findingId)} source={evidenceSource} />
                     ) : null
                 : undefined
             }
@@ -461,6 +463,15 @@ function measureSummary(kpi: KpiSpec, summary: FindingSummary): number {
       return sum(group(m.key).filter((g) => g.name === m.equals))
   }
 }
+
+/** Modules whose rows open evidence cards when clicked, and how the evidence is described. */
+const EVIDENCE_SOURCES: Record<string, string> = {
+  mailshield: 'DNS evidence',
+  infrasight: 'Scan evidence',
+}
+
+/** Informational sub-modules: the table row says it all, rows do not open detail cards. */
+const PLAIN_ROWS = new Set(['mailshield/bimi-records'])
 
 function summaryGroup(
   summary: FindingSummary | undefined,

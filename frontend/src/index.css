@@ -401,3 +401,55 @@
 .threat-core-active {
   filter: drop-shadow(0 0 4px currentColor);
 }
+
+/* ── Module charts (components/charts/Charts.tsx): reveal on load, slow radar ring, hover glow. ── */
+@keyframes chart-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes chart-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.chart-radar {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: chart-spin 24s linear infinite;
+}
+
+.chart-reveal {
+  transition:
+    stroke-dasharray 900ms cubic-bezier(0.22, 1, 0.36, 1),
+    stroke-dashoffset 1100ms cubic-bezier(0.22, 1, 0.36, 1),
+    width 900ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 300ms ease,
+    stroke-width 200ms ease;
+}
+
+.chart-fade-up {
+  animation: chart-fade-up 500ms ease-out both;
+}
+
+.chart-glow {
+  filter: drop-shadow(0 0 6px color-mix(in oklab, currentColor 55%, transparent));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chart-radar,
+  .chart-fade-up {
+    animation: none;
+  }
+
+  .chart-reveal {
+    transition: none;
+  }
+}
