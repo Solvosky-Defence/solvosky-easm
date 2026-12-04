@@ -4,6 +4,7 @@ using System.Security.Cryptography.X509Certificates;
 using System.Text;
 
 using SolvoSky.Easm.Infrastructure.Scanning;
+using SolvoSky.Easm.Infrastructure.Scanning.Evidence;
 
 namespace SolvoSky.Easm.Infrastructure.Modules.MailShield.MailSecurity;
 

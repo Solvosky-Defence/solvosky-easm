@@ -18,6 +18,8 @@ export type FindingStatus = (typeof FINDING_STATUSES)[number]
  * - blacklist: "✓ Clean" or "n detected"  - ssl: Secure / Insecure
  * - record: DNS record value in a code box - actions: comments / history button
  * - check: result pill (Email Security), coloured by the row's `<key>Tone` (good / warn / bad / neutral)
+ * - privacy: WHOIS privacy as an eye icon (hidden / public) with a tooltip
+ * - verdict: overall verdict with a shield icon (Spoof-protected / Spoofable …), coloured the same way
  */
 export const CELL_KINDS = [
   'id',
@@ -41,6 +43,8 @@ export const CELL_KINDS = [
   'actions',
   'expiry',
   'check',
+  'verdict',
+  'privacy',
 ] as const
 
 export type CellKind = (typeof CELL_KINDS)[number]

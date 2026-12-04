@@ -12,35 +12,12 @@ using SolvoSky.Easm.Domain.Scanning;
 using SolvoSky.Easm.Infrastructure.Persistence;
 using SolvoSky.Easm.Infrastructure.Scanning;
 using SolvoSky.Easm.Infrastructure.Scanning.Dns;
+using SolvoSky.Easm.Infrastructure.Scanning.Evidence;
 
 namespace SolvoSky.Easm.Infrastructure.Modules.MailShield;
 
-/// <summary>Colour of a check result in the table and the details panel.</summary>
-internal static class Tone
-{
-    public const string Good = "good";
-    public const string Warn = "warn";
-    public const string Bad = "bad";
-    public const string Neutral = "neutral";
-}
-
-/// <summary>A value in the results table (e.g. SPF "Hard fail") with its colour.</summary>
-internal sealed record CellValue(string Text, string Tone);
-
-/// <summary>
-/// One card of the details panel (Email Security template): the check's result, what was found, the current DNS
-/// record(s) and what to do. All text is plain; records are shown exactly as published.
-/// </summary>
-internal sealed record MailCheck(string Name, string Status, string Tone, IReadOnlyList<string> Lines, IReadOnlyList<string> Records, string Recommendation);
-
-/// <summary>
-/// Evidence of one Email Security finding (stored as JSON on the finding). <see cref="Columns"/> fills the table,
-/// <see cref="Checks"/> the expanded row, <see cref="Summary"/> the line under the domain.
-/// </summary>
-internal sealed record MailEvidence(string Summary, string? Grade, IReadOnlyDictionary<string, CellValue> Columns, IReadOnlyList<MailCheck> Checks);
-
 /// <summary>Result of checking one domain: severity and note, the evidence, and whether DNS could be trusted.</summary>
-internal sealed record MailOutcome(RuleResult Rule, MailEvidence Evidence, bool Unverified);
+internal sealed record MailOutcome(RuleResult Rule, FindingEvidence Evidence, bool Unverified);
 
 /// <summary>
 /// Shared run loop of the Email Security scanners: one finding per verified domain and sub-module, on a MailDomain

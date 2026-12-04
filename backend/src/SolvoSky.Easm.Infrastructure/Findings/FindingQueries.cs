@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 
 using SolvoSky.Easm.Application.Common.Paging;
 using SolvoSky.Easm.Application.Findings;
+using SolvoSky.Easm.Application.Modules.InfraSight;
 using SolvoSky.Easm.Application.Modules.MailShield;
 using SolvoSky.Easm.Application.Scanning;
 using SolvoSky.Easm.Domain.Results;
@@ -34,6 +35,10 @@ internal sealed class FindingQueries(EasmDbContext db) : IFindingQueries
 {
     private const int TimelineDays = 30;
     private const int MaxGroupValues = 20;
+
+    /// <summary>Evidence rows read for the KPI groups of one sub-module page, and values kept per facet.</summary>
+    private const int MaxEvidenceRows = 20_000;
+    private const int MaxFacetValues = 500;
 
     private static readonly Dictionary<string, Expression<Func<FindingSource, object?>>> Sort = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -128,16 +133,46 @@ internal sealed class FindingQueries(EasmDbContext db) : IFindingQueries
                 break;
 
             case ScanModules.EmailSpoofing:
+                await AddEvidenceGroupsAsync(groups, findings, EmailSpoofingColumns.Groups, cancellationToken).ConfigureAwait(false);
+                break;
+
             case ScanModules.MailSecurity:
+                await AddEvidenceGroupsAsync(groups, findings, MailSecurityColumns.Groups, cancellationToken).ConfigureAwait(false);
+                break;
+
             case ScanModules.BimiRecords:
-                // One row per verified domain: status of each from its evidence (Spoofable, Spoof-protected …).
-                var evidence = await findings.Select(f => f.Evidence).ToListAsync(cancellationToken).ConfigureAwait(false);
-                groups["summary"] = Count(evidence.Select(EmailSecurityColumns.Summary));
+                await AddEvidenceGroupsAsync(groups, findings, BimiRecordsColumns.Groups, cancellationToken).ConfigureAwait(false);
+                break;
+
+            case ScanModules.TechStack:
+                await AddEvidenceGroupsAsync(groups, findings, TechStackColumns.Groups, cancellationToken).ConfigureAwait(false);
+                break;
+
+            case ScanModules.HistoricIp:
+                await AddEvidenceGroupsAsync(groups, findings, HistoricIpColumns.Groups, cancellationToken).ConfigureAwait(false);
                 break;
         }
 
         var lastScan = (await RecentScansAsync(moduleCode, 1, cancellationToken).ConfigureAwait(false)).FirstOrDefault();
         return new FindingSummaryDto(total, groups, lastScan);
+    }
+
+    /// <summary>
+    /// KPI and chart groups of an evidence-based sub-module: the status line of each result ("summary") and the
+    /// sub-module's own groups (category, version state …), read from the stored evidence.
+    /// </summary>
+    private static async Task AddEvidenceGroupsAsync(
+        Dictionary<string, IReadOnlyList<CountDto>> groups,
+        IQueryable<Finding> findings,
+        IReadOnlySet<string> owned,
+        CancellationToken cancellationToken)
+    {
+        var evidence = await findings.Select(f => f.Evidence).Take(MaxEvidenceRows).ToListAsync(cancellationToken).ConfigureAwait(false);
+        groups["summary"] = Count(evidence.Select(EvidenceColumns.Summary));
+        foreach (var facet in evidence.SelectMany(e => EvidenceColumns.Facets(e, owned)).GroupBy(f => f.Key, StringComparer.Ordinal))
+        {
+            groups.TryAdd(facet.Key, Count(facet.SelectMany(f => f.Value), MaxFacetValues));
+        }
     }
 
     public async Task<FindingDetailSource?> GetAsync(Guid findingId, DateOnly today, CancellationToken cancellationToken)
@@ -417,16 +452,16 @@ internal sealed class FindingQueries(EasmDbContext db) : IFindingQueries
         {
             RootDomain = s.Asset.RootDomain,
             TlsIssuer = s.Asset.TlsIssuer,
-            Evidence = s.Finding.ModuleCode == ScanModules.MailShield ? s.Finding.Evidence : null,
+            Evidence = s.Finding.ModuleCode == ScanModules.MailShield || s.Finding.ModuleCode == ScanModules.InfraSight ? s.Finding.Evidence : null,
         });
 
-    private static List<CountDto> Count(IEnumerable<string> values) =>
+    private static List<CountDto> Count(IEnumerable<string> values, int max = MaxGroupValues) =>
         values
             .GroupBy(v => v, StringComparer.Ordinal)
             .Select(g => new CountDto(g.Key, g.LongCount()))
             .OrderByDescending(c => c.Value)
             .ThenBy(c => c.Name, StringComparer.Ordinal)
-            .Take(MaxGroupValues)
+            .Take(max)
             .ToList();
 }
 

@@ -10,6 +10,7 @@ using SolvoSky.Easm.Domain.Results;
 using SolvoSky.Easm.Infrastructure.Persistence;
 using SolvoSky.Easm.Infrastructure.Scanning;
 using SolvoSky.Easm.Infrastructure.Scanning.Dns;
+using SolvoSky.Easm.Infrastructure.Scanning.Evidence;
 
 namespace SolvoSky.Easm.Infrastructure.Modules.MailShield.MailSecurity;
 
@@ -186,17 +187,17 @@ internal static class MailSecurityRules
             ["issue"] = new(nullMx || unverified ? "—" : MailText.IssueSummary(issues), issues.Count == 0 ? Tone.Good : Tone.Warn),
         };
 
-        var checks = new List<MailCheck>
+        var checks = new List<EvidenceCard>
         {
             MxCard(domain, f, nullMx, mxCell),
             StartTlsCard(f, tlsCell, nullMx),
             MtaStsCard(domain, f, stsCell),
             TlsRptCard(domain, rptRecords, rptReports, rptCell),
         };
-        return new MailOutcome(new RuleResult(severity, note), new MailEvidence(summary, null, columns, checks), unverified);
+        return new MailOutcome(new RuleResult(severity, note), new FindingEvidence(summary, null, columns, checks), unverified);
     }
 
-    private static MailCheck MxCard(string domain, MailSecurityFacts f, bool nullMx, CellValue cell)
+    private static EvidenceCard MxCard(string domain, MailSecurityFacts f, bool nullMx, CellValue cell)
     {
         var records = f.Mx.Hosts.Select(h => $"{h.Preference} {h.Host.TrimEnd('.')}.").ToList();
         var lines = new List<string>();
@@ -223,10 +224,10 @@ internal static class MailSecurityRules
             recommendation = "No MX change indicated by this DNS check.";
         }
 
-        return new MailCheck("MX", cell.Text, cell.Tone, lines, records, recommendation);
+        return new EvidenceCard("MX", cell.Text, cell.Tone, lines, records, recommendation);
     }
 
-    private static MailCheck StartTlsCard(MailSecurityFacts f, CellValue cell, bool nullMx)
+    private static EvidenceCard StartTlsCard(MailSecurityFacts f, CellValue cell, bool nullMx)
     {
         var lines = f.Probes.Select(p => $"{p.Host} · {p.Status} · {p.Detail}").ToList();
         if (lines.Count == 0)
@@ -243,10 +244,10 @@ internal static class MailSecurityRules
             "Supported" => "No STARTTLS change indicated by this check.",
             _ => "Port 25 could not be tested from the scanner; check STARTTLS from another network if needed.",
         };
-        return new MailCheck("STARTTLS", cell.Text, cell.Tone, lines, [], recommendation);
+        return new EvidenceCard("STARTTLS", cell.Text, cell.Tone, lines, [], recommendation);
     }
 
-    private static MailCheck MtaStsCard(string domain, MailSecurityFacts f, CellValue cell)
+    private static EvidenceCard MtaStsCard(string domain, MailSecurityFacts f, CellValue cell)
     {
         var lines = new List<string>();
         var records = new List<string>(f.StsRecords);
@@ -302,10 +303,10 @@ internal static class MailSecurityRules
             };
         }
 
-        return new MailCheck("MTA-STS", cell.Text, cell.Tone, lines, records, recommendation);
+        return new EvidenceCard("MTA-STS", cell.Text, cell.Tone, lines, records, recommendation);
     }
 
-    private static MailCheck TlsRptCard(string domain, IReadOnlyList<string> records, string? reports, CellValue cell)
+    private static EvidenceCard TlsRptCard(string domain, IReadOnlyList<string> records, string? reports, CellValue cell)
     {
         var lines = records.Count == 0
             ? new List<string> { "No TLS reporting record was found." }
@@ -317,6 +318,6 @@ internal static class MailSecurityRules
             "Unverified" => "The DNS answers could not be confirmed; the next scan checks again.",
             _ => "Publish a TLS-RPT record if incoming mail needs TLS failure reporting.",
         };
-        return new MailCheck("TLS-RPT", cell.Text, cell.Tone, lines, records, recommendation);
+        return new EvidenceCard("TLS-RPT", cell.Text, cell.Tone, lines, records, recommendation);
     }
 }

@@ -3,16 +3,16 @@ using Microsoft.Extensions.Logging;
 using SolvoSky.Easm.Application.Common.Time;
 using SolvoSky.Easm.Application.Scanning;
 using SolvoSky.Easm.Domain.Results;
-using SolvoSky.Easm.Infrastructure.Modules.MailShield.EmailSpoofing;
 using SolvoSky.Easm.Infrastructure.Persistence;
 using SolvoSky.Easm.Infrastructure.Scanning;
 using SolvoSky.Easm.Infrastructure.Scanning.Dns;
+using SolvoSky.Easm.Infrastructure.Scanning.Evidence;
 
 namespace SolvoSky.Easm.Infrastructure.Modules.MailShield.Bimi;
 
 /// <summary>
 /// Email Security › BIMI Records: the default._bimi record, its SVG logo and mark certificate (read over validated
-/// HTTPS, size-capped, never rendered) and the DMARC enforcement BIMI needs.
+/// HTTPS, size-capped, never rendered). Informational only.
 /// </summary>
 internal sealed class BimiScanner(
     EasmDbContext db,
@@ -30,7 +30,6 @@ internal sealed class BimiScanner(
     protected override async Task<MailOutcome> CheckAsync(string domain, DnsVerifier dns, CancellationToken cancellationToken)
     {
         var lookup = await dns.LookupTextAsync("default._bimi." + domain, cancellationToken).ConfigureAwait(false);
-        var dmarc = await DmarcCheck.RunAsync(domain, dns.LookupTextAsync, cancellationToken).ConfigureAwait(false);
         var records = MailText.WithVersion(lookup.Records, "v=BIMI1");
 
         LogoResult? logo = null;
@@ -66,7 +65,7 @@ internal sealed class BimiScanner(
             }
         }
 
-        return BimiRules.Evaluate(domain, new BimiFacts(lookup, records, rawLogo, rawCertificate, logo, certificate, dmarc));
+        return BimiRules.Evaluate(new BimiFacts(lookup, records, rawLogo, rawCertificate, logo, certificate));
     }
 
     private static string Unreachable(string? error) => error switch
@@ -84,15 +83,17 @@ internal sealed record BimiFacts(
     string? LogoUrl,
     string? CertificateUrl,
     LogoResult? Logo,
-    MarkCertificateResult? Certificate,
-    DmarcResult Dmarc);
+    MarkCertificateResult? Certificate);
 
-/// <summary>Severity: a published but broken BIMI setup (record, logo, certificate or DMARC) Medium; else Low.</summary>
+/// <summary>
+/// BIMI is brand display only, so every result is informational (Low). Problems with the record, logo or
+/// certificate are still shown in the status ("Needs fixes"), the note and the detail cards.
+/// </summary>
 internal static class BimiRules
 {
-    public static MailOutcome Evaluate(string domain, BimiFacts f)
+    public static MailOutcome Evaluate(BimiFacts f)
     {
-        var unverified = f.Lookup.Kind == RecordLookupKind.Unconfirmed || f.Dmarc.Unverified;
+        var unverified = f.Lookup.Kind == RecordLookupKind.Unconfirmed;
         var published = f.Records.Count > 0;
         var recordValid = f.Records.Count == 1 && !string.IsNullOrWhiteSpace(f.LogoUrl);
 
@@ -119,11 +120,6 @@ internal static class BimiRules
             {
                 issues.Add("Certificate · " + f.Certificate.Status);
             }
-
-            if (!f.Dmarc.Enforces)
-            {
-                issues.Add("DMARC not enforced");
-            }
         }
 
         FindingSeverity severity;
@@ -139,7 +135,7 @@ internal static class BimiRules
         }
         else if (issues.Count > 0)
         {
-            (severity, note, summary) = (FindingSeverity.Medium, MailText.IssueSummary(issues), "Needs fixes");
+            (severity, note, summary) = (FindingSeverity.Low, MailText.IssueSummary(issues), "Needs fixes");
         }
         else
         {
@@ -153,65 +149,9 @@ internal static class BimiRules
             ["certificate"] = new(Clip(f.CertificateUrl) ?? "—", f.Certificate?.Tone ?? Tone.Neutral),
         };
 
-        var checks = new List<MailCheck> { RecordCard(domain, f, versionCell), LogoCard(f), CertificateCard(f), DmarcCard(f.Dmarc) };
-        return new MailOutcome(new RuleResult(severity, note), new MailEvidence(summary, null, columns, checks), unverified);
+        // Information only: the table row is the whole result (no detail cards).
+        return new MailOutcome(new RuleResult(severity, note), new FindingEvidence(summary, null, columns, []), unverified);
     }
 
     private static string? Clip(string? value) => Scanning.OutboundSafety.CleanText(value, 300);
-
-    private static MailCheck RecordCard(string domain, BimiFacts f, CellValue cell)
-    {
-        var lines = new List<string> { $"Record source: default._bimi.{domain}." };
-        lines.Add(f.Records.Count switch
-        {
-            0 => "No BIMI record was found.",
-            1 => string.IsNullOrWhiteSpace(f.LogoUrl) ? "The record has no logo URL (l=)." : "The record names a logo" + (f.CertificateUrl is null ? "." : " and a mark certificate."),
-            _ => "More than one BIMI record is published; mail clients ignore them.",
-        });
-        var recommendation = cell.Text switch
-        {
-            "BIMI1" => "No BIMI record change indicated by this DNS check.",
-            "Not found" => "Optional: publish a BIMI record to show your logo in supporting inboxes (requires DMARC enforcement).",
-            "Unverified" => "The DNS answers could not be confirmed; the next scan checks again.",
-            _ => "Publish exactly one record: v=BIMI1; l=https://…/logo.svg; a=https://…/vmc.pem",
-        };
-        return new MailCheck("BIMI record", cell.Text, cell.Tone, lines, f.Records, recommendation);
-    }
-
-    private static MailCheck LogoCard(BimiFacts f)
-    {
-        if (f.Logo is null)
-        {
-            return new MailCheck("Logo", "Not checked", Tone.Neutral, ["No logo URL to check."], [], "Publish an SVG Tiny PS logo over HTTPS.");
-        }
-
-        var recommendation = f.Logo.Status == "Valid"
-            ? "No logo change indicated by this check."
-            : "Serve a square SVG Tiny PS logo (baseProfile=\"tiny-ps\", with <title>, no scripts or external links) over HTTPS.";
-        return new MailCheck("Logo", f.Logo.Status, f.Logo.Tone, [f.Logo.Detail], Clip(f.LogoUrl) is { } u ? [u] : [], recommendation);
-    }
-
-    private static MailCheck CertificateCard(BimiFacts f)
-    {
-        if (f.Certificate is null)
-        {
-            return new MailCheck("Mark certificate", "None", Tone.Neutral, ["No mark certificate (a=) is published."], [],
-                "Gmail and Apple Mail show the logo only with a Verified or Common Mark Certificate (VMC/CMC).");
-        }
-
-        var recommendation = f.Certificate.Status switch
-        {
-            "Valid" => "No certificate change indicated by this check.",
-            "Expired" => "Renew the mark certificate and publish the new PEM file.",
-            _ => "Publish a VMC or CMC from an authorised issuer as a PEM file over HTTPS.",
-        };
-        return new MailCheck("Mark certificate", f.Certificate.Status, f.Certificate.Tone, [f.Certificate.Detail], Clip(f.CertificateUrl) is { } u ? [u] : [], recommendation);
-    }
-
-    private static MailCheck DmarcCard(DmarcResult d)
-    {
-        var line = d.Enforces ? $"DMARC is enforced ({d.Status})." : $"DMARC is {d.Status.ToLowerInvariant()}: BIMI needs p=quarantine or p=reject for all mail.";
-        return new MailCheck("DMARC requirement", d.Enforces ? "Met" : "Not met", d.Enforces ? Tone.Good : Tone.Warn, [line], d.Record is null ? [] : [d.Record],
-            d.Enforces ? "No DMARC change needed for BIMI." : "Move DMARC to p=quarantine (pct=100) or p=reject before relying on BIMI.");
-    }
 }

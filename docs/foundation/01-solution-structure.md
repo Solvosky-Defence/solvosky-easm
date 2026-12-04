@@ -48,16 +48,16 @@ Api/Controllers/
 └─ Modules/
    ├─ ModuleFindingsControllerBase.cs   list / summary / export + permissions (shared actions)
    ├─ GenericModuleFindingsController.cs fallback for modules without their own controller yet
-   └─ AssetScope/
-      ├─ SubdomainMapperController.cs    /api/v1/modules/assetscope/subdomain-mapper/…
-      └─ WhoisWatchGuardController.cs    /api/v1/modules/assetscope/whois-watchguard/…
+   ├─ AssetScopeController.cs        /api/v1/modules/assetscope/{subdomain-mapper|whois-watchguard}/…
+   ├─ EmailSecurityController.cs     /api/v1/modules/mailshield/{email-spoofing|mail-security|bimi-records}/…
+   └─ InfraSightController.cs        /api/v1/modules/infrasight/{tech-stack|historic-ip}/…
 
 Application/
 ├─ Findings/                         shared finding use cases and DTOs
 ├─ Scanning/                         scan queue use cases, ScanModules (module/sub-module codes)
-└─ Modules/AssetScope/
-   ├─ SubdomainMapperColumns.cs      table columns of the sub-module
-   └─ WhoisWatchGuardColumns.cs
+└─ Modules/<Module>/               one columns file per sub-module (AssetScope, MailShield, InfraSight)
+   ├─ SubdomainMapperColumns.cs      table columns (and KPI groups) of the sub-module
+   └─ …
 
 Infrastructure/
 ├─ Scanning/                         shared engine: ScanQueue, ScanJobRunner, AutoScanScheduler, FindingWriter,
@@ -75,8 +75,9 @@ tests/SolvoSky.Easm.UnitTests/Modules/AssetScope/   rules and source parser test
 2. `Infrastructure/Modules/<Module>/<SubModule>/<SubModule>Scanner.cs` implementing `IModuleScanner`, its
    `<SubModule>Rules.cs`, and `<Module>Module.cs` with `Add<Module>Module()`; add one line to `AddScanEngine`.
 3. `Application/Modules/<Module>/<SubModule>Columns.cs` and one `case` in `FindingColumns.Data`.
-4. `Api/Controllers/Modules/<Module>/<SubModule>Controller.cs` deriving from `ModuleFindingsControllerBase`
-   (route `modules/<module>/<sub-module>`, `[Tags("<Module> · <Sub-module>")]`). URLs stay the same for the frontend.
+4. One controller per module: `Api/Controllers/Modules/<Module>Controller.cs` deriving from
+   `ModuleFindingsControllerBase`, route `modules/<module>/{subModuleCode}` restricted to the module's own
+   sub-modules by a route constraint, `[Tags("<Module>")]`. URLs stay the same for the frontend.
 5. Tests in `tests/…/Modules/<Module>/`. Security is inherited (token organisation, permission attributes,
    subscription check, rate limits, outbound safety) – a module must not bypass the shared core.
 

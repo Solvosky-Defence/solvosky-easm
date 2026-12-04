@@ -1,11 +1,13 @@
 using Microsoft.Extensions.Logging;
 
 using SolvoSky.Easm.Application.Common.Time;
+using SolvoSky.Easm.Application.Modules.MailShield;
 using SolvoSky.Easm.Application.Scanning;
 using SolvoSky.Easm.Domain.Results;
 using SolvoSky.Easm.Infrastructure.Persistence;
 using SolvoSky.Easm.Infrastructure.Scanning;
 using SolvoSky.Easm.Infrastructure.Scanning.Dns;
+using SolvoSky.Easm.Infrastructure.Scanning.Evidence;
 
 namespace SolvoSky.Easm.Infrastructure.Modules.MailShield.EmailSpoofing;
 
@@ -85,16 +87,17 @@ internal static class EmailSpoofingRules
 
         var columns = new Dictionary<string, CellValue>(StringComparer.Ordinal)
         {
+            ["spoofStatus"] = new(summary, EmailSpoofingColumns.ToneOf(summary)),
             ["spf"] = new(spf.Status, spf.Tone),
             ["dmarc"] = new(dmarc.Status, dmarc.Tone),
             ["dkim"] = new(dkim.Status, dkim.Tone),
         };
 
-        var checks = new List<MailCheck> { DmarcCard(domain, dmarc), SpfCard(domain, spf), DkimCard(dkim) };
-        return new MailOutcome(rule, new MailEvidence(summary, grade, columns, checks), unverified);
+        var checks = new List<EvidenceCard> { DmarcCard(domain, dmarc), SpfCard(domain, spf), DkimCard(dkim) };
+        return new MailOutcome(rule, new FindingEvidence(summary, grade, columns, checks), unverified);
     }
 
-    private static MailCheck DmarcCard(string domain, DmarcResult d)
+    private static EvidenceCard DmarcCard(string domain, DmarcResult d)
     {
         var lines = new List<string> { $"Policy source: _dmarc.{domain}." };
         if (d.Policy is not null)
@@ -114,10 +117,10 @@ internal static class EmailSpoofingRules
             _ when d.Reports is null => "Add rua= reporting to see who sends mail as your domain.",
             _ => "No DMARC policy change indicated by this DNS check.",
         };
-        return new MailCheck("DMARC", d.Status, d.Tone, lines, d.Record is null ? [] : [d.Record], recommendation);
+        return new EvidenceCard("DMARC", d.Status, d.Tone, lines, d.Record is null ? [] : [d.Record], recommendation);
     }
 
-    private static MailCheck SpfCard(string domain, SpfResult s)
+    private static EvidenceCard SpfCard(string domain, SpfResult s)
     {
         var lines = new List<string>();
         if (s.Record is not null && s.Status != "Multiple records")
@@ -139,10 +142,10 @@ internal static class EmailSpoofingRules
             "Unverified" => "The DNS answers could not be confirmed; the next scan checks again.",
             _ => "No SPF policy change indicated by this DNS check.",
         };
-        return new MailCheck("SPF", s.Status, s.Tone, lines, s.Record is null ? [] : [s.Record], recommendation);
+        return new EvidenceCard("SPF", s.Status, s.Tone, lines, s.Record is null ? [] : [s.Record], recommendation);
     }
 
-    private static MailCheck DkimCard(DkimResult d)
+    private static EvidenceCard DkimCard(DkimResult d)
     {
         var lines = d.Keys.Count == 0
             ? new List<string> { $"No key at the {DkimCheck.CommonSelectors.Length} common selectors checked." }
@@ -155,6 +158,6 @@ internal static class EmailSpoofingRules
             "Revoked" => "Only revoked keys were found; publish the active signing key.",
             _ => "No key was found at common selectors. Confirm DKIM signing with your mail provider (the selector may be custom).",
         };
-        return new MailCheck("DKIM", d.Status, d.Tone, lines, records, recommendation);
+        return new EvidenceCard("DKIM", d.Status, d.Tone, lines, records, recommendation);
     }
 }

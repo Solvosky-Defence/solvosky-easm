@@ -2,7 +2,7 @@ import { Skeleton } from '../../components/ui/Skeleton'
 import { CheckPill } from './cells'
 import { useFindingHistory } from './findings-api'
 
-/** One evidence card as stored by the Email Security scanners. */
+/** One evidence card as stored by the scanners (Email Security, InfraSight). */
 interface MailCheck {
   name: string
   status: string
@@ -39,10 +39,17 @@ export function readChecks(evidence: Record<string, unknown> | null | undefined)
 }
 
 /**
- * Expanded row of the Email Security tables: "Security findings / DNS evidence" cards (DMARC, SPF, DKIM …) with
- * the result, what was found, the current record and the recommendation – loaded from the finding's last scan.
+ * Expanded row of the evidence-based tables (Email Security, InfraSight): one card per check or technology with
+ * the result, what was found, the current record / evidence and the recommendation – from the finding's last scan.
  */
-export function EmailSecurityDetails({ findingId }: { findingId: string }) {
+export function EvidenceDetails({
+  findingId,
+  source = 'DNS evidence',
+}: {
+  findingId: string
+  /** Shown after "Security findings", e.g. "DNS evidence" or "Scan evidence". */
+  source?: string
+}) {
   const { data, isLoading, error } = useFindingHistory(findingId)
 
   if (isLoading) {
@@ -76,7 +83,8 @@ export function EmailSecurityDetails({ findingId }: { findingId: string }) {
           Security findings
         </h3>
         <span className="text-[11px] text-muted-foreground">
-          DNS evidence{summary ? ` · ${summary}` : ''}
+          {source}
+          {summary ? ` · ${summary}` : ''}
         </span>
       </header>
       <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
@@ -101,7 +109,7 @@ export function EmailSecurityDetails({ findingId }: { findingId: string }) {
             {check.records.length > 0 && (
               <div>
                 <p className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-                  Current record
+                  Evidence
                 </p>
                 <div className="space-y-1.5">
                   {check.records.map((record, i) => (

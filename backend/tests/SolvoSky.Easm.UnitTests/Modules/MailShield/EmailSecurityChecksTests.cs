@@ -1,11 +1,11 @@
 using SolvoSky.Easm.Application.Findings;
 using SolvoSky.Easm.Application.Modules.MailShield;
 using SolvoSky.Easm.Domain.Results;
-using SolvoSky.Easm.Infrastructure.Modules.MailShield;
 using SolvoSky.Easm.Infrastructure.Modules.MailShield.Bimi;
 using SolvoSky.Easm.Infrastructure.Modules.MailShield.EmailSpoofing;
 using SolvoSky.Easm.Infrastructure.Modules.MailShield.MailSecurity;
 using SolvoSky.Easm.Infrastructure.Scanning.Dns;
+using SolvoSky.Easm.Infrastructure.Scanning.Evidence;
 
 namespace SolvoSky.Easm.UnitTests.Modules.MailShield;
 
@@ -144,12 +144,14 @@ public sealed class EmailSecurityChecksTests
         };
         var data = new Dictionary<string, object?>(StringComparer.Ordinal);
 
-        EmailSecurityColumns.Fill(data, row);
+        EmailSpoofingColumns.Fill(data, row);
 
         data["spf"].ShouldBe("Hard fail");
         data["spfTone"].ShouldBe("good");
         data["dmarcTone"].ShouldBe("neutral"); // unknown tones are never passed on
         data["summary"].ShouldBe("Spoofable");
-        EmailSecurityColumns.Summary("not json").ShouldBe("Not scanned");
+        data["spoofStatus"].ShouldBe("Spoofable"); // older evidence without the column: taken from the summary
+        data["spoofStatusTone"].ShouldBe("bad");
+        EvidenceColumns.Summary("not json").ShouldBe("Not scanned");
     }
 }
