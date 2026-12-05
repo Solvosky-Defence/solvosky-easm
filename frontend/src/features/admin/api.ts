@@ -13,6 +13,10 @@ export type UserRole = 'SuperAdmin' | 'OrgAdmin' | 'Analyst'
 export type UserStatus = 'PendingInvitation' | 'SetupPending' | 'Active' | 'Disabled'
 export type VerificationStatus = 'Pending' | 'Verified' | 'Rejected'
 export type ScanMode = 'Manual' | 'Auto'
+export type ScanTrigger = 'Onboarding' | 'Manual' | 'Auto'
+export type ScanStatus =
+  'Queued' | 'Running' | 'Succeeded' | 'Partial' | 'Failed' | 'Cancelled' | 'Skipped'
+export type ScanStepStatus = 'Succeeded' | 'Failed' | 'Skipped'
 export type TakedownPriority = 'Critical' | 'High' | 'Medium' | 'Low'
 export type TakedownStatus = 'SubmittedToHost' | 'InReview' | 'TakenDown' | 'Rejected'
 export type SubscriptionAction =
@@ -94,7 +98,13 @@ export interface AdminUser {
   lastSignInAt?: string
   mfaEnabled: boolean
   createdAt: string
+  /** Latest invitation e-mail for this user (only when e-mail delivery is on). */
+  invitationEmailStatus?: EmailStatus
+  /** Short error code of the latest attempt, e.g. smtp_auth_failed – never message content. */
+  invitationEmailError?: string
 }
+
+export type EmailStatus = 'Pending' | 'Sending' | 'Retrying' | 'Sent' | 'Failed' | 'Cancelled'
 
 export interface Identifier {
   id: string
@@ -156,13 +166,17 @@ export interface Overview {
   recentActivity: Activity[]
 }
 
-/** Returned once when a user is invited or re-invited – never stored in the browser. */
+/**
+ * Result of an invitation or re-invitation. With e-mail delivery on, the temporary password goes only to the user's
+ * inbox (`emailQueued`) and is never sent to the browser; otherwise it is returned once – never stored in the browser.
+ */
 export interface Invitation {
   userId: string
   reference?: string
   email: string
-  temporaryPassword: string
-  expiresAt: string
+  temporaryPassword?: string | null
+  expiresAt?: string | null
+  emailQueued?: boolean
 }
 
 export interface ListParams {
@@ -172,6 +186,63 @@ export interface ListParams {
   search?: string
   [filter: string]: string | number | boolean | undefined
 }
+
+/** One scan run (GET /admin/scans). Mirrors ScanListItemDto in Application/Scanning/ScanAdministration.cs. */
+export interface ScanListItem {
+  id: string
+  organizationId: string
+  organizationName?: string | null
+  moduleCode: string
+  subModuleCode?: string | null
+  trigger: ScanTrigger
+  status: ScanStatus
+  progressPercent: number
+  targetsDone: number
+  targetsTotal: number
+  assetsFound: number
+  findingsOpened: number
+  findingsResolved: number
+  errorCode?: string | null
+  cancelRequested: boolean
+  requestedByName?: string | null
+  createdAt: string
+  startedAt?: string | null
+  finishedAt?: string | null
+}
+
+export interface ScanStep {
+  step: string
+  target: string
+  status: ScanStepStatus
+  items: number
+  durationMs: number
+  errorCode?: string | null
+  at: string
+}
+
+export interface ScanDetail {
+  scan: ScanListItem
+  steps: ScanStep[]
+}
+
+export interface ScanningStatus {
+  enabled: boolean
+  dailyManualLimit: number
+  queued: number
+  running: number
+  /** When the longest-waiting due scan was queued; minutes of waiting mean no Worker is running. */
+  oldestWaitingSince?: string | null
+}
+
+export interface StartScanResult {
+  scanId: string
+  status: ScanStatus
+  alreadyQueued: boolean
+  requestedAt: string
+}
+
+/** A scan is still waiting or running: lists poll while one is. */
+export const isScanActive = (status: ScanStatus) => status === 'Queued' || status === 'Running'
 
 // ── Labels ────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -238,6 +309,9 @@ export const adminKeys = {
   identifierTypes: () => [...adminKeys.all, 'identifier-types'] as const,
   takedowns: (params: ListParams) => [...adminKeys.all, 'takedowns', params] as const,
   activity: (params: ListParams) => [...adminKeys.all, 'activity', params] as const,
+  scans: (params: ListParams) => [...adminKeys.all, 'scans', params] as const,
+  scan: (id: string) => [...adminKeys.all, 'scan', id] as const,
+  scanning: () => [...adminKeys.all, 'scanning'] as const,
 }
 
 const list = { placeholderData: keepPreviousData, staleTime: 15_000 }
@@ -316,6 +390,33 @@ export const useActivity = (params: ListParams) =>
     queryKey: adminKeys.activity(params),
     queryFn: ({ signal }) => get<Paged<Activity>>(`${base}/activity`, params, signal),
     ...list,
+  })
+
+/** Scan list; refreshes every 5 seconds while a listed scan is queued or running. */
+export const useScans = (params: ListParams) =>
+  useQuery({
+    queryKey: adminKeys.scans(params),
+    queryFn: ({ signal }) => get<Paged<ScanListItem>>(`${base}/scans`, params, signal),
+    ...list,
+    refetchInterval: (query) =>
+      query.state.data?.items.some((s) => isScanActive(s.status)) ? 5_000 : false,
+  })
+
+export const useScan = (id: string | null) =>
+  useQuery({
+    queryKey: adminKeys.scan(id ?? ''),
+    queryFn: ({ signal }) => get<ScanDetail>(`${base}/scans/${id}`, undefined, signal),
+    enabled: !!id,
+    refetchInterval: (query) =>
+      query.state.data && isScanActive(query.state.data.scan.status) ? 3_000 : false,
+  })
+
+export const useScanningStatus = () =>
+  useQuery({
+    queryKey: adminKeys.scanning(),
+    queryFn: ({ signal }) => get<ScanningStatus>(`${base}/scanning`, undefined, signal),
+    staleTime: 10_000,
+    refetchInterval: 15_000,
   })
 
 // ── Mutations ─────────────────────────────────────────────────────────────────────────────────────────
@@ -433,12 +534,31 @@ export const useSetScanMode = () =>
     }),
   )
 
-export const useRequestScan = () =>
-  useAdminMutation(({ id, moduleCode }: { id: string; moduleCode: string }) =>
-    post<ModuleSetting>(
-      `${base}/organizations/${id}/modules/${encodeURIComponent(moduleCode)}/scan-requests`,
-    ),
+/** Scan now: a module, or one of its sub-modules. A refused scan is a 422 with the reason. */
+export const useStartScan = () =>
+  useAdminMutation(
+    ({
+      id,
+      moduleCode,
+      subModuleCode,
+    }: {
+      id: string
+      moduleCode: string
+      subModuleCode?: string
+    }) => post<StartScanResult>(`${base}/organizations/${id}/scans`, { moduleCode, subModuleCode }),
   )
+
+export const useCancelScan = () =>
+  useAdminMutation((id: string) => post(`${base}/scans/${id}/cancel`))
+
+/** Platform kill switch: off stops every scan at once. */
+export const useSetScanningEnabled = () =>
+  useAdminMutation(async (enabled: boolean) => {
+    const response = await apiClient.put<ScanningStatus>(`${base}/scanning/kill-switch`, {
+      enabled,
+    })
+    return response.data
+  })
 
 export const useAddIdentifiers = () =>
   useAdminMutation(

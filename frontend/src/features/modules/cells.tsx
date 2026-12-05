@@ -1,7 +1,23 @@
-import { Check, Eye, Lock, MessageSquare, ShieldOff, X } from 'lucide-react'
+import {
+  Check,
+  CircleHelp,
+  ExternalLink,
+  Eye,
+  EyeOff,
+  Lock,
+  LockOpen,
+  MessageSquare,
+  ShieldAlert,
+  ShieldCheck,
+  ShieldHalf,
+  ShieldOff,
+  ShieldQuestion,
+  X,
+} from 'lucide-react'
+import type { LucideIcon } from 'lucide-react'
 import { Badge, severityTone } from '../../components/ui/Badge'
 import { cn } from '../../lib/cn'
-import { asText } from './text'
+import { asText, hostLink } from './text'
 import { FINDING_STATUSES } from './types'
 import type { CellKind, FindingStatus, ResultRow } from './types'
 
@@ -124,20 +140,54 @@ export function Cell({
           <button
             type="button"
             onClick={actions.onOpen}
-            className="font-mono text-[11px] font-semibold text-cyan hover:underline"
+            className="whitespace-nowrap font-mono text-[11px] font-semibold text-cyan hover:underline"
             aria-label={`Open details of ${text}`}
           >
             {text}
           </button>
         ) : (
-          <span className="font-mono text-[11px] font-semibold text-cyan">{text}</span>
+          <span className="whitespace-nowrap font-mono text-[11px] font-semibold text-cyan">
+            {text}
+          </span>
         )
       case 'mono':
-        return <span className="font-mono text-[11px]">{text}</span>
+        // Long URLs (BIMI logo / certificate …) wrap onto up to 3 lines in a narrow column; full value on hover.
+        return /^https?:\/\//i.test(text) ? (
+          <span
+            className="line-clamp-3 block w-[15rem] max-w-[15rem] break-all font-mono text-[10.5px] leading-snug"
+            title={text}
+          >
+            {text}
+          </span>
+        ) : (
+          <span className="font-mono text-[11px]">{text}</span>
+        )
       case 'monoStrong':
         return <span className="font-mono text-[11px] font-bold">{text}</span>
-      case 'domain':
-        return <span className="font-mono text-[11px] font-semibold text-primary">{text}</span>
+      case 'domain': {
+        // Host names: bold, theme colour (black on light, white on dark) in the normal UI font.
+        const href = hostLink(text)
+        return href ? (
+          <a
+            href={href}
+            target="_blank"
+            rel="noopener noreferrer nofollow"
+            title={`Open ${href} in a new tab`}
+            aria-label={`${text} (opens in a new tab)`}
+            className="group inline-flex items-center gap-1 font-sans text-[13px] font-bold tracking-tight text-foreground underline-offset-2 hover:underline"
+          >
+            {text}
+            <ExternalLink
+              className="size-3 shrink-0 opacity-0 transition-opacity group-hover:opacity-70 group-focus-visible:opacity-70"
+              aria-hidden="true"
+            />
+          </a>
+        ) : (
+          <span className="font-sans text-[13px] font-bold tracking-tight text-foreground">
+            {text}
+          </span>
+        )
+      }
       case 'muted':
         return <span className="text-muted-foreground">{text}</span>
       case 'longText': {
@@ -216,6 +266,30 @@ export function Cell({
           </span>
         )
       }
+      case 'hostList': {
+        const hosts = (
+          Array.isArray(value) ? value : text === '—' || text === '' ? [] : [text]
+        ).map(String)
+        if (hosts.length === 0) return <span className="text-muted-foreground">—</span>
+        const shown = hosts.slice(0, 5)
+        return (
+          <span className="flex flex-col items-start gap-1">
+            {shown.map((host) => (
+              <span
+                key={host}
+                className="rounded border border-border bg-surface-2 px-1.5 py-0.5 font-mono text-[10.5px] text-muted-foreground"
+              >
+                {host}
+              </span>
+            ))}
+            {hosts.length > shown.length && (
+              <span className="text-[10px] font-semibold text-primary">
+                +{hosts.length - shown.length} more
+              </span>
+            )}
+          </span>
+        )
+      }
       case 'masked':
         return (
           <span className="inline-flex items-center gap-1.5 font-mono text-[11px]">
@@ -246,6 +320,30 @@ export function Cell({
             {text}
           </span>
         )
+      case 'expiry': {
+        // Expiry date, with the days left (or since expiry) on a second line in the band colour.
+        const raw = row.remainingDays
+        const days = raw === '' || raw == null ? Number.NaN : Number(raw)
+        return (
+          <span className="flex flex-col leading-tight">
+            <span className="whitespace-nowrap font-mono text-[11px] font-semibold">{text}</span>
+            {!Number.isNaN(days) && (
+              <span
+                className={cn(
+                  'mt-0.5 whitespace-nowrap text-[10px] font-semibold',
+                  daysClass(days),
+                )}
+              >
+                {days < 0
+                  ? `Expired ${Math.abs(days)} day${Math.abs(days) === 1 ? '' : 's'} ago`
+                  : days === 0
+                    ? 'Expires today'
+                    : `${days} day${days === 1 ? '' : 's'} left`}
+              </span>
+            )}
+          </span>
+        )
+      }
       case 'days': {
         const days = Number(value)
         return (
@@ -271,6 +369,27 @@ export function Cell({
         )
       }
       case 'ssl': {
+        // With a tone (CertPulse): the lock icon only, coloured like the template; the state is the tooltip.
+        const sslTone = asText(row[`${field}Tone`])
+        if (sslTone) {
+          const LockIcon = sslTone === 'bad' ? LockOpen : Lock
+          return (
+            <span
+              className={cn(
+                'inline-flex items-center justify-center',
+                sslTone === 'good'
+                  ? 'text-emerald'
+                  : sslTone === 'warn'
+                    ? 'text-amber'
+                    : 'text-critical',
+              )}
+              title={text}
+            >
+              <LockIcon className="size-4" aria-hidden="true" />
+              <span className="sr-only">{text}</span>
+            </span>
+          )
+        }
         const secure = text === 'Secure'
         return (
           <span
@@ -284,6 +403,12 @@ export function Cell({
           </span>
         )
       }
+      case 'privacy':
+        return <PrivacyIcon value={text} />
+      case 'verdict':
+        return <VerdictBadge text={text} tone={asText(row[`${field}Tone`])} />
+      case 'check':
+        return <CheckPill text={text} tone={asText(row[`${field}Tone`])} />
       case 'record':
         return (
           <code
@@ -330,4 +455,102 @@ export function Cell({
         return <span>{text}</span>
     }
   }
+}
+
+const checkToneClass: Record<string, string> = {
+  good: 'border-emerald/30 bg-emerald/10 text-emerald',
+  warn: 'border-amber/30 bg-amber/10 text-amber',
+  bad: 'border-critical/30 bg-critical/10 text-critical',
+  neutral: 'border-border bg-surface-2 text-muted-foreground',
+}
+
+/** Result of one check (SPF "Hard fail", MTA-STS "None" …) as a coloured pill. */
+export function CheckPill({ text, tone }: { text: string; tone: string }) {
+  return (
+    <span
+      className={cn(
+        'inline-block max-w-[16rem] truncate whitespace-nowrap rounded-full border px-2 py-0.5 align-middle text-[11px] font-semibold',
+        checkToneClass[tone] ?? checkToneClass.neutral,
+      )}
+      title={text}
+    >
+      {text || '—'}
+    </span>
+  )
+}
+
+const verdictIcons = {
+  good: ShieldCheck,
+  bad: ShieldAlert,
+  warn: ShieldHalf,
+  neutral: ShieldQuestion,
+} as const
+
+const verdictColor = {
+  good: 'text-emerald',
+  bad: 'text-critical',
+  warn: 'text-amber',
+  neutral: 'text-muted-foreground',
+} as const
+
+/**
+ * An icon-only status (no text, no box): the name shows in a tooltip above the icon on hover or keyboard focus,
+ * and is the icon's accessible label, so the meaning never depends on colour or shape alone.
+ */
+function StatusIcon({
+  icon: Icon,
+  color,
+  label,
+}: {
+  icon: LucideIcon
+  color: string
+  label: string
+}) {
+  return (
+    <span
+      className="group relative inline-flex rounded outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      tabIndex={0}
+      role="img"
+      aria-label={label}
+    >
+      <Icon className={cn('size-5 shrink-0', color)} aria-hidden="true" />
+      <span
+        className="pointer-events-none absolute bottom-full left-1/2 z-20 mb-1.5 -translate-x-1/2 whitespace-nowrap rounded-md border border-border bg-popover px-2 py-1 text-[11px] font-semibold text-popover-foreground opacity-0 shadow-lg transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100"
+        aria-hidden="true"
+      >
+        <span className={color}>●</span> {label}
+      </span>
+    </span>
+  )
+}
+
+/** Overall verdict of a row (Spoof-protected, Spoofable, Partial protection, Unverified) as a shield icon. */
+export function VerdictBadge({ text, tone }: { text: string; tone: string }) {
+  const key = (tone in verdictIcons ? tone : 'neutral') as keyof typeof verdictIcons
+  return <StatusIcon icon={verdictIcons[key]} color={verdictColor[key]} label={text || 'Unknown'} />
+}
+
+/** WHOIS privacy: open eye = enabled (green), crossed-out eye = disabled (red), question mark = unknown. */
+export function PrivacyIcon({ value }: { value: string }) {
+  if (value === 'Enabled') {
+    return (
+      <StatusIcon
+        icon={Eye}
+        color="text-emerald"
+        label="WHOIS privacy enabled – registrant details hidden"
+      />
+    )
+  }
+  if (value === 'Disabled') {
+    return (
+      <StatusIcon
+        icon={EyeOff}
+        color="text-critical"
+        label="WHOIS privacy disabled – registrant details public"
+      />
+    )
+  }
+  return (
+    <StatusIcon icon={CircleHelp} color="text-muted-foreground" label="WHOIS privacy unknown" />
+  )
 }

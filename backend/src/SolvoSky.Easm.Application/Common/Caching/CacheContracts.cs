@@ -5,6 +5,8 @@ namespace SolvoSky.Easm.Application.Common.Caching;
 /// in Infrastructure. Keys are always built with <see cref="CacheKey"/>, so organisation data can never share
 /// a key with another organisation.
 /// Never cache: secrets, tokens, revealed sensitive values, authorization decisions, live scan progress.
+/// Factories may run outside the caller's request context: read tenant data in them only with an explicit
+/// organisation condition, never through the ambient tenant filter.
 /// </summary>
 public interface IAppCache
 {

@@ -13,6 +13,9 @@
     <PackageReference Include="Microsoft.Extensions.Http" />
     <PackageReference Include="Microsoft.Extensions.Identity.Core" />
     <PackageReference Include="Microsoft.AspNetCore.DataProtection.EntityFrameworkCore" />
+    <PackageReference Include="MailKit" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
+    <PackageReference Include="Microsoft.Extensions.Options" />
   </ItemGroup>
 
   <ItemGroup>
@@ -23,6 +26,8 @@
     <!-- Integration tests read the DbContext and seed data. -->
     <InternalsVisibleTo Include="SolvoSky.Easm.IntegrationTests" />
     <InternalsVisibleTo Include="SolvoSky.Easm.UnitTests" />
+    <!-- The Worker host reads the clamped scanner settings (ScanningOptions.Safe*). -->
+    <InternalsVisibleTo Include="SolvoSky.Easm.Worker" />
   </ItemGroup>
 
 </Project>

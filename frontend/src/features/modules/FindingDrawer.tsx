@@ -1,5 +1,6 @@
 import { MessageSquare, X } from 'lucide-react'
 import { useEffect, useRef } from 'react'
+import type { ReactNode } from 'react'
 import { Cell } from './cells'
 import { asText } from './text'
 import type { ColumnSpec, FindingStatus, ResultRow } from './types'
@@ -13,6 +14,7 @@ export function FindingDrawer({
   onComments,
   onViewText,
   readOnly,
+  children,
 }: {
   row: ResultRow | null
   columns: ColumnSpec[]
@@ -21,6 +23,8 @@ export function FindingDrawer({
   onComments: (row: ResultRow) => void
   onViewText?: (title: string, text: string) => void
   readOnly: boolean
+  /** Extra content under the fields, e.g. the evidence loaded from the API. */
+  children?: ReactNode
 }) {
   const closeRef = useRef<HTMLButtonElement>(null)
 
@@ -68,35 +72,38 @@ export function FindingDrawer({
           </button>
         </header>
 
-        <dl className="flex-1 divide-y divide-border/60 overflow-y-auto px-5">
-          {columns
-            .filter((c) => c.kind !== 'actions' && c.key !== 'id')
-            .map((c) => (
-              <div
-                key={c.key}
-                className="grid grid-cols-[9rem_minmax(0,1fr)] items-center gap-3 py-2.5 text-xs"
-              >
-                <dt className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-                  {c.header}
-                </dt>
-                <dd className="min-w-0">
-                  <Cell
-                    kind={c.kind}
-                    field={c.key}
-                    header={c.header}
-                    value={row[c.key]}
-                    subText={c.subKey ? asText(row[c.subKey]) : undefined}
-                    row={row}
-                    readOnly={readOnly}
-                    actions={{
-                      onStatusChange: (status) => onStatusChange(row.id, status),
-                      onViewText,
-                    }}
-                  />
-                </dd>
-              </div>
-            ))}
-        </dl>
+        <div className="flex-1 overflow-y-auto">
+          <dl className="divide-y divide-border/60 px-5">
+            {columns
+              .filter((c) => c.kind !== 'actions' && c.key !== 'id')
+              .map((c) => (
+                <div
+                  key={c.key}
+                  className="grid grid-cols-[9rem_minmax(0,1fr)] items-center gap-3 py-2.5 text-xs"
+                >
+                  <dt className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                    {c.header}
+                  </dt>
+                  <dd className="min-w-0">
+                    <Cell
+                      kind={c.kind}
+                      field={c.key}
+                      header={c.header}
+                      value={row[c.key]}
+                      subText={c.subKey ? asText(row[c.subKey]) : undefined}
+                      row={row}
+                      readOnly={readOnly}
+                      actions={{
+                        onStatusChange: (status) => onStatusChange(row.id, status),
+                        onViewText,
+                      }}
+                    />
+                  </dd>
+                </div>
+              ))}
+          </dl>
+          {children}
+        </div>
 
         <footer className="border-t border-border px-5 py-4">
           <button

@@ -154,6 +154,23 @@ public sealed class User : Entity
     }
 
     /// <summary>
+    /// Withdraws the current temporary password at once (credential resend by e-mail): the old password stops working
+    /// before the new e-mail is delivered, and any unfinished activation step dies with the security stamp.
+    /// </summary>
+    public void RevokeInvitation()
+    {
+        if (Status is UserStatus.Active or UserStatus.Disabled)
+        {
+            throw new InvalidOperationException("Only users who have not completed activation have an invitation.");
+        }
+
+        InvitationPasswordHash = null;
+        InvitationExpiresAt = null;
+        Status = UserStatus.PendingInvitation;
+        RotateSecurityStamp();
+    }
+
+    /// <summary>
     /// True while a temporary password exists and has not expired. It stays usable during activation until the person
     /// has chosen their own password, so an interrupted first sign-in (closed tab, reload) does not lock them out.
     /// </summary>
@@ -284,6 +301,23 @@ public sealed class User : Entity
         RotateSecurityStamp();
     }
 
+    /// <summary>
+    /// "Forgot password" (FR-AUTH-07): new password for an active account. Every session and step token ends (new
+    /// security stamp) and a temporary sign-in block is lifted, because the reset proved control of the mailbox.
+    /// The authenticator stays as it is – the next sign-in still needs the TOTP code (threat T22).
+    /// </summary>
+    public void ResetPassword(string passwordHash, DateTimeOffset now)
+    {
+        if (Status != UserStatus.Active)
+        {
+            throw new InvalidOperationException("Only active accounts can reset their password.");
+        }
+
+        SetPassword(passwordHash, now);
+        FailedSignInCount = 0;
+        SignInBlockedUntil = null;
+    }
+
     /// <summary>Replaces the hash after a successful sign-in when hashing parameters were upgraded (same password).</summary>
     public void UpgradePasswordHash(string passwordHash)
     {
@@ -345,6 +379,25 @@ public sealed class User : Entity
         MfaEnabledAt = null;
         LastTotpTimeStep = null;
         Status = UserStatus.Active;
+        RotateSecurityStamp();
+    }
+
+    /// <summary>
+    /// Lost authenticator (FR-AUTH-09, threat T23): the TOTP secret is removed after the user proved control of their
+    /// e-mail with a one-time code. Every session ends, and the
+    /// next sign-in with the password must set up a new authenticator before anything else. Only for active accounts
+    /// that have one; the caller deletes the old recovery codes.
+    /// </summary>
+    public void ResetMfa()
+    {
+        if (Status != UserStatus.Active || !HasMfa)
+        {
+            throw new InvalidOperationException("Only active accounts with an authenticator can have it reset.");
+        }
+
+        MfaSecretProtected = null;
+        MfaEnabledAt = null;
+        LastTotpTimeStep = null;
         RotateSecurityStamp();
     }
 

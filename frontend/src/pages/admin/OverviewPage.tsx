@@ -1,6 +1,7 @@
 import { ArrowRight, Building2, Fingerprint, Gavel, Plus, Users } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
+import { ListSkeleton } from '../../components/ui/Skeleton'
 import { StatCard } from '../../components/ui/StatCard'
 import { AdminTable } from '../../features/admin/AdminTable'
 import type { AdminColumn } from '../../features/admin/AdminTable'
@@ -69,8 +70,25 @@ export function AdminOverviewPage() {
         }
       />
 
+      {overview.error && (
+        <p
+          role="alert"
+          className="mb-4 rounded-lg border border-critical/30 bg-critical/10 px-3 py-2 text-xs text-critical"
+        >
+          The overview could not be loaded.{' '}
+          <button
+            type="button"
+            onClick={() => void overview.refetch()}
+            className="font-semibold underline underline-offset-2"
+          >
+            Retry
+          </button>
+        </p>
+      )}
+
       <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
+          loading={overview.isLoading}
           label="Organizations"
           value={o?.organizations}
           description={
@@ -82,6 +100,7 @@ export function AdminOverviewPage() {
           accent="cyan"
         />
         <StatCard
+          loading={overview.isLoading}
           label="Platform users"
           value={o?.users}
           description="Org Admins and Analysts"
@@ -89,13 +108,15 @@ export function AdminOverviewPage() {
           accent="emerald"
         />
         <StatCard
+          loading={overview.isLoading}
           label="Identifiers"
           value={o?.identifiers}
-          description={o ? `${o.pendingIdentifiers} waiting for verification` : undefined}
+          description={o ? `${o.pendingIdentifiers} held for ownership review` : undefined}
           icon={<Fingerprint className="size-4" aria-hidden="true" />}
           accent="violet"
         />
         <StatCard
+          loading={overview.isLoading}
           label="Open takedowns"
           value={o?.openTakedowns}
           description="Submitted or in review"
@@ -154,13 +175,20 @@ export function AdminOverviewPage() {
                 </div>
               </li>
             ))}
+            {overview.error && (
+              <li className="px-5 py-8 text-center text-sm text-muted-foreground">
+                Activity could not be loaded.
+              </li>
+            )}
             {o && o.recentActivity.length === 0 && (
               <li className="px-5 py-8 text-center text-sm text-muted-foreground">
                 No activity yet.
               </li>
             )}
             {overview.isLoading && (
-              <li className="px-5 py-8 text-center text-sm text-muted-foreground">Loading…</li>
+              <li>
+                <ListSkeleton rows={6} />
+              </li>
             )}
           </ul>
         </section>

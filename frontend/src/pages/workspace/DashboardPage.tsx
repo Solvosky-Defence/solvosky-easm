@@ -1,12 +1,14 @@
-import { ArrowUpRight, Download, Globe2 } from 'lucide-react'
+import { ArrowUpRight, Download } from 'lucide-react'
 import { Link } from 'react-router'
-import { ErrorState, LoadingState } from '../../components/feedback/States'
+import { ErrorState } from '../../components/feedback/States'
+import { Skeleton, SkeletonGroup } from '../../components/ui/Skeleton'
 import { Badge } from '../../components/ui/Badge'
 import { Button } from '../../components/ui/Button'
 import { Panel } from '../../components/ui/Panel'
 import { accentClasses, moduleAccent, moduleIcon } from '../../config/module-icons'
 import type { Accent } from '../../config/module-icons'
-import { useModuleRegistry } from '../../features/catalog/api'
+import { ThreatMap } from '../../features/dashboard/ThreatMap'
+import { useMe, useWorkspaceModules } from '../../features/workspace/api'
 import { cn } from '../../lib/cn'
 import { PageHeader } from '../PageHeader'
 
@@ -17,17 +19,20 @@ const severityTiles: { label: string; accent: Accent; className: string }[] = [
   { label: 'High', accent: 'high', className: 'text-high' },
   { label: 'Medium', accent: 'amber', className: 'text-medium' },
   { label: 'Low', accent: 'cyan', className: 'text-low' },
-  { label: 'Info', accent: 'primary', className: 'text-info' },
 ]
 
 export function DashboardPage() {
-  const { data: modules, isPending, error, refetch } = useModuleRegistry()
+  const { data: modules, isPending, error, refetch } = useWorkspaceModules()
+  const { data: me } = useMe()
+  const organization = me?.organization
 
   return (
     <>
       <PageHeader
-        title="Security Posture"
-        description="Organisation overview · last scan: not yet run"
+        title={organization ? `${organization.name} — Security Posture` : 'Security Posture'}
+        description={[organization?.rootDomain, 'last scan: not yet run']
+          .filter(Boolean)
+          .join(' · ')}
         actions={
           <Button variant="outline" size="sm" disabled title="Reports arrive in Phase H">
             <Download className="size-4" aria-hidden="true" />
@@ -42,8 +47,8 @@ export function DashboardPage() {
         </Panel>
 
         <Panel title="Security Overview" subtitle="Open findings by severity">
-          <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-6">
-            <div className="rounded-lg border border-border bg-surface-2 p-3 sm:col-span-3 lg:col-span-1">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+            <div className="rounded-lg border border-border bg-surface-2 p-3 sm:col-span-2 lg:col-span-1">
               <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
                 Rating
               </p>
@@ -69,23 +74,30 @@ export function DashboardPage() {
         </Panel>
       </div>
 
-      <Panel
-        className="mt-4"
-        title="Global Threat Map"
-        subtitle="Where your exposed assets and threats are located"
-      >
-        <div className="grid min-h-48 place-items-center rounded-lg border border-dashed border-border bg-surface-2/50 text-center">
-          <div className="space-y-2">
-            <Globe2 className="mx-auto size-8 text-cyan" aria-hidden="true" />
-            <p className="text-sm text-muted-foreground">Planned for Phase F</p>
-          </div>
-        </div>
-      </Panel>
+      <div className="mt-4">
+        <ThreatMap />
+      </div>
 
       <h2 className="mb-3 mt-6 text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
         Security modules
       </h2>
-      {isPending && <LoadingState />}
+      {isPending && (
+        <SkeletonGroup
+          label="Loading modules…"
+          className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3"
+        >
+          {[0, 1, 2, 3, 4, 5].map((i) => (
+            <div key={i} className="panel flex flex-col gap-3 p-4" aria-hidden="true">
+              <div className="flex items-center gap-3">
+                <Skeleton className="size-9 rounded-lg" />
+                <Skeleton className="h-4 w-32" />
+              </div>
+              <Skeleton className="h-3 w-full" />
+              <Skeleton className="h-3 w-3/4" />
+            </div>
+          ))}
+        </SkeletonGroup>
+      )}
       {error && <ErrorState error={error} onRetry={() => void refetch()} />}
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         {modules?.map((module) => {

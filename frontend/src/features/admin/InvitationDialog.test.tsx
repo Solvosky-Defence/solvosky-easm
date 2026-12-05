@@ -55,6 +55,20 @@ describe('InvitationDialog', () => {
     expect(onClose).toHaveBeenCalledTimes(2)
   })
 
+  it('with e-mail delivery on, confirms the e-mail and shows no password', () => {
+    render(
+      <InvitationDialog
+        invitation={{ userId: 'u-2', email: 'mail@example.com', emailQueued: true }}
+        onClose={vi.fn()}
+      />,
+    )
+
+    expect(screen.getByText('Invitation e-mail on its way')).toBeTruthy()
+    expect(screen.queryByText(/temporary password$/i)).toBeNull()
+    expect(screen.queryByRole('button', { name: /copy password/i })).toBeNull()
+    expect(screen.getAllByText('mail@example.com').length).toBeGreaterThan(0)
+  })
+
   it('does not put the password in the page title or any attribute', () => {
     render(<InvitationDialog invitation={invitation} onClose={vi.fn()} />)
 

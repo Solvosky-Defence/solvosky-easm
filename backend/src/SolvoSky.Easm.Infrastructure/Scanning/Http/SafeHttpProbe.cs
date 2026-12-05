@@ -1,0 +1,413 @@
+using System.Collections.Concurrent;
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Security;
+using System.Net.Sockets;
+using System.Security.Authentication;
+using System.Security.Cryptography.X509Certificates;
+using System.Text;
+using System.Text.RegularExpressions;
+
+using SolvoSky.Easm.Application.Common.Validation;
+
+namespace SolvoSky.Easm.Infrastructure.Scanning.Http;
+
+/// <summary>Result of a light HTTP check of one host. Error codes are fixed strings, never server text.</summary>
+internal sealed record ProbeResult(
+    int? HttpStatus,
+    int? HttpsStatus,
+    bool? HttpsRedirect,
+    string? Title,
+    string? Server,
+    string? Error,
+    string? CertificateIssuer = null,
+    DateTimeOffset? CertificateExpiresAt = null);
+
+/// <summary>
+/// One web page as the scanner saw it (InfraSight Tech Stack): status, response headers (lower-case names, cleaned
+/// values), cookie names (never values), the first part of the HTML and where an off-host redirect points.
+/// </summary>
+internal sealed record PageResult(
+    Uri? Url,
+    int? Status,
+    IReadOnlyDictionary<string, string> Headers,
+    IReadOnlyList<string> CookieNames,
+    string Html,
+    string? RedirectsTo,
+    string? CertificateIssuer,
+    string? Error)
+{
+    public static PageResult Failed(string error) =>
+        new(null, null, new Dictionary<string, string>(StringComparer.Ordinal), [], string.Empty, null, null, error);
+}
+
+/// <summary>
+/// Light, read-only check of a proven host (SRS FR-AS-SD-05): one GET to http://host/ and one to https://host/,
+/// ports 80 and 443 only. Safety:
+/// <list type="bullet">
+/// <item>The connection goes ONLY to the public addresses our two resolvers proved (pinned), never to a fresh
+/// lookup – no DNS rebinding, no route to private networks or cloud metadata.</item>
+/// <item>No redirects are followed, no cookies, no proxy, no credentials; at most 64 KB of an HTML body is read.</item>
+/// <item>Certificates are validated normally; an invalid certificate is reported, not bypassed.</item>
+/// <item>Title and Server header are cleaned (control and format characters removed, clipped) and stored as plain text.</item>
+/// </list>
+/// One instance per scan run (it owns the connection pool and the pinned addresses).
+/// </summary>
+internal sealed partial class SafeHttpProbe : IDisposable
+{
+    private const int MaxBodyBytes = 64 * 1024;
+    private const int MaxPageBytes = 512 * 1024;
+    private const int MaxHeaders = 80;
+    private const int MaxCookies = 30;
+    private const int MaxRedirects = 3;
+    private static readonly int[] AllowedPorts = [80, 443];
+    private static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(8);
+
+    private readonly ConcurrentDictionary<string, IReadOnlyList<IPAddress>> pinned = new(StringComparer.Ordinal);
+
+    /// <summary>Issuer and expiry of the TLS certificate each host presented (read during the normal handshake).</summary>
+    private readonly ConcurrentDictionary<string, (string? Issuer, DateTimeOffset NotAfter)> certificates = new(StringComparer.Ordinal);
+    private readonly HttpClient client;
+    private readonly Pacer pacer;
+
+    public SafeHttpProbe(string userAgent, int requestsPerSecond)
+    {
+        pacer = new Pacer(requestsPerSecond);
+        var handler = new SocketsHttpHandler
+        {
+            AllowAutoRedirect = false,
+            UseCookies = false,
+            UseProxy = false,
+            AutomaticDecompression = DecompressionMethods.None,
+            ConnectTimeout = TimeSpan.FromSeconds(5),
+            PooledConnectionLifetime = TimeSpan.FromMinutes(2),
+            MaxConnectionsPerServer = 2,
+            MaxResponseHeadersLength = 32,
+            ConnectCallback = (context, cancellationToken) =>
+            {
+                var host = PinKey(context.DnsEndPoint.Host);
+                return pinned.TryGetValue(host, out var addresses)
+                    ? OutboundSafety.ConnectPublicAsync(context.DnsEndPoint, AllowedPorts, addresses, cancellationToken)
+                    : throw new HttpRequestException(HttpRequestError.ConnectionError, "Host was not proven by the scanner.");
+            },
+            SslOptions = new SslClientAuthenticationOptions
+            {
+                // Validation is unchanged (only a valid chain is accepted); the callback just notes who issued the
+                // certificate, so the table can show "Issued by" even when the certificate is invalid.
+                RemoteCertificateValidationCallback = (sender, certificate, _, errors) =>
+                {
+                    var host = sender switch
+                    {
+                        HttpRequestMessage request => request.RequestUri?.Host,
+                        SslStream stream => stream.TargetHostName,
+                        _ => null,
+                    };
+                    if (host is not null && certificate is not null)
+                    {
+                        certificates[host.ToLowerInvariant()] = Describe(certificate);
+                    }
+
+                    return errors == SslPolicyErrors.None;
+                },
+            },
+        };
+
+        client = new HttpClient(handler, disposeHandler: true) { Timeout = Timeout.InfiniteTimeSpan };
+        client.DefaultRequestHeaders.UserAgent.ParseAdd(userAgent);
+        client.DefaultRequestHeaders.Accept.ParseAdd("text/html,*/*;q=0.5");
+        client.DefaultRequestHeaders.AcceptEncoding.Add(new StringWithQualityHeaderValue("identity"));
+    }
+
+    /// <param name="host">A proven, normalised host name.</param>
+    /// <param name="addresses">The addresses proven for it; only public ones are used.</param>
+    public async Task<ProbeResult> ProbeAsync(string host, IReadOnlyList<IPAddress> addresses, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(host);
+        ArgumentNullException.ThrowIfNull(addresses);
+
+        var publicAddresses = addresses.Where(IpRanges.IsPublic).ToList();
+        if (publicAddresses.Count == 0)
+        {
+            return new ProbeResult(null, null, null, null, null, "no_public_address");
+        }
+
+        var key = PinKey(host);
+        host = UriHost(host);
+        pinned[key] = publicAddresses;
+        try
+        {
+            // HTTP and HTTPS at the same time: a firewalled host costs one timeout, not two.
+            var httpTask = GetAsync(new Uri($"http://{host}/"), cancellationToken);
+            var httpsTask = GetAsync(new Uri($"https://{host}/"), cancellationToken);
+            var http = await httpTask.ConfigureAwait(false);
+            var https = await httpsTask.ConfigureAwait(false);
+
+            bool? redirect = http.Status switch
+            {
+                null => null,
+                >= 300 and < 400 => http.Location is { IsAbsoluteUri: true } location && location.Scheme == Uri.UriSchemeHttps,
+                _ => false,
+            };
+
+            // Prefer what the HTTPS site says about itself; fall back to the HTTP answer.
+            certificates.TryGetValue(host, out var certificate);
+            var title = https.Title ?? http.Title;
+            var server = https.Server ?? http.Server;
+            var error = https.Status is null && http.Status is null ? https.Error ?? http.Error : https.Status is null ? https.Error : null;
+            return new ProbeResult(
+                http.Status,
+                https.Status,
+                redirect,
+                title,
+                server,
+                error,
+                certificate.Issuer,
+                certificate.Issuer is null && certificate.NotAfter == default ? null : certificate.NotAfter);
+        }
+        finally
+        {
+            pinned.TryRemove(key, out _);
+        }
+    }
+
+    /// <summary>
+    /// Reads the home page of a proven host for technology fingerprinting: https first, then http. Redirects are
+    /// followed only on the same host (at most 3); an off-host redirect is reported, not followed. Same safety rules
+    /// as <see cref="ProbeAsync"/>: pinned public addresses, valid certificates, no cookies sent, size-capped.
+    /// </summary>
+    public async Task<PageResult> FetchPageAsync(string host, IReadOnlyList<IPAddress> addresses, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(host);
+        ArgumentNullException.ThrowIfNull(addresses);
+
+        var publicAddresses = addresses.Where(IpRanges.IsPublic).ToList();
+        if (publicAddresses.Count == 0)
+        {
+            return PageResult.Failed("no_public_address");
+        }
+
+        var key = PinKey(host);
+        host = UriHost(host);
+        pinned[key] = publicAddresses;
+        try
+        {
+            var page = await FollowAsync(new Uri($"https://{host}/"), host, cancellationToken).ConfigureAwait(false);
+            if (page.Status is null)
+            {
+                var plain = await FollowAsync(new Uri($"http://{host}/"), host, cancellationToken).ConfigureAwait(false);
+                if (plain.Status is not null)
+                {
+                    page = plain;
+                }
+            }
+
+            certificates.TryGetValue(host, out var certificate);
+            return page with { CertificateIssuer = certificate.Issuer };
+        }
+        finally
+        {
+            pinned.TryRemove(key, out _);
+        }
+    }
+
+    /// <summary>
+    /// The host as written in a URL: an IPv6 address in brackets (an IP address identifier is probed by its address,
+    /// with no host name; such a site rarely has a certificate for its address, so HTTPS often stays unanswered).
+    /// </summary>
+    internal static string UriHost(string host) =>
+        host.Contains(':', StringComparison.Ordinal) && !host.StartsWith('[') && IPAddress.TryParse(host, out var address) && address.AddressFamily == AddressFamily.InterNetworkV6
+            ? $"[{address}]"
+            : host;
+
+    /// <summary>Key of the pinned addresses: lower-case host, an IPv6 address without brackets.</summary>
+    private static string PinKey(string host) => host.Trim('[', ']').ToLowerInvariant();
+
+    private async Task<PageResult> FollowAsync(Uri start, string host, CancellationToken cancellationToken)
+    {
+        var uri = start;
+        for (var hop = 0; ; hop++)
+        {
+            await pacer.WaitAsync(cancellationToken).ConfigureAwait(false);
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            timeout.CancelAfter(RequestTimeout);
+            try
+            {
+                using var request = new HttpRequestMessage(HttpMethod.Get, uri);
+                using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token).ConfigureAwait(false);
+                var status = (int)response.StatusCode;
+                var location = response.Headers.Location is { } l ? (l.IsAbsoluteUri ? l : new Uri(uri, l)) : null;
+                if (status is >= 300 and < 400 && location is not null && location.Scheme is "http" or "https")
+                {
+                    var sameHost = string.Equals(location.Host, host, StringComparison.OrdinalIgnoreCase) && location.IsDefaultPort;
+                    if (sameHost && hop < MaxRedirects)
+                    {
+                        uri = location;
+                        continue;
+                    }
+
+                    var target = sameHost ? null : OutboundSafety.CleanText(location.Host.ToLowerInvariant(), 253);
+                    return Read(response, uri, string.Empty, target);
+                }
+
+                var html = response.Content.Headers.ContentType?.MediaType is "text/html" or "application/xhtml+xml"
+                    ? await ReadTextAsync(response.Content, MaxPageBytes, timeout.Token).ConfigureAwait(false)
+                    : string.Empty;
+                return Read(response, uri, html, null);
+            }
+            catch (HttpRequestException exception) when (exception.InnerException is AuthenticationException)
+            {
+                return PageResult.Failed("tls_invalid");
+            }
+            catch (Exception exception) when (exception is HttpRequestException or IOException
+                || (exception is OperationCanceledException && !cancellationToken.IsCancellationRequested))
+            {
+                return PageResult.Failed(exception is OperationCanceledException ? "timeout" : "unreachable");
+            }
+        }
+    }
+
+    private static PageResult Read(HttpResponseMessage response, Uri url, string html, string? redirectsTo)
+    {
+        var headers = new Dictionary<string, string>(StringComparer.Ordinal);
+        var cookies = new List<string>();
+        foreach (var (name, values) in response.Headers.Concat(response.Content.Headers))
+        {
+            var key = name.ToLowerInvariant();
+            if (key == "set-cookie")
+            {
+                // Cookie NAMES only (they identify the platform); values are never read or stored.
+                foreach (var cookie in values.Take(MaxCookies))
+                {
+                    var equals = cookie.IndexOf('=', StringComparison.Ordinal);
+                    if (equals > 0 && OutboundSafety.CleanText(cookie[..equals].Trim(), 60) is { } cookieName)
+                    {
+                        cookies.Add(cookieName);
+                    }
+                }
+            }
+            else if (headers.Count < MaxHeaders && OutboundSafety.CleanText(string.Join(", ", values), MaxHeaderLength(key)) is { } value)
+            {
+                headers[key] = value;
+            }
+        }
+
+        return new PageResult(url, (int)response.StatusCode, headers, cookies.Distinct(StringComparer.Ordinal).ToList(), html, redirectsTo, null, null);
+    }
+
+    /// <summary>
+    /// Header values are clipped to 300 characters, except Content-Security-Policy: a real policy is often longer, and a
+    /// clipped one would be judged wrongly (Header Health). Still cleaned and bounded.
+    /// </summary>
+    private static int MaxHeaderLength(string name) =>
+        name is "content-security-policy" or "content-security-policy-report-only" ? 4096 : 300;
+
+    private static async Task<string> ReadTextAsync(HttpContent content, int maxBytes, CancellationToken cancellationToken)
+    {
+        // Read at most maxBytes, whatever the server claims about the length.
+        await using var stream = await content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
+        var buffer = new byte[maxBytes];
+        var total = 0;
+        int read;
+        while (total < buffer.Length && (read = await stream.ReadAsync(buffer.AsMemory(total), cancellationToken).ConfigureAwait(false)) > 0)
+        {
+            total += read;
+        }
+
+        return Encoding.UTF8.GetString(buffer, 0, total);
+    }
+
+    public void Dispose()
+    {
+        client.Dispose();
+        pacer.Dispose();
+    }
+
+    private async Task<Answer> GetAsync(Uri uri, CancellationToken cancellationToken)
+    {
+        await pacer.WaitAsync(cancellationToken).ConfigureAwait(false);
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeout.CancelAfter(RequestTimeout);
+        try
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Get, uri);
+            using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token).ConfigureAwait(false);
+
+            var status = (int)response.StatusCode;
+            var server = OutboundSafety.CleanText(response.Headers.Server.ToString(), 100);
+            string? title = null;
+            if (status is >= 200 and < 300 && response.Content.Headers.ContentType?.MediaType is "text/html" or "application/xhtml+xml")
+            {
+                title = await ReadTitleAsync(response.Content, timeout.Token).ConfigureAwait(false);
+            }
+
+            return new Answer(status, response.Headers.Location, title, server, null);
+        }
+        catch (HttpRequestException exception) when (exception.InnerException is AuthenticationException)
+        {
+            return new Answer(null, null, null, null, "tls_invalid");
+        }
+        catch (HttpRequestException)
+        {
+            return new Answer(null, null, null, null, "unreachable");
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            return new Answer(null, null, null, null, "timeout");
+        }
+        catch (IOException)
+        {
+            return new Answer(null, null, null, null, "unreachable");
+        }
+    }
+
+    private static async Task<string?> ReadTitleAsync(HttpContent content, CancellationToken cancellationToken)
+    {
+        // Read the first 64 KB only, whatever the server claims about the length.
+        await using var stream = await content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
+        var buffer = new byte[MaxBodyBytes];
+        var total = 0;
+        int read;
+        while (total < buffer.Length && (read = await stream.ReadAsync(buffer.AsMemory(total), cancellationToken).ConfigureAwait(false)) > 0)
+        {
+            total += read;
+        }
+
+        return ExtractTitle(Encoding.UTF8.GetString(buffer, 0, total));
+    }
+
+    /// <summary>Text of the first &lt;title&gt;, HTML-decoded, cleaned and clipped to 200 characters.</summary>
+    internal static string? ExtractTitle(string html)
+    {
+        try
+        {
+            var match = TitleRegex().Match(html);
+            return match.Success ? OutboundSafety.CleanText(WebUtility.HtmlDecode(match.Groups[1].Value), 200) : null;
+        }
+        catch (RegexMatchTimeoutException)
+        {
+            return null;
+        }
+    }
+
+    [GeneratedRegex("<title[^>]{0,200}>([^<]{0,1000})</title>", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 100)]
+    private static partial Regex TitleRegex();
+
+    /// <summary>Issuer organisation (O=), else its common name, and the expiry date of a presented certificate.</summary>
+    internal static (string? Issuer, DateTimeOffset NotAfter) Describe(X509Certificate certificate)
+    {
+        using var copy = new X509Certificate2(certificate);
+        string? organisation = null;
+        foreach (var part in copy.IssuerName.EnumerateRelativeDistinguishedNames())
+        {
+            if (part.GetSingleElementType().Value == "2.5.4.10")
+            {
+                organisation = part.GetSingleElementValue();
+            }
+        }
+
+        var issuer = OutboundSafety.CleanText(organisation ?? copy.GetNameInfo(X509NameType.SimpleName, forIssuer: true), 100);
+        return (string.IsNullOrWhiteSpace(issuer) ? null : issuer, new DateTimeOffset(copy.NotAfter.ToUniversalTime()));
+    }
+
+    private sealed record Answer(int? Status, Uri? Location, string? Title, string? Server, string? Error);
+}

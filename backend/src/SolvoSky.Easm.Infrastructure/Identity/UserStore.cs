@@ -33,4 +33,15 @@ internal sealed class PlatformSettingsReader(EasmDbContext db) : IPlatformSettin
 
         return int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed) ? parsed : defaultValue;
     }
+
+    public async Task<bool> GetBoolAsync(string key, bool defaultValue, CancellationToken cancellationToken)
+    {
+        var value = await db.PlatformSettings
+            .AsNoTracking()
+            .Where(s => s.Key == key)
+            .Select(s => s.Value)
+            .FirstOrDefaultAsync(cancellationToken);
+
+        return bool.TryParse(value, out var parsed) ? parsed : defaultValue;
+    }
 }

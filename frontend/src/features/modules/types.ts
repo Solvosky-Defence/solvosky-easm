@@ -1,6 +1,7 @@
 import type { Accent } from '../../config/module-icons'
 
-export type Severity = 'critical' | 'high' | 'medium' | 'low' | 'info'
+/** The four severity levels used in every module. */
+export type Severity = 'critical' | 'high' | 'medium' | 'low'
 
 /** Triage states a user can set on a result (same set on every module table). */
 export const FINDING_STATUSES = ['Open', 'Fixed', 'Accept Risk', 'False Positive'] as const
@@ -16,6 +17,10 @@ export type FindingStatus = (typeof FINDING_STATUSES)[number]
  * - grade: A/B/C/F letter                 - days: days left, coloured by urgency
  * - blacklist: "✓ Clean" or "n detected"  - ssl: Secure / Insecure
  * - record: DNS record value in a code box - actions: comments / history button
+ * - check: result pill (Email Security), coloured by the row's `<key>Tone` (good / warn / bad / neutral)
+ * - privacy: WHOIS privacy as an eye icon (hidden / public) with a tooltip
+ * - verdict: overall verdict with a shield icon (Spoof-protected / Spoofable …), coloured the same way
+ * - hostList: host names stacked one per line as small mono chips ("—" when none)
  */
 export const CELL_KINDS = [
   'id',
@@ -37,6 +42,11 @@ export const CELL_KINDS = [
   'ssl',
   'record',
   'actions',
+  'expiry',
+  'check',
+  'verdict',
+  'privacy',
+  'hostList',
 ] as const
 
 export type CellKind = (typeof CELL_KINDS)[number]
@@ -77,7 +87,7 @@ export interface ChartSpec {
 }
 
 export interface ModuleViewSpec {
-  /** Prefix for sample IDs, e.g. "SW-OP" → SW-OP-1001. */
+  /** Alert ID prefix of the sub-module, e.g. "AS-SD" → AS-SD-2612-0001. */
   idPrefix: string
   kpis: KpiSpec[]
   charts: ChartSpec[]

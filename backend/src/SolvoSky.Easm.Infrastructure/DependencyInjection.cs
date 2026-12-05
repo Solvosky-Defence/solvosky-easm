@@ -11,14 +11,30 @@ using SolvoSky.Easm.Application.Catalog;
 using SolvoSky.Easm.Application.Common.Caching;
 using SolvoSky.Easm.Application.Common.Security;
 using SolvoSky.Easm.Application.Common.Time;
+using SolvoSky.Easm.Application.Dashboard;
+using SolvoSky.Easm.Application.Findings;
 using SolvoSky.Easm.Application.Identity;
+using SolvoSky.Easm.Application.Notifications;
+using SolvoSky.Easm.Application.Scanning;
+using SolvoSky.Easm.Application.Workspace;
 using SolvoSky.Easm.Infrastructure.Admin;
 using SolvoSky.Easm.Infrastructure.Caching;
 using SolvoSky.Easm.Infrastructure.Catalog;
+using SolvoSky.Easm.Infrastructure.Dashboard;
+using SolvoSky.Easm.Infrastructure.Findings;
 using SolvoSky.Easm.Infrastructure.Identity;
+using SolvoSky.Easm.Infrastructure.Modules.AssetScope;
+using SolvoSky.Easm.Infrastructure.Modules.InfraSight;
+using SolvoSky.Easm.Infrastructure.Modules.MailShield;
+using SolvoSky.Easm.Infrastructure.Modules.SurfaceWatch;
+using SolvoSky.Easm.Infrastructure.Notifications;
 using SolvoSky.Easm.Infrastructure.Persistence;
+using SolvoSky.Easm.Infrastructure.Scanning;
+using SolvoSky.Easm.Infrastructure.Scanning.Dns;
+using SolvoSky.Easm.Infrastructure.Scanning.Geo;
 using SolvoSky.Easm.Infrastructure.Security;
 using SolvoSky.Easm.Infrastructure.Time;
+using SolvoSky.Easm.Infrastructure.Workspace;
 
 namespace SolvoSky.Easm.Infrastructure;
 
@@ -44,7 +60,50 @@ public static class DependencyInjection
         services.AddScoped<IModuleRegistryReader, ModuleRegistryReader>();
 
         AddIdentity(services, configuration);
+        AddEmail(services);
 
+        // Queueing scans is available everywhere (CPanel, onboarding); running them only in the Worker (AddScanEngine).
+        services.AddOptions<ScanningOptions>();
+        services.AddScoped<IScanQueue, ScanQueue>();
+        services.AddScoped<IScanAdministration, ScanAdministration>();
+        services.AddScoped<IFindingQueries, FindingQueries>();
+        services.AddScoped<IDashboardQueries, DashboardQueries>();
+        services.AddScoped<IFindingStore, FindingStore>();
+
+        return services;
+    }
+
+    /// <summary>
+    /// Scan engine for the Worker host (never the API): the shared core (DNS verification behind the public-address
+    /// guard, finding writer, job runner, auto-scan scheduler) plus every module's scanners. The host must register
+    /// <see cref="JobOrganizationContext"/> as <c>ICurrentOrganization</c> and bind <see cref="ScanningOptions"/>.
+    /// A new module adds one line here (its own Add…Module in Modules/&lt;Module&gt;/).
+    /// </summary>
+    public static IServiceCollection AddScanEngine(this IServiceCollection services)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+
+        // Shared core.
+        services.AddScannerHttpClient(DohClient.HttpClientName, TimeSpan.FromSeconds(15));
+        services.AddSingleton<IDnsOverHttps, DohClient>();
+        services.AddScoped<FindingWriter>();
+        services.AddScoped<AssetObservationWriter>();
+        services.AddScoped<HistoryRetention>();
+        services.AddScannerHttpClient(IpApiGeolocator.HttpClientName, TimeSpan.FromSeconds(20));
+        // IP location services, tried in this order; a rate-limited one is skipped for the rest of the run.
+        services.AddScoped<IGeoProvider, IpInfoGeolocator>();
+        services.AddScoped<IGeoProvider, FreeIpApiGeolocator>();
+        services.AddScoped<IGeoProvider, IpApiGeolocator>();
+        services.AddScoped<IIpGeolocator, ChainedGeolocator>();
+        services.AddScoped<IpGeolocationRefresher>();
+        services.AddScoped<IScanJobProcessor, ScanJobRunner>();
+        services.AddScoped<AutoScanScheduler>();
+
+        // Modules.
+        services.AddAssetScopeModule();
+        services.AddMailShieldModule();
+        services.AddInfraSightModule();
+        services.AddSurfaceWatchModule();
         return services;
     }
 
@@ -55,6 +114,8 @@ public static class DependencyInjection
         services.AddScoped<AdminReferenceData>();
         services.AddScoped<IAdminStore, AdminStore>();
         services.AddScoped<IAdminQueries, AdminQueries>();
+        services.AddScoped<IPermissionReader, PermissionReader>();
+        services.AddScoped<IWorkspaceQueries, WorkspaceQueries>();
 
         // Key ring in the database so every API instance shares it (SEC-DATA-04).
         // Production: also encrypt keys at rest with a certificate or KMS (Phase K).
@@ -84,6 +145,18 @@ public static class DependencyInjection
             client.Timeout = TimeSpan.FromSeconds(3);
             client.DefaultRequestHeaders.UserAgent.ParseAdd("SolvoSkyEASM/1.0");
         });
+    }
+
+    /// <summary>
+    /// E-mail outbox and SMTP sender. Settings (section Email) are bound and validated by the host; without them
+    /// e-mail is off and invitations keep the manual flow. The background processor is added by the API only.
+    /// </summary>
+    private static void AddEmail(IServiceCollection services)
+    {
+        services.AddOptions<EmailOptions>();
+        services.AddScoped<IEmailOutbox, EfEmailOutbox>();
+        services.TryAddScoped<IEmailSender, SmtpEmailSender>();
+        services.AddScoped<EmailOutboxWorker>();
     }
 
     private static void AddDatabase(IServiceCollection services)

@@ -3,6 +3,8 @@ using System.Text;
 
 using SolvoSky.Easm.Domain.Catalog;
 
+using RoleMatrix = SolvoSky.Easm.Application.Workspace.Permissions;
+
 namespace SolvoSky.Easm.Infrastructure.Persistence.Seed;
 
 /// <summary>Deterministic IDs for seed rows: the same name always gives the same ID in every environment.</summary>
@@ -44,18 +46,16 @@ internal static class CatalogSeed
             new("certpulse", "CertPulse"),
             new("waflyzer", "WAFlyzer"),
         ]),
-        new("mailshield", "MailShield", "Email authentication and mail server health.", CatalogStatus.Active,
+        new("mailshield", "Email Security", "Email spoofing protection, mail transport security and BIMI brand records.", CatalogStatus.Active,
         [
-            new("spf", "SPF"),
-            new("dkim", "DKIM"),
-            new("dmarc", "DMARC Validation"),
-            new("mail-server-health", "Mail Server Health"),
-            new("dmarc-reports", "DMARC Reports", CatalogStatus.ComingSoon),
+            new("email-spoofing", "Email Spoofing"),
+            new("mail-security", "Mail Security"),
+            new("bimi-records", "BIMI Records"),
         ]),
         new("infrasight", "InfraSight", "Technology stack and hosting history.", CatalogStatus.Active,
         [
             new("tech-stack", "Tech Stack"),
-            new("historic-ip", "Historic IP", CatalogStatus.ComingSoon),
+            new("historic-ip", "IP Tracking"),
         ]),
         new("vulnintel", "VulnIntel", "Known vulnerabilities and exposed admin portals.", CatalogStatus.ComingSoon,
         [
@@ -124,7 +124,8 @@ internal static class CatalogSeed
     // ── Result table columns per sub-module (SRS FR-DYN-15) ─────────────────────────────
     // Key = row field and API sort/filter key. Same layout as frontend features/modules/view-specs.ts.
 
-    private sealed record Col(string Key, string Header, ColumnKind Kind, bool Optional = false);
+    /// <param name="Sortable">Override; by default every kind except <see cref="NotSortable"/> can be sorted.</param>
+    private sealed record Col(string Key, string Header, ColumnKind Kind, bool Optional = false, bool? Sortable = null);
 
     private static Col AlertId => new("id", "Alert ID", ColumnKind.Id);
 
@@ -148,16 +149,6 @@ internal static class CatalogSeed
         ActionsCol,
     ];
 
-    private static Col[] MailRecord(string record) =>
-    [
-        AlertId,
-        new("domain", "Domain", ColumnKind.Domain),
-        SeverityCol(),
-        StatusCol,
-        new("record", $"{record} record", ColumnKind.Record),
-        ActionsCol,
-    ];
-
     private static Col[] Leak(string subjectHeader) =>
     [
         new("id", "Leak ID", ColumnKind.Id),
@@ -175,19 +166,22 @@ internal static class CatalogSeed
         ["assetscope/subdomain-mapper"] =
         [
             AlertId, new("subdomain", "Subdomain", ColumnKind.Domain), new("ip", "IP", ColumnKind.Mono),
-            new("state", "State", ColumnKind.Muted, Optional: true), StatusCol, SeverityCol(), Detected(), ActionsCol,
+            new("issuedBy", "Issued by", ColumnKind.Text, Optional: true), new("state", "State", ColumnKind.Muted, Optional: true),
+            SeverityCol(), StatusCol, Detected(), ActionsCol,
         ],
         ["assetscope/whois-watchguard"] =
         [
             AlertId, new("domain", "Domain", ColumnKind.Domain), new("registrar", "Registrar", ColumnKind.Text, Optional: true),
-            new("remainingDays", "Remaining days", ColumnKind.Days), new("privacy", "WHOIS privacy", ColumnKind.Muted, Optional: true),
-            StatusCol, Detected("Created at"), ActionsCol,
+            new("registeredAt", "Registered date", ColumnKind.Date, Optional: true),
+            new("location", "Location", ColumnKind.Muted, Optional: true, Sortable: false),
+            new("expiresAt", "Expiry date", ColumnKind.Expiry), new("privacy", "WHOIS privacy", ColumnKind.Privacy, Optional: true),
+            SeverityCol(), StatusCol, Detected(), ActionsCol,
         ],
         ["surfacewatch/open-ports"] =
         [
-            AlertId, new("asset", "Asset / IP", ColumnKind.Mono), new("port", "Port", ColumnKind.MonoStrong),
-            new("service", "Service", ColumnKind.Text), new("protocol", "Protocol", ColumnKind.Muted, Optional: true),
-            Detected(), StatusCol, SeverityCol("Risk level"), ActionsCol,
+            AlertId, new("asset", "Asset / IP", ColumnKind.Mono), new("hosts", "Domain", ColumnKind.Tags, Sortable: false),
+            new("port", "Port", ColumnKind.MonoStrong, Sortable: false), new("service", "Service", ColumnKind.Text, Sortable: false),
+            new("protocol", "Protocol", ColumnKind.Muted, Sortable: false), Detected(), StatusCol, SeverityCol("Risk level"), ActionsCol,
         ],
         ["surfacewatch/subdomain-takeover"] =
         [
@@ -197,14 +191,14 @@ internal static class CatalogSeed
         ],
         ["surfacewatch/header-health"] =
         [
-            AlertId, new("domain", "Domain", ColumnKind.Domain), new("header", "Header key", ColumnKind.Mono),
-            new("impact", "Impact", ColumnKind.LongText), StatusCol, SeverityCol(), Detected("Detected at"), ActionsCol,
+            AlertId, new("domain", "Domain", ColumnKind.Domain), new("header", "Header key", ColumnKind.Mono, Sortable: false),
+            new("impact", "Impact", ColumnKind.LongText, Sortable: false), StatusCol, SeverityCol(), Detected("Detected at"), ActionsCol,
         ],
         ["surfacewatch/certpulse"] =
         [
-            AlertId, new("domain", "Domain", ColumnKind.Domain), new("issuer", "Issuer", ColumnKind.Text),
-            new("expiration", "Expiration", ColumnKind.Date), new("daysLeft", "Days left", ColumnKind.Days),
-            new("grade", "Grade", ColumnKind.Grade), StatusCol, ActionsCol,
+            AlertId, new("domain", "Domain", ColumnKind.Domain), new("ssl", "SSL", ColumnKind.Ssl, Sortable: false),
+            new("issuer", "Issuer", ColumnKind.Text, Sortable: false), new("expiration", "Expiration", ColumnKind.Date, Sortable: false),
+            new("daysLeft", "Days left", ColumnKind.Days, Sortable: false), StatusCol, ActionsCol,
         ],
         ["surfacewatch/waflyzer"] =
         [
@@ -212,24 +206,47 @@ internal static class CatalogSeed
             new("vendor", "Vendor", ColumnKind.Muted), new("issue", "Issue", ColumnKind.LongText),
             StatusCol, SeverityCol(), Detected("Created at"), ActionsCol,
         ],
-        ["mailshield/spf"] = MailRecord("SPF"),
-        ["mailshield/dkim"] = MailRecord("DKIM"),
-        ["mailshield/dmarc"] = MailRecord("DMARC"),
-        ["mailshield/dmarc-reports"] = MailRecord("DMARC"),
-        ["mailshield/mail-server-health"] =
+        ["mailshield/email-spoofing"] =
         [
-            AlertId, new("domain", "Domain", ColumnKind.Domain), new("server", "Mail server", ColumnKind.Mono),
-            new("issueType", "Issue", ColumnKind.Text), StatusCol, SeverityCol(), Detected(), ActionsCol,
+            AlertId, new("domain", "Domain", ColumnKind.Domain),
+            new("spoofStatus", "Spoofing status", ColumnKind.Verdict, Sortable: false),
+            new("spf", "SPF", ColumnKind.Check, Sortable: false), new("dmarc", "DMARC", ColumnKind.Check, Sortable: false),
+            new("dkim", "DKIM", ColumnKind.Check, Sortable: false),
+            SeverityCol(), StatusCol, Detected(), ActionsCol,
+        ],
+        ["mailshield/mail-security"] =
+        [
+            AlertId, new("domain", "Domain", ColumnKind.Domain),
+            new("mx", "MX", ColumnKind.Check, Sortable: false), new("mtaSts", "MTA-STS", ColumnKind.Check, Sortable: false),
+            new("tlsRpt", "TLS-RPT", ColumnKind.Check, Sortable: false), new("starttls", "STARTTLS", ColumnKind.Check, Sortable: false),
+            new("issue", "Issue", ColumnKind.Text, Optional: true, Sortable: false),
+            SeverityCol(), StatusCol, Detected(), ActionsCol,
+        ],
+        ["mailshield/bimi-records"] =
+        [
+            AlertId, new("domain", "Domain", ColumnKind.Domain),
+            new("bimiVersion", "BIMI version", ColumnKind.Check, Sortable: false),
+            new("logo", "Logo", ColumnKind.Mono, Optional: true, Sortable: false),
+            new("certificate", "Certificate", ColumnKind.Mono, Optional: true, Sortable: false),
+            SeverityCol(), StatusCol, Detected(), ActionsCol,
         ],
         ["infrasight/tech-stack"] =
         [
-            AlertId, new("domain", "Domain", ColumnKind.Domain), new("technology", "Technologies", ColumnKind.Tags),
-            new("category", "Category", ColumnKind.Muted), SeverityCol("Risk"), StatusCol, ActionsCol,
+            AlertId, new("domain", "Domain", ColumnKind.Domain),
+            new("technology", "Technologies", ColumnKind.Tags, Sortable: false),
+            new("category", "Category", ColumnKind.Muted, Sortable: false),
+            new("versionState", "Version status", ColumnKind.Check, Optional: true, Sortable: false),
+            SeverityCol(), StatusCol, Detected(), ActionsCol,
         ],
         ["infrasight/historic-ip"] =
         [
-            AlertId, new("domain", "Domain name", ColumnKind.Domain), new("ip", "IP address", ColumnKind.Mono),
-            new("location", "Current location", ColumnKind.Text), new("detected", "Last changed", ColumnKind.Date), ActionsCol,
+            AlertId, new("domain", "Domain", ColumnKind.Domain),
+            new("ip", "IP address", ColumnKind.Mono, Sortable: false),
+            new("ipVersion", "IP version", ColumnKind.Text, Sortable: false),
+            new("asn", "ASN", ColumnKind.Mono, Sortable: false),
+            new("provider", "Network", ColumnKind.Text, Sortable: false),
+            new("location", "Location", ColumnKind.Text, Sortable: false),
+            SeverityCol(), StatusCol, Detected(), ActionsCol,
         ],
         ["vulnintel/vulnerabilities"] =
         [
@@ -289,6 +306,18 @@ internal static class CatalogSeed
     private static readonly ColumnKind[] NotSortable =
         [ColumnKind.Actions, ColumnKind.Tags, ColumnKind.Masked, ColumnKind.Record, ColumnKind.LongText];
 
+    /// <summary>
+    /// Same ending for every results table in the tool: … | Severity | Status | Date detected | Actions. A table's own
+    /// header wording (e.g. "Risk level", "Detected at") is kept; a missing severity or date column is added.
+    /// </summary>
+    private static Col[] WithStandardEnd(Col[] columns)
+    {
+        string[] endKeys = ["severity", "status", "detected", "actions"];
+        var severity = columns.FirstOrDefault(c => c.Key == "severity") ?? SeverityCol();
+        var detected = columns.FirstOrDefault(c => c.Key == "detected") ?? Detected();
+        return [.. columns.Where(c => !endKeys.Contains(c.Key)), severity, StatusCol, detected, ActionsCol];
+    }
+
     /// <summary>Every column seed row; sub-modules without an entry get no columns (generic table).</summary>
     public static object[] Columns()
     {
@@ -306,7 +335,7 @@ internal static class CatalogSeed
         {
             var parts = entry.Key.Split('/');
             var subModuleId = SeedId.For($"submodule:{parts[0]}:{parts[1]}");
-            return entry.Value.Select((c, index) => (object)new
+            return WithStandardEnd(entry.Value).Select((c, index) => (object)new
             {
                 Id = SeedId.For($"column:{entry.Key}:{c.Key}"),
                 SubModuleDefinitionId = subModuleId,
@@ -315,7 +344,7 @@ internal static class CatalogSeed
                 c.Kind,
                 DisplayOrder = (index + 1) * 10,
                 IsOptional = c.Optional,
-                IsSortable = !NotSortable.Contains(c.Kind),
+                IsSortable = c.Sortable ?? !NotSortable.Contains(c.Kind),
                 IsVisible = true,
                 CreatedAt = SeededAt,
                 UpdatedAt = SeededAt,
@@ -386,6 +415,19 @@ internal static class CatalogSeed
             UpdatedAt = SeededAt,
         }).ToArray();
 
+    /// <summary>Role → permission mapping (SRS 2.2 matrix, FR-ROLE-07) from the Application's default matrix.</summary>
+    public static object[] RolePermissions() =>
+        RoleMatrix.DefaultMatrix
+            .SelectMany(entry => entry.Value.Select(code => (Role: entry.Key, Code: code)))
+            .Select(p => (object)new
+            {
+                Id = SeedId.For($"role-permission:{p.Role}:{p.Code}"),
+                p.Role,
+                PermissionCode = p.Code,
+                CreatedAt = SeededAt,
+                UpdatedAt = SeededAt,
+            }).ToArray();
+
     public static object[] PlatformSettings() =>
         new (string Key, string Value, SettingValueType Type, string Description)[]
         {
@@ -393,6 +435,8 @@ internal static class CatalogSeed
             ("subscription.trial-days", "15", SettingValueType.Integer, "Length of the free trial in days."),
             ("app.default-time-zone", "Asia/Kolkata", SettingValueType.String, "Time zone used to display dates."),
             ("security.mfa-required-for-super-admin", "true", SettingValueType.Boolean, "Super Admins must use MFA (cannot be disabled in production)."),
+            ("scanning.enabled", "true", SettingValueType.Boolean, "Platform kill switch: false stops every scan at once (queued scans are skipped, running scans stop at the next target)."),
+            ("scanning.daily-manual-limit", "10", SettingValueType.Integer, "Manual scans allowed per organisation and module per day (1-100)."),
         }
         .Select(s => (object)new
         {

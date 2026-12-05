@@ -8,9 +8,10 @@ import {
   Filter,
   Search,
 } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { Fragment, useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import { EmptyState } from '../../components/feedback/States'
+import { SkeletonRows, SkeletonStatusRow } from '../../components/ui/Skeleton'
 import { IconPopover } from '../../components/ui/Popover'
 import { PAGE_SIZES } from '../../lib/table-params'
 import { cn } from '../../lib/cn'
@@ -20,9 +21,29 @@ import type { ColumnSpec, FindingStatus, ModuleViewSpec, ResultRow, Severity } f
 
 export const MODULE_PAGE_SIZE = 10
 
-const SEVERITIES: Severity[] = ['critical', 'high', 'medium', 'low', 'info']
+const SEVERITIES: Severity[] = ['critical', 'high', 'medium', 'low']
 
-type SortState = { key: string; dir: 'asc' | 'desc' } | null
+export type SortState = { key: string; dir: 'asc' | 'desc' } | null
+
+/** Table controls in server mode: the page loads rows for this state from the API. */
+export interface ModuleTableQuery {
+  search: string
+  /** Status label as shown ('Accept Risk' …); '' = all. */
+  status: string
+  /** Lower-case severity; '' = all. */
+  severity: string
+  sort: SortState
+  page: number
+  pageSize: number
+}
+
+/** Server-side mode: rows are one page from the API, total is the API's count. */
+export interface ServerTable {
+  total: number
+  onQueryChange: (query: ModuleTableQuery) => void
+  /** Column keys the API can sort on; other headers are not clickable. */
+  sortableKeys?: ReadonlySet<string>
+}
 
 /**
  * Results table used by every module page (Threat360 layout): title, search, visible-columns menu,
@@ -43,6 +64,9 @@ export function ModuleTable({
   onTakedown,
   onReveal,
   onViewText,
+  server,
+  loading = false,
+  renderExpanded,
 }: {
   spec: ModuleViewSpec['table']
   rows: ResultRow[]
@@ -55,6 +79,12 @@ export function ModuleTable({
   onTakedown?: (row: ResultRow) => void
   onReveal?: (row: ResultRow, field: string) => void
   onViewText?: (title: string, text: string) => void
+  /** Search, filters, sort and paging done by the API (live results). Without it: in the browser. */
+  server?: ServerTable
+  /** Rows are being loaded: placeholder rows on the first load, dimmed rows while a new page loads. */
+  loading?: boolean
+  /** Details shown under a row when it is clicked (Email Security DNS evidence). Without it rows don't expand. */
+  renderExpanded?: (row: ResultRow) => ReactNode
 }) {
   const [query, setQuery] = useState('')
   const [hidden, setHidden] = useState<Set<string>>(() => new Set())
@@ -63,13 +93,28 @@ export function ModuleTable({
   const [sort, setSort] = useState<SortState>(null)
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(MODULE_PAGE_SIZE)
+  const [expandedId, setExpandedId] = useState<string | null>(null)
 
   const columns = spec.columns.filter((c) => !hidden.has(c.key))
   const hasStatus = spec.columns.some((c) => c.kind === 'status')
   const hasSeverity = spec.columns.some((c) => c.kind === 'severity')
   const severityHeader = spec.columns.find((c) => c.kind === 'severity')?.header ?? 'Severity'
 
+  const onQueryChange = server?.onQueryChange
+  useEffect(() => {
+    onQueryChange?.({
+      search: query,
+      status: statusFilter,
+      severity: severityFilter,
+      sort,
+      page,
+      pageSize,
+    })
+  }, [onQueryChange, query, statusFilter, severityFilter, sort, page, pageSize])
+
+  const serverMode = server !== undefined
   const filtered = useMemo(() => {
+    if (serverMode) return rows
     const q = query.trim().toLowerCase()
     const result = rows.filter(
       (row) =>
@@ -84,13 +129,13 @@ export function ModuleTable({
     const column = spec.columns.find((c) => c.key === sort.key)
     const factor = sort.dir === 'asc' ? 1 : -1
     return [...result].sort((a, b) => factor * compare(a, b, sort.key, column))
-  }, [rows, query, statusFilter, severityFilter, sort, spec.columns])
+  }, [serverMode, rows, query, statusFilter, severityFilter, sort, spec.columns])
 
-  const total = filtered.length
+  const total = server ? server.total : filtered.length
   const pages = Math.max(1, Math.ceil(total / pageSize))
   const current = Math.min(page, pages)
   const start = (current - 1) * pageSize
-  const pageRows = filtered.slice(start, start + pageSize)
+  const pageRows = serverMode ? rows : filtered.slice(start, start + pageSize)
   const activeFilters = (statusFilter ? 1 : 0) + (severityFilter ? 1 : 0)
   const filtering = query.trim() !== '' || activeFilters > 0
 
@@ -241,12 +286,20 @@ export function ModuleTable({
       </header>
 
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[900px] text-xs">
+        <table
+          className={cn(
+            'w-full min-w-[900px] text-xs transition-opacity',
+            loading && pageRows.length > 0 && 'opacity-60',
+          )}
+        >
           <caption className="sr-only">{spec.title}</caption>
           <thead className="border-b border-border bg-surface-2 text-[10px] uppercase tracking-wider text-muted-foreground">
             <tr>
               {columns.map((c) => {
-                const sortable = c.kind !== 'actions' && c.sortable !== false
+                const sortable =
+                  c.kind !== 'actions' &&
+                  c.sortable !== false &&
+                  (!server?.sortableKeys || server.sortableKeys.has(c.key))
                 const active = sort?.key === c.key
                 return (
                   <th
@@ -256,8 +309,10 @@ export function ModuleTable({
                       active ? (sort.dir === 'asc' ? 'ascending' : 'descending') : undefined
                     }
                     className={cn(
-                      'px-3 py-2 text-left font-semibold',
+                      'whitespace-nowrap px-3 py-2 text-left font-semibold',
                       c.kind === 'actions' && 'text-right',
+                      (c.kind === 'verdict' || c.kind === 'privacy' || c.kind === 'ssl') &&
+                        'text-center',
                     )}
                   >
                     {sortable ? (
@@ -288,45 +343,103 @@ export function ModuleTable({
               })}
             </tr>
           </thead>
-          <tbody>
-            {pageRows.map((row) => (
-              <tr
-                key={row.id}
-                className="border-b border-border/50 transition-colors last:border-b-0 hover:bg-accent/40"
-              >
-                {columns.map((c) => (
-                  <td
-                    key={c.key}
-                    className={cn('px-3 py-2.5 align-middle', c.kind === 'actions' && 'text-right')}
+          <tbody aria-busy={loading}>
+            {loading && pageRows.length === 0 && (
+              <>
+                <SkeletonStatusRow columns={columns.length} />
+                <SkeletonRows
+                  columns={columns.length}
+                  rows={Math.min(pageSize, 8)}
+                  cellClassName="px-3 py-3"
+                />
+              </>
+            )}
+            {pageRows.map((row) => {
+              const expanded = !!renderExpanded && expandedId === row.id
+              const toggle = () => setExpandedId(expanded ? null : row.id)
+              return (
+                <Fragment key={row.id}>
+                  <tr
+                    className={cn(
+                      'border-b border-border/50 transition-colors last:border-b-0 hover:bg-accent/40',
+                      renderExpanded && 'cursor-pointer',
+                      expanded && 'bg-accent/30',
+                    )}
+                    aria-expanded={renderExpanded ? expanded : undefined}
+                    tabIndex={renderExpanded ? 0 : undefined}
+                    onClick={
+                      renderExpanded
+                        ? (event) => {
+                            // Buttons, links and selects in the row keep their own action.
+                            if (
+                              (event.target as HTMLElement).closest(
+                                'button, a, select, input, textarea',
+                              )
+                            )
+                              return
+                            toggle()
+                          }
+                        : undefined
+                    }
+                    onKeyDown={
+                      renderExpanded
+                        ? (event) => {
+                            if (event.target !== event.currentTarget) return
+                            if (event.key === 'Enter' || event.key === ' ') {
+                              event.preventDefault()
+                              toggle()
+                            }
+                          }
+                        : undefined
+                    }
                   >
-                    <Cell
-                      kind={c.kind}
-                      field={c.key}
-                      header={c.header}
-                      value={row[c.key]}
-                      subText={c.subKey ? stringValue(row[c.subKey]) : undefined}
-                      row={row}
-                      readOnly={readOnly}
-                      takedown={spec.takedown}
-                      commentCount={commentCounts[row.id]}
-                      actions={{
-                        onStatusChange: (status) => onStatusChange(row.id, status),
-                        onOpen: () => onOpen(row),
-                        onComments: () => onComments(row),
-                        onTakedown: onTakedown ? () => onTakedown(row) : undefined,
-                        onReveal: onReveal ? (field) => onReveal(row, field) : undefined,
-                        onViewText,
-                      }}
-                    />
-                  </td>
-                ))}
-              </tr>
-            ))}
+                    {columns.map((c) => (
+                      <td
+                        key={c.key}
+                        className={cn(
+                          'px-3 py-2.5 align-middle',
+                          c.kind === 'actions' && 'text-right',
+                          (c.kind === 'verdict' || c.kind === 'privacy' || c.kind === 'ssl') &&
+                            'text-center',
+                        )}
+                      >
+                        <Cell
+                          kind={c.kind}
+                          field={c.key}
+                          header={c.header}
+                          value={row[c.key]}
+                          subText={c.subKey ? stringValue(row[c.subKey]) : undefined}
+                          row={row}
+                          readOnly={readOnly}
+                          takedown={spec.takedown}
+                          commentCount={commentCounts[row.id]}
+                          actions={{
+                            onStatusChange: (status) => onStatusChange(row.id, status),
+                            onOpen: () => onOpen(row),
+                            onComments: () => onComments(row),
+                            onTakedown: onTakedown ? () => onTakedown(row) : undefined,
+                            onReveal: onReveal ? (field) => onReveal(row, field) : undefined,
+                            onViewText,
+                          }}
+                        />
+                      </td>
+                    ))}
+                  </tr>
+                  {expanded && renderExpanded && (
+                    <tr className="border-b border-border/50 bg-surface-2/40">
+                      <td colSpan={columns.length} className="px-4 py-4">
+                        {renderExpanded(row)}
+                      </td>
+                    </tr>
+                  )}
+                </Fragment>
+              )
+            })}
           </tbody>
         </table>
       </div>
 
-      {total === 0 && (
+      {total === 0 && !loading && (
         <EmptyState
           title={filtering ? 'No matching records' : emptyTitle}
           description={filtering ? 'Try a different search or reset the filters.' : undefined}
@@ -406,7 +519,7 @@ function stringValue(value: unknown): string | undefined {
   return Array.isArray(value) ? value.join(', ') : String(value)
 }
 
-const severityRank: Record<string, number> = { critical: 0, high: 1, medium: 2, low: 3, info: 4 }
+const severityRank: Record<string, number> = { critical: 0, high: 1, medium: 2, low: 3 }
 const statusRank: Record<string, number> = {
   Open: 0,
   'Accept Risk': 1,

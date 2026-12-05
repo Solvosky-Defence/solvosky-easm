@@ -116,3 +116,40 @@ export async function signOut(): Promise<void> {
 export function hasSessionCookie(): boolean {
   return Boolean(readCookie(CSRF_COOKIE))
 }
+
+/** "Forgot password". Always succeeds with the same message – it never reveals whether the email exists. */
+export async function requestPasswordReset(body: {
+  email: string
+  captchaToken: string
+}): Promise<string> {
+  return (await apiClient.post<{ message: string }>('auth/password/forgot', body, noRefresh)).data
+    .message
+}
+
+/** Sets a new password with the token from the reset link. Ends every session; does not sign in. */
+export async function resetPassword(body: { token: string; newPassword: string }): Promise<void> {
+  await apiClient.post('auth/password/reset', body, noRefresh)
+}
+
+export interface LostAuthenticatorChallenge {
+  stepToken: string
+  maskedEmail: string
+  expiresAt: string
+}
+
+/** "Lost your authenticator?": emails a one-time code (customer accounts). Pass the current step token. */
+export async function requestLostAuthenticatorCode(
+  stepToken: string,
+): Promise<LostAuthenticatorChallenge> {
+  return (
+    await apiClient.post<LostAuthenticatorChallenge>('auth/mfa/lost', { stepToken }, noRefresh)
+  ).data
+}
+
+/** Verifies the emailed code; the result continues with setting up a new authenticator. */
+export async function verifyLostAuthenticatorCode(body: {
+  stepToken: string
+  code: string
+}): Promise<StepResult> {
+  return (await apiClient.post<StepResult>('auth/mfa/lost/verify', body, noRefresh)).data
+}

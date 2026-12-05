@@ -1,4 +1,5 @@
 using SolvoSky.Easm.Domain.Common;
+using SolvoSky.Easm.Domain.Identity;
 
 namespace SolvoSky.Easm.Domain.Catalog;
 
@@ -92,6 +93,18 @@ public enum ColumnKind
     Ssl,
     Record,
     Actions,
+
+    /// <summary>A date with the remaining days on a second line (e.g. domain expiry). Added last: stored as text.</summary>
+    Expiry,
+
+    /// <summary>Result of one check as a coloured pill (e.g. SPF "Hard fail"); the tone comes with the row data.</summary>
+    Check,
+
+    /// <summary>Overall verdict with a shield icon (e.g. Spoof-protected / Spoofable); the tone comes with the row data.</summary>
+    Verdict,
+
+    /// <summary>WHOIS privacy shown as an icon (Enabled / Disabled / Unknown) with a tooltip.</summary>
+    Privacy,
 }
 
 /// <summary>
@@ -160,6 +173,21 @@ public sealed class PermissionDefinition : Entity
     public string? Description { get; private set; }
 }
 
+/// <summary>
+/// One permission granted to a role (SRS FR-ROLE-07): the role matrix is data, not code, so custom roles
+/// (FR-ROLE-08) only add rows. Code checks permission codes, never role names.
+/// </summary>
+public sealed class RolePermission : Entity
+{
+    private RolePermission()
+    {
+    }
+
+    public UserRole Role { get; private set; }
+
+    public string PermissionCode { get; private set; } = string.Empty;
+}
+
 public enum SettingValueType
 {
     String,
@@ -181,6 +209,17 @@ public sealed class PlatformSetting : Entity
     public SettingValueType ValueType { get; private set; }
 
     public string? Description { get; private set; }
+
+    /// <summary>Changes a Boolean setting (e.g. the scanning kill switch). Other types change through migrations.</summary>
+    public void SetBoolean(bool value)
+    {
+        if (ValueType != SettingValueType.Boolean)
+        {
+            throw new InvalidOperationException($"Setting {Key} is not a Boolean.");
+        }
+
+        Value = value ? "true" : "false";
+    }
 }
 
 /// <summary>Global feature switch (SRS FR-DYN-12). Per-organisation overrides are added with organisations.</summary>

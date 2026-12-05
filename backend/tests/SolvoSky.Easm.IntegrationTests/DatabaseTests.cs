@@ -36,7 +36,7 @@ public sealed class DatabaseTests(PostgresApiFactory factory) : IClassFixture<Po
             await db.Permissions.CountAsync()));
 
         modules.ShouldBe(10);
-        subModules.ShouldBe(31);
+        subModules.ShouldBe(29); // Email Security: 3 sub-modules (was 5)
         identifierTypes.ShouldBe(9);
         permissions.ShouldBeGreaterThanOrEqualTo(20);
     }
@@ -52,7 +52,9 @@ public sealed class DatabaseTests(PostgresApiFactory factory) : IClassFixture<Po
     [Fact]
     public async Task CatalogModules_ReturnsVisibleModulesInOrderWithoutHiddenOnes()
     {
-        using var client = factory.CreateClient();
+        // The registry is no longer anonymous (B9): any signed-in user may read it.
+        await using var app = TestAccounts.NoMfa(factory);
+        using var client = TestAccounts.Client(app, await TestAccounts.SuperAdminTokenAsync(factory, app));
 
         using var response = await client.GetAsync("/api/v1/catalog/modules");
 
@@ -85,7 +87,9 @@ public sealed class DatabaseTests(PostgresApiFactory factory) : IClassFixture<Po
     [Fact]
     public async Task CatalogModules_ReturnsColumnsInDisplayOrder()
     {
-        using var client = factory.CreateClient();
+        // The registry is no longer anonymous (B9): any signed-in user may read it.
+        await using var app = TestAccounts.NoMfa(factory);
+        using var client = TestAccounts.Client(app, await TestAccounts.SuperAdminTokenAsync(factory, app));
 
         using var json = JsonDocument.Parse(await client.GetStringAsync("/api/v1/catalog/modules"));
         var openPorts = json.RootElement.EnumerateArray()
@@ -95,18 +99,22 @@ public sealed class DatabaseTests(PostgresApiFactory factory) : IClassFixture<Po
 
         var columns = openPorts.GetProperty("columns").EnumerateArray().ToList();
         columns.Select(c => c.GetProperty("key").GetString())
-            .ShouldBe(new[] { "id", "asset", "port", "service", "protocol", "detected", "status", "severity", "actions" });
+            .ShouldBe(new[] { "id", "asset", "hosts", "port", "service", "protocol", "severity", "status", "detected", "actions" }); // same ending in every table
 
         var port = columns.Single(c => c.GetProperty("key").GetString() == "port");
         port.GetProperty("kind").GetString().ShouldBe("monoStrong");
-        port.GetProperty("isSortable").GetBoolean().ShouldBeTrue();
+        port.GetProperty("isSortable").GetBoolean().ShouldBeFalse(); // evidence columns are not sortable on the server
+        columns.Single(c => c.GetProperty("key").GetString() == "hosts").GetProperty("kind").GetString().ShouldBe("tags");
+        columns.Single(c => c.GetProperty("key").GetString() == "asset").GetProperty("isSortable").GetBoolean().ShouldBeTrue();
         columns.Single(c => c.GetProperty("key").GetString() == "actions").GetProperty("isSortable").GetBoolean().ShouldBeFalse();
     }
 
     [Fact]
     public async Task CatalogModules_SecondCallIsServedConsistently()
     {
-        using var client = factory.CreateClient();
+        // The registry is no longer anonymous (B9): any signed-in user may read it.
+        await using var app = TestAccounts.NoMfa(factory);
+        using var client = TestAccounts.Client(app, await TestAccounts.SuperAdminTokenAsync(factory, app));
 
         var first = await client.GetStringAsync("/api/v1/catalog/modules");
         var second = await client.GetStringAsync("/api/v1/catalog/modules");

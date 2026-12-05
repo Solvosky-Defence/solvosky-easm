@@ -1,0 +1,31 @@
+# SolvoSky EASM API – production image (docs/deployment.md).
+# Build context: the backend folder.  docker build -f Dockerfile.api -t solvosky-easm-api .
+
+FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+WORKDIR /src
+
+# Restore first (cached while only code changes); central package versions live in Directory.Packages.props.
+COPY Directory.Build.props Directory.Packages.props ./
+COPY src/SolvoSky.Easm.Domain/SolvoSky.Easm.Domain.csproj src/SolvoSky.Easm.Domain/
+COPY src/SolvoSky.Easm.Application/SolvoSky.Easm.Application.csproj src/SolvoSky.Easm.Application/
+COPY src/SolvoSky.Easm.Infrastructure/SolvoSky.Easm.Infrastructure.csproj src/SolvoSky.Easm.Infrastructure/
+COPY src/SolvoSky.Easm.Api/SolvoSky.Easm.Api.csproj src/SolvoSky.Easm.Api/
+RUN dotnet restore src/SolvoSky.Easm.Api/SolvoSky.Easm.Api.csproj
+
+COPY src/ src/
+RUN dotnet publish src/SolvoSky.Easm.Api/SolvoSky.Easm.Api.csproj -c Release --no-restore -o /app /p:UseAppHost=false
+
+FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS final
+WORKDIR /app
+ENV DOTNET_ENVIRONMENT=Production \
+    ASPNETCORE_ENVIRONMENT=Production \
+    DOTNET_gcServer=0
+COPY --from=build /app .
+# Rolling log files (logs/); the console output is what the hosting platform shows.
+RUN mkdir -p /app/logs && chown $APP_UID /app/logs
+# Never run as root (the image's built-in "app" user, uid 1654).
+USER $APP_UID
+# Plain HTTP inside the platform; the platform (Render / Caddy on the VPS) terminates HTTPS in front of it.
+ENV ASPNETCORE_HTTP_PORTS=8080
+EXPOSE 8080
+ENTRYPOINT ["dotnet", "SolvoSky.Easm.Api.dll"]

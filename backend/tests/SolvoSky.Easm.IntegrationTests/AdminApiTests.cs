@@ -238,15 +238,17 @@ public sealed class AdminApiTests(PostgresApiFactory factory) : IClassFixture<Po
         var list = await JsonAsync(await admin.GetAsync($"/api/v1/admin/identifiers?organizationId={id}&pageSize=100"));
         list.GetProperty("totalCount").GetInt32().ShouldBe(4);
         var ip = list.GetProperty("items").EnumerateArray().Single(i => i.GetProperty("value").GetString() == "8.8.8.8");
-        ip.GetProperty("status").GetString().ShouldBe("Pending");
+        ip.GetProperty("status").GetString().ShouldBe("Verified"); // verified automatically when added
+        ip.GetProperty("reviewNote").GetString().ShouldBe("Verified automatically when added in the CPanel.");
         ip.GetProperty("typeName").GetString().ShouldBe("IP Address");
         var ipId = ip.GetProperty("id").GetGuid();
 
         (await admin.PostAsJsonAsync($"/api/v1/admin/identifiers/{ipId}/review", new { approve = false, note = "" })).StatusCode.ShouldBe(HttpStatusCode.BadRequest);
         (await admin.PostAsJsonAsync($"/api/v1/admin/identifiers/{ipId}/review", new { approve = true, note = "PoA on file" })).StatusCode.ShouldBe(HttpStatusCode.NoContent);
 
-        var verified = await JsonAsync(await admin.GetAsync($"/api/v1/admin/identifiers?organizationId={id}&status=Verified"));
-        verified.GetProperty("items")[0].GetProperty("reviewNote").GetString().ShouldBe("PoA on file");
+        var verified = await JsonAsync(await admin.GetAsync($"/api/v1/admin/identifiers?organizationId={id}&status=Verified&pageSize=100"));
+        verified.GetProperty("items").EnumerateArray().Single(i => i.GetProperty("id").GetGuid() == ipId)
+            .GetProperty("reviewNote").GetString().ShouldBe("PoA on file");
 
         (await admin.DeleteAsync($"/api/v1/admin/identifiers/{ipId}")).StatusCode.ShouldBe(HttpStatusCode.NoContent);
         (await JsonAsync(await admin.GetAsync($"/api/v1/admin/identifiers?organizationId={id}"))).GetProperty("totalCount").GetInt32().ShouldBe(3);
@@ -272,7 +274,8 @@ public sealed class AdminApiTests(PostgresApiFactory factory) : IClassFixture<Po
         var renewal = new { keepPackage = true, term = "OneYear", startsOn = Today.AddYears(1), amount = 500000 };
         (await admin.PostAsJsonAsync($"/api/v1/admin/organizations/{id}/subscription/renew", renewal)).StatusCode.ShouldBe(HttpStatusCode.NoContent);
 
-        (await admin.PostAsync($"/api/v1/admin/organizations/{id}/modules/assetscope/scan-requests", null)).StatusCode.ShouldBe(HttpStatusCode.OK);
+        // Scan now queues a real scan (202 Accepted, the Worker picks it up).
+        (await admin.PostAsync($"/api/v1/admin/organizations/{id}/modules/assetscope/scan-requests", null)).StatusCode.ShouldBe(HttpStatusCode.Accepted);
 
         (await admin.PostAsync($"/api/v1/admin/organizations/{id}/subscription/pause", null)).StatusCode.ShouldBe(HttpStatusCode.NoContent);
         var paused = await JsonAsync(await admin.GetAsync($"/api/v1/admin/organizations/{id}"));

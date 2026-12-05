@@ -4,8 +4,10 @@ using Microsoft.EntityFrameworkCore;
 
 using SolvoSky.Easm.Application.Admin;
 using SolvoSky.Easm.Application.Common.Paging;
+using SolvoSky.Easm.Application.Scanning;
 using SolvoSky.Easm.Domain.Audit;
 using SolvoSky.Easm.Domain.Identity;
+using SolvoSky.Easm.Domain.Notifications;
 using SolvoSky.Easm.Domain.Operations;
 using SolvoSky.Easm.Domain.Scope;
 using SolvoSky.Easm.Domain.Tenancy;
@@ -21,7 +23,9 @@ namespace SolvoSky.Easm.Infrastructure.Admin;
 /// </summary>
 internal sealed class AdminQueries(EasmDbContext db, AdminReferenceData referenceData) : IAdminQueries
 {
-    private const string DomainType = "domain";
+    private const string DomainType = ScanModules.DomainType;
+    private const string SubdomainType = ScanModules.SubdomainType;
+    private const string IpAddressType = ScanModules.IpAddressType;
 
     public async Task<AdminOverviewDto> GetOverviewAsync(DateOnly today, CancellationToken cancellationToken)
     {
@@ -30,9 +34,10 @@ internal sealed class AdminQueries(EasmDbContext db, AdminReferenceData referenc
         var live = organizations.Where(o => o.Status == OrganizationStatus.Active && o.EndsOn >= today);
         var identifiers = LiveIdentifiers();
 
-        var recent = await ActivityRows(db.AuditEntries.IgnoreQueryFilters().AsNoTracking())
-            .OrderByDescending(a => a.OccurredAt)
-            .Take(8)
+        // Order and limit the audit rows first, then project: EF cannot sort on a member of the projected DTO.
+        var recent = await ActivityRows(db.AuditEntries.IgnoreQueryFilters().AsNoTracking()
+                .OrderByDescending(a => a.OccurredAt)
+                .Take(8))
             .ToListAsync(cancellationToken);
 
         return new AdminOverviewDto(
@@ -60,7 +65,7 @@ internal sealed class AdminQueries(EasmDbContext db, AdminReferenceData referenc
             source = source.Where(o =>
                 EF.Functions.ILike(o.Name, pattern, Like.EscapeCharacter)
                 || (o.Reference != null && EF.Functions.ILike(o.Reference, pattern, Like.EscapeCharacter))
-                || db.Identifiers.Any(i => i.OrganizationId == o.Id && !i.IsDeleted && i.TypeCode == DomainType && EF.Functions.ILike(i.Value, pattern, Like.EscapeCharacter)));
+                || db.Identifiers.Any(i => i.OrganizationId == o.Id && !i.IsDeleted && (i.TypeCode == DomainType || i.TypeCode == SubdomainType || i.TypeCode == IpAddressType) && EF.Functions.ILike(i.Value, pattern, Like.EscapeCharacter)));
         }
 
         if (query.Plan is { } plan)
@@ -413,8 +418,9 @@ internal sealed class AdminQueries(EasmDbContext db, AdminReferenceData referenc
             o.Reference,
             o.Name,
             db.Identifiers
-                .Where(i => i.OrganizationId == o.Id && !i.IsDeleted && i.TypeCode == DomainType)
+                .Where(i => i.OrganizationId == o.Id && !i.IsDeleted && (i.TypeCode == DomainType || i.TypeCode == SubdomainType || i.TypeCode == IpAddressType))
                 .OrderBy(i => i.Status == VerificationStatus.Verified ? 0 : 1)
+                .ThenBy(i => i.TypeCode == DomainType ? 0 : i.TypeCode == SubdomainType ? 1 : 2)
                 .ThenBy(i => i.CreatedAt)
                 .Select(i => i.Value)
                 .FirstOrDefault(),
@@ -448,7 +454,9 @@ internal sealed class AdminQueries(EasmDbContext db, AdminReferenceData referenc
             u.InvitationCount,
             u.LastSignInAt,
             u.MfaEnabledAt != null,
-            u.CreatedAt);
+            u.CreatedAt,
+            db.EmailMessages.Where(m => m.UserId == u.Id).OrderByDescending(m => m.CreatedAt).Select(m => (EmailStatus?)m.Status).FirstOrDefault(),
+            db.EmailMessages.Where(m => m.UserId == u.Id).OrderByDescending(m => m.CreatedAt).Select(m => m.LastError).FirstOrDefault());
 
     private Expression<Func<Identifier, IdentifierDto>> IdentifierRow() =>
         i => new IdentifierDto(
@@ -471,8 +479,9 @@ internal sealed class AdminQueries(EasmDbContext db, AdminReferenceData referenc
             t.OrganizationId,
             db.Organizations.Where(o => o.Id == t.OrganizationId).Select(o => o.Name).FirstOrDefault() ?? string.Empty,
             db.Identifiers
-                .Where(i => i.OrganizationId == t.OrganizationId && !i.IsDeleted && i.TypeCode == DomainType)
-                .OrderBy(i => i.CreatedAt)
+                .Where(i => i.OrganizationId == t.OrganizationId && !i.IsDeleted && (i.TypeCode == DomainType || i.TypeCode == SubdomainType || i.TypeCode == IpAddressType))
+                .OrderBy(i => i.TypeCode == DomainType ? 0 : i.TypeCode == SubdomainType ? 1 : 2)
+                .ThenBy(i => i.CreatedAt)
                 .Select(i => i.Value)
                 .FirstOrDefault(),
             t.Title,

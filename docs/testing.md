@@ -44,6 +44,7 @@ Fast loops while working:
 - **Name tests after the rule**, e.g. `CreateUser_ChecksEmailUniquenessAndSeats`, so a failure reads as the broken requirement.
 - **Assert the error code** (`ex.Code.ShouldBe("seat_allowance_reached")`), not only the exception type. The frontend and API clients rely on codes.
 - **Every new endpoint** needs an integration test for: no token → 401, wrong role or audience → 403, invalid body → 400, success.
+- **Every tenant-scoped endpoint** joins the isolation suite in `WorkspaceApiTests`: a user of organisation A must get 404 for B's IDs, never see B's rows in lists or search, and an `X-Organization-Id` header must change nothing. Use `TestAccounts` to create organisations and users.
 - **Every new validator or handler** gets unit tests for the happy path and each rule that can reject.
 - **Security cases are mandatory**: authorization, tenant isolation, input that looks like HTML/script, secrets never in responses, logs or audit entries. Add the threat ID from `docs/security/THREAT-MODEL-*.md` to the test name or a comment when a test covers one.
 - **No real secrets in tests.** Use obviously fake values (`TEST-ONLY-not-a-secret`). Temporary passwords, tokens and recovery codes are never printed or logged by tests.

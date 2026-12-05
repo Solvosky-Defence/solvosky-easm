@@ -1,0 +1,342 @@
+import { useState } from 'react'
+import type { ReactNode } from 'react'
+import { AdminTable } from './AdminTable'
+import type { AdminColumn } from './AdminTable'
+import {
+  isScanActive,
+  useCancelScan,
+  useOrganizations,
+  useScan,
+  useScanningStatus,
+  useScans,
+} from './api'
+import type { ListParams, ScanListItem, ScanStatus, ScanTrigger } from './api'
+import { apiMessage, formatDateTime } from './format'
+import { SkeletonRows, SkeletonStatusRow } from '../../components/ui/Skeleton'
+import { ConfirmModal, Modal, RowButton, Stacked, StatusBadge } from './ui'
+import { useTableState } from './use-table-state'
+
+// Scan list, progress and steps (AssetScope plan, "CPanel"). Used on the Scans page and an organization's tab.
+
+const STATUSES: ScanStatus[] = [
+  'Queued',
+  'Running',
+  'Succeeded',
+  'Partial',
+  'Failed',
+  'Cancelled',
+  'Skipped',
+]
+const TRIGGERS: ScanTrigger[] = ['Manual', 'Auto', 'Onboarding']
+
+/** Plain-language reasons for skip and failure codes (Application/Scanning ScanSkipReasons, scanner codes). */
+const REASONS: Record<string, string> = {
+  scanning_disabled_platform: 'Scanning switched off platform-wide',
+  organization_cannot_scan:
+    'Organization cannot scan (paused, suspended or subscription not active)',
+  module_not_in_plan: 'Module not in the subscription',
+  module_not_scannable: 'Module has no scanner yet',
+  no_verified_identifiers: 'No verified domain, subdomain or IP address to scan',
+  daily_manual_limit: 'Daily manual scan limit reached',
+  cancelled_before_start: 'Cancelled before it started',
+  failed_superseded: 'Failed; a newer scan replaced it',
+  scanner_error: 'Unexpected scanner error',
+  abandoned: 'Stopped responding (Worker restarted)',
+  domain_timeout: 'A domain hit the time limit; partial results saved',
+  subdomain_limit_reached: 'Subdomain limit per domain reached',
+  dns_unconfirmed: 'Many names could not be confirmed by DNS',
+  registry_dns_disagree: 'Registry and DNS disagree; previous data kept',
+}
+
+export function scanReason(code: string | null | undefined): string {
+  if (!code) return '—'
+  if (REASONS[code]) return REASONS[code]
+  if (code.startsWith('source_')) return 'A discovery source did not answer completely'
+  if (code.startsWith('whois_') || code.startsWith('rdap_')) return 'Registry did not answer'
+  return code.replaceAll('_', ' ')
+}
+
+/** A due scan waiting longer than this means no Worker is picking scans up. */
+const STUCK_AFTER_MS = 2 * 60_000
+
+/**
+ * Warning when scans are queued but nothing runs them – the Worker process is stopped or cannot reach the
+ * database. Without it a scan just shows "Queued" forever.
+ */
+export function WorkerWarning() {
+  const { data } = useScanningStatus()
+  const since = data?.oldestWaitingSince ? new Date(data.oldestWaitingSince) : null
+  if (!data?.enabled || !since || Date.now() - since.getTime() < STUCK_AFTER_MS) return null
+
+  return (
+    <p
+      role="alert"
+      className="mb-3 rounded-xl border border-amber/40 bg-amber/10 px-4 py-2.5 text-[12.5px] text-amber"
+    >
+      {data.queued} scan{data.queued === 1 ? ' is' : 's are'} waiting since{' '}
+      {formatDateTime(since.toISOString())} and none is running. The scan Worker is probably not
+      running: start the SolvoSky.Easm.Worker service (locally{' '}
+      <code className="font-mono">dotnet run --project src\SolvoSky.Easm.Worker</code>) and check
+      its log in <code className="font-mono">logs/worker-*.log</code>.
+    </p>
+  )
+}
+
+/** "Retrying" = queued again after an error (the Worker retries after 5 and 10 minutes, then gives up). */
+function statusLabel(scan: ScanListItem): string {
+  if (scan.status === 'Running' && scan.cancelRequested) return 'Stopping'
+  if (scan.status === 'Queued' && scan.errorCode) return 'Retrying'
+  return scan.status
+}
+
+export function moduleLabel(scan: Pick<ScanListItem, 'moduleCode' | 'subModuleCode'>): string {
+  return scan.subModuleCode ? `${scan.moduleCode} / ${scan.subModuleCode}` : scan.moduleCode
+}
+
+function Progress({ scan }: { scan: ScanListItem }) {
+  return (
+    <div className="w-36">
+      <div className="h-1.5 overflow-hidden rounded-full bg-surface-2" aria-hidden="true">
+        <div
+          className="h-full rounded-full bg-primary transition-[width]"
+          style={{ width: `${Math.min(100, Math.max(0, scan.progressPercent))}%` }}
+        />
+      </div>
+      <p className="mt-1 text-[11px] tabular-nums text-muted-foreground">
+        {scan.progressPercent}% · {scan.targetsDone}/{scan.targetsTotal} targets
+      </p>
+    </div>
+  )
+}
+
+export function ScansTable({
+  fixed = {},
+  showOrg = true,
+  title,
+  subtitle,
+  headerActions,
+}: {
+  fixed?: ListParams
+  showOrg?: boolean
+  title?: ReactNode
+  subtitle?: ReactNode
+  headerActions?: ReactNode
+}) {
+  const table = useTableState(fixed)
+  const { data, isLoading, error, refetch } = useScans(table.params)
+  const { data: organizations } = useOrganizations({ pageSize: 100, sort: 'name' })
+  const cancel = useCancelScan()
+  const [openId, setOpenId] = useState<string | null>(null)
+  const [confirm, setConfirm] = useState<ScanListItem | null>(null)
+  const [actionError, setActionError] = useState<string | null>(null)
+
+  const columns: AdminColumn<ScanListItem>[] = [
+    {
+      key: 'at',
+      header: 'Requested (IST)',
+      hideable: false,
+      className: 'w-44',
+      render: (s) => (
+        <Stacked
+          main={<span className="tabular-nums">{formatDateTime(s.createdAt)}</span>}
+          sub={s.finishedAt ? `Finished ${formatDateTime(s.finishedAt)}` : undefined}
+        />
+      ),
+    },
+    ...(showOrg
+      ? [
+          {
+            key: 'org',
+            header: 'Organization',
+            className: 'w-48',
+            render: (s: ScanListItem) => s.organizationName ?? '—',
+          },
+        ]
+      : []),
+    {
+      key: 'module',
+      header: 'Module',
+      render: (s) => (
+        <Stacked
+          main={moduleLabel(s)}
+          sub={`${s.trigger}${s.requestedByName ? ` · ${s.requestedByName}` : ''}`}
+        />
+      ),
+    },
+    {
+      key: 'status',
+      header: 'Status',
+      render: (s) => <StatusBadge status={statusLabel(s)} />,
+    },
+    { key: 'progress', header: 'Progress', render: (s) => <Progress scan={s} /> },
+    {
+      key: 'results',
+      header: 'Results',
+      render: (s) => (
+        <Stacked
+          main={`${s.findingsOpened} new findings`}
+          sub={`${s.assetsFound} new assets · ${s.findingsResolved} resolved`}
+        />
+      ),
+    },
+    {
+      key: 'reason',
+      header: 'Reason',
+      className: 'w-56',
+      render: (s) => (
+        <span className="text-xs text-muted-foreground">{scanReason(s.errorCode)}</span>
+      ),
+    },
+    {
+      key: 'actions',
+      header: 'Actions',
+      hideable: false,
+      render: (s) => (
+        <div className="flex gap-1.5">
+          <RowButton onClick={() => setOpenId(s.id)}>Steps</RowButton>
+          {isScanActive(s.status) && !s.cancelRequested && (
+            <RowButton tone="danger" onClick={() => setConfirm(s)}>
+              Cancel
+            </RowButton>
+          )}
+        </div>
+      ),
+    },
+  ]
+
+  return (
+    <>
+      <WorkerWarning />
+      {actionError && (
+        <p
+          role="alert"
+          className="mb-3 rounded-xl border border-critical/30 bg-critical/10 px-4 py-2.5 text-[12.5px] text-critical"
+        >
+          {actionError}
+        </p>
+      )}
+      <AdminTable
+        rows={data?.items}
+        total={data?.totalCount}
+        table={table}
+        isLoading={isLoading}
+        error={error}
+        onRetry={() => void refetch()}
+        columns={columns}
+        rowKey={(s) => s.id}
+        searchPlaceholder="Search organization or module…"
+        filters={[
+          { key: 'status', label: 'Status', options: STATUSES },
+          { key: 'trigger', label: 'Trigger', options: TRIGGERS },
+          ...(showOrg
+            ? [
+                {
+                  key: 'organizationId',
+                  label: 'Organization',
+                  options: (organizations?.items ?? []).map((o) => ({
+                    value: o.id,
+                    label: o.name,
+                  })),
+                },
+              ]
+            : []),
+        ]}
+        title={title}
+        subtitle={subtitle}
+        headerActions={headerActions}
+        minWidth={1000}
+        emptyTitle="No scans yet"
+        emptyDescription="Scans appear here when a domain is verified, a module is set to Auto or someone uses Scan now."
+      />
+      {openId && <ScanStepsDialog id={openId} onClose={() => setOpenId(null)} />}
+      {confirm && (
+        <ConfirmModal
+          title="Cancel this scan?"
+          message={
+            confirm.status === 'Queued'
+              ? 'The scan has not started yet and is cancelled at once.'
+              : 'The scan stops at the next target. Results already saved are kept.'
+          }
+          confirmLabel="Cancel scan"
+          onConfirm={() =>
+            cancel.mutate(confirm.id, { onError: (e) => setActionError(apiMessage(e)) })
+          }
+          onClose={() => setConfirm(null)}
+        />
+      )}
+    </>
+  )
+}
+
+export function ScanStepsDialog({ id, onClose }: { id: string; onClose: () => void }) {
+  const { data, isLoading, error } = useScan(id)
+  const scan = data?.scan
+
+  return (
+    <Modal
+      wide
+      title={scan ? `Scan · ${moduleLabel(scan)}` : 'Scan'}
+      description={
+        scan
+          ? `${scan.organizationName ?? ''} · ${scan.status} · ${scan.progressPercent}% · requested ${formatDateTime(scan.createdAt)}`
+          : undefined
+      }
+      onClose={onClose}
+      error={error ? apiMessage(error) : null}
+    >
+      {isLoading && (
+        <table className="w-full text-left text-xs">
+          <tbody>
+            <SkeletonStatusRow columns={6} label="Loading steps…" />
+            <SkeletonRows columns={6} rows={6} cellClassName="py-2 pr-3" />
+          </tbody>
+        </table>
+      )}
+      {scan?.errorCode && (
+        <p className="rounded-lg border border-border bg-surface-2 px-3 py-2 text-xs">
+          {scanReason(scan.errorCode)}
+        </p>
+      )}
+      {data && data.steps.length === 0 && (
+        <p className="text-sm text-muted-foreground">No steps recorded yet.</p>
+      )}
+      {data && data.steps.length > 0 && (
+        <table className="w-full text-left text-xs">
+          <thead className="text-[10px] uppercase tracking-wider text-muted-foreground">
+            <tr>
+              <th className="py-1.5 pr-3">Time</th>
+              <th className="py-1.5 pr-3">Step</th>
+              <th className="py-1.5 pr-3">Target</th>
+              <th className="py-1.5 pr-3">Status</th>
+              <th className="py-1.5 pr-3 text-right">Items</th>
+              <th className="py-1.5 text-right">Duration</th>
+            </tr>
+          </thead>
+          <tbody>
+            {data.steps.map((step, index) => (
+              <tr key={`${step.at}-${index}`} className="border-t border-border/60 align-top">
+                <td className="py-1.5 pr-3 tabular-nums text-muted-foreground">
+                  {formatDateTime(step.at)}
+                </td>
+                <td className="py-1.5 pr-3 font-mono">{step.step}</td>
+                <td className="py-1.5 pr-3 font-mono">{step.target}</td>
+                <td className="py-1.5 pr-3">
+                  <StatusBadge status={step.status} />
+                  {step.errorCode && (
+                    <p className="mt-0.5 text-[11px] text-muted-foreground">
+                      {scanReason(step.errorCode)}
+                    </p>
+                  )}
+                </td>
+                <td className="py-1.5 pr-3 text-right tabular-nums">{step.items}</td>
+                <td className="py-1.5 text-right tabular-nums">
+                  {(step.durationMs / 1000).toFixed(1)} s
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </Modal>
+  )
+}

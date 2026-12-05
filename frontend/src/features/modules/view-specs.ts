@@ -47,10 +47,15 @@ const fixed = (label = 'Fixed', hint = 'Resolved by your team'): KpiSpec => ({
   accent: 'emerald',
   measure: { type: 'status', values: ['Fixed'] },
 })
-const distinct = (label: string, key: string, hint?: string): KpiSpec => ({
+const distinct = (
+  label: string,
+  key: string,
+  hint?: string,
+  accent: KpiSpec['accent'] = 'cyan',
+): KpiSpec => ({
   label,
   hint,
-  accent: 'cyan',
+  accent,
   measure: { type: 'distinct', key },
 })
 const where = (
@@ -100,11 +105,12 @@ export const moduleViews: Record<string, ModuleViewSpec> = {
       searchPlaceholder: 'Search subdomains…',
       columns: [
         alertId,
-        { ...col('subdomain', 'Subdomain', 'domain'), subKey: 'note' },
+        { ...col('subdomain', 'Subdomain', 'domain'), subKey: 'parentDomain' },
         col('ip', 'IP', 'mono'),
+        col('issuedBy', 'Issued by', 'text', true),
         col('state', 'State', 'muted', true),
-        status,
         severity(),
+        status,
         detected(),
         actions,
       ],
@@ -140,23 +146,27 @@ export const moduleViews: Record<string, ModuleViewSpec> = {
         alertId,
         col('domain', 'Domain', 'domain'),
         col('registrar', 'Registrar', 'text', true),
-        col('remainingDays', 'Remaining days', 'days'),
-        col('privacy', 'WHOIS privacy', 'muted', true),
+        col('registeredAt', 'Registered date', 'date', true),
+        { ...col('location', 'Location', 'muted', true), sortable: false },
+        col('expiresAt', 'Expiry date', 'expiry'),
+        col('privacy', 'WHOIS privacy', 'privacy', true),
+        severity(),
         status,
-        detected('Created at'),
+        detected(),
         actions,
       ],
     },
   },
 
   // ───────────────────────────── SurfaceWatch ─────────────────────────────
+  // Open Ports: one row per IP address and open TCP port; the Domain column lists the host names on that IP.
   'surfacewatch/open-ports': {
     idPrefix: 'SW-OP',
     kpis: [
-      total('Open ports', 'Exposed TCP/UDP services'),
+      total('Open ports', 'Exposed TCP services'),
       criticalHigh('Risky ports', 'Should not be public'),
-      distinct('Services', 'service', 'Different services found'),
-      where('Unknown services', 'service', 'unknown', 'amber', 'Service not identified'),
+      where('Common services', 'serviceClass', 'Common', 'emerald', 'Web, mail, SSH, DNS'),
+      where('Unknown services', 'identified', 'By port', 'amber', 'Not confirmed by the service'),
     ],
     charts: [
       {
@@ -165,18 +175,19 @@ export const moduleViews: Record<string, ModuleViewSpec> = {
         kind: 'bar',
         groupBy: 'service',
       },
-      bySeverity('Open ports by severity'),
+      bySeverity('Open ports by risk level'),
     ],
     table: {
       title: 'Open Port Inventory',
-      subtitle: 'Exposed TCP/UDP services on monitored assets',
+      subtitle: 'Exposed TCP services on monitored assets',
       searchPlaceholder: 'Search ports…',
       columns: [
         alertId,
         col('asset', 'Asset / IP', 'mono'),
-        col('port', 'Port', 'monoStrong'),
-        col('service', 'Service', 'text'),
-        col('protocol', 'Protocol', 'muted', true),
+        { ...col('hosts', 'Domain', 'hostList'), sortable: false },
+        { ...col('port', 'Port', 'monoStrong'), sortable: false },
+        { ...col('service', 'Service', 'text'), sortable: false },
+        { ...col('protocol', 'Protocol', 'muted'), sortable: false },
         detected(),
         status,
         severity('Risk level'),
@@ -218,32 +229,38 @@ export const moduleViews: Record<string, ModuleViewSpec> = {
       ],
     },
   },
+  // Header Health: one row per site and missing or weak header; a site with nothing to fix has one "all set" row.
   'surfacewatch/header-health': {
     idPrefix: 'SW-HH',
     kpis: [
-      distinct('Analyzed sites', 'domain', 'Websites checked'),
-      total('Missing headers', 'Security headers not set'),
-      critical('Critical gaps', 'CSP / HSTS missing'),
-      fixed(),
+      distinct('Analyzed sites', 'site', 'Total scanned'),
+      where('Missing headers', 'check', 'Missing', 'amber', 'Needs implementation'),
+      distinct('A+ grade', 'aplusSite', 'Excellent security', 'emerald'),
+      distinct('Vulnerable', 'vulnerableSite', 'Urgent action required', 'critical'),
     ],
     charts: [
       {
+        title: 'Header Grade Distribution',
+        subtitle: 'Sites grouped by grade band',
+        kind: 'bar',
+        groupBy: 'gradeBand',
+      },
+      {
         title: 'Missing Header Analysis',
-        subtitle: 'Which headers are absent most often',
+        subtitle: 'Which headers are missing or weak most often',
         kind: 'bar',
         groupBy: 'header',
       },
-      bySeverity('Header findings by severity'),
     ],
     table: {
       title: 'Detailed Header Analysis',
       subtitle: 'HTTP security headers, impact and the value that should be published',
-      searchPlaceholder: 'Search headers…',
+      searchPlaceholder: 'Search domain…',
       columns: [
         alertId,
-        col('domain', 'Domain', 'domain'),
-        col('header', 'Header key', 'mono'),
-        col('impact', 'Impact', 'longText'),
+        { ...col('domain', 'Domain', 'domain'), subKey: 'summary' },
+        { ...col('header', 'Header key', 'mono'), sortable: false },
+        { ...col('impact', 'Impact', 'longText'), sortable: false },
         status,
         severity(),
         detected('Detected at'),
@@ -261,10 +278,10 @@ export const moduleViews: Record<string, ModuleViewSpec> = {
     ],
     charts: [
       {
-        title: 'Grade Distribution',
-        subtitle: 'TLS configuration grade',
+        title: 'SSL Protection',
+        subtitle: 'Certificate checks per site',
         kind: 'donut',
-        groupBy: 'grade',
+        groupBy: 'sslState',
       },
       {
         title: 'Certificates by Issuer',
@@ -275,15 +292,15 @@ export const moduleViews: Record<string, ModuleViewSpec> = {
     ],
     table: {
       title: 'Certificate Details',
-      subtitle: 'Validity, expiry countdown and configuration grade',
-      searchPlaceholder: 'Search certificates…',
+      subtitle: 'SSL protection, validity and expiry countdown',
+      searchPlaceholder: 'Search domain…',
       columns: [
         alertId,
-        col('domain', 'Domain', 'domain'),
-        col('issuer', 'Issuer', 'text'),
-        col('expiration', 'Expiration', 'date'),
-        col('daysLeft', 'Days left', 'days'),
-        col('grade', 'Grade', 'grade'),
+        { ...col('domain', 'Domain', 'domain'), subKey: 'summary' },
+        { ...col('ssl', 'SSL', 'ssl'), sortable: false },
+        { ...col('issuer', 'Issuer', 'text'), sortable: false },
+        { ...col('expiration', 'Expiration', 'date'), sortable: false },
+        { ...col('daysLeft', 'Days left', 'days'), sortable: false },
         status,
         actions,
       ],
@@ -324,106 +341,87 @@ export const moduleViews: Record<string, ModuleViewSpec> = {
     },
   },
 
-  // ───────────────────────────── MailShield ─────────────────────────────
-  ...mailRecordViews(),
-  'mailshield/mail-server-health': {
-    idPrefix: 'MS-MX',
-    kpis: [
-      distinct('Mail servers', 'server', 'MX hosts checked'),
-      total('Findings', 'Configuration issues'),
-      where('Open relay', 'issueType', 'Open relay', 'critical', 'Anyone can send through it'),
-      where('Weak TLS', 'issueType', 'Weak TLS', 'high', 'Old protocols or ciphers'),
-    ],
-    charts: [
-      {
-        title: 'Issues by type',
-        subtitle: 'Mail server findings',
-        kind: 'bar',
-        groupBy: 'issueType',
-      },
-      bySeverity('Mail server findings by severity'),
-    ],
-    table: {
-      title: 'Mail Server Health',
-      subtitle: 'MX hosts, TLS support and relay configuration',
-      searchPlaceholder: 'Search servers…',
-      columns: [
-        alertId,
-        col('domain', 'Domain', 'domain'),
-        col('server', 'Mail server', 'mono'),
-        col('issueType', 'Issue', 'text'),
-        status,
-        severity(),
-        detected(),
-        actions,
-      ],
-    },
-  },
-
+  // ─────────────────────── Email Security (code "mailshield") ───────────────────────
+  ...emailSecurityViews(),
   // ───────────────────────────── InfraSight ─────────────────────────────
   'infrasight/tech-stack': {
     idPrefix: 'IS-TS',
     kpis: [
-      distinct('Technologies detected', 'technology'),
-      where('Outdated', 'versionState', 'Outdated', 'amber', 'Newer version available'),
-      where('Vulnerable stacks', 'versionState', 'Vulnerable', 'critical', 'Known CVEs'),
-      distinct('Assets fingerprinted', 'domain'),
+      distinct('Technologies detected', 'technology', 'Across all assets'),
+      where('Outdated', 'versionState', 'Outdated', 'amber', 'Update recommended'),
+      where('Vulnerable stacks', 'versionState', 'End-of-life', 'critical', 'End-of-life versions'),
+      total('Assets fingerprinted', 'Public hosts'),
     ],
     charts: [
       {
         title: 'Category Distribution',
         subtitle: 'Detected stacks per category',
-        kind: 'bar',
+        kind: 'donut',
         groupBy: 'category',
       },
       {
         title: 'Stack Version Health',
         subtitle: 'Assets by version status',
-        kind: 'donut',
+        kind: 'bar',
         groupBy: 'versionState',
       },
     ],
     table: {
       title: 'Identified Technologies',
-      subtitle: 'Frameworks and server software powering the digital footprint',
-      searchPlaceholder: 'Search technologies…',
+      subtitle:
+        'Frameworks and server software powering the digital footprint – click a row for the evidence',
+      searchPlaceholder: 'Search domain…',
       columns: [
         alertId,
-        col('domain', 'Domain', 'domain'),
-        col('technology', 'Technologies', 'tags'),
-        col('category', 'Category', 'muted'),
-        severity('Risk'),
+        { ...col('domain', 'Domain', 'domain'), subKey: 'summary' },
+        { ...col('technology', 'Technologies', 'tags'), sortable: false },
+        { ...col('category', 'Category', 'muted'), sortable: false },
+        { ...col('versionState', 'Version status', 'check', true), sortable: false },
+        severity(),
         status,
+        detected(),
         actions,
       ],
     },
   },
+  // IP Tracking (code historic-ip): one row per host with its current address; the row opens the IP history.
   'infrasight/historic-ip': {
     idPrefix: 'IS-HI',
     kpis: [
-      distinct('Domains tracked', 'domain'),
-      total('IP changes', 'Recorded moves'),
-      distinct('Locations', 'location', 'Hosting countries'),
-      criticalHigh('Risky moves', 'Unexpected hosting changes'),
+      distinct('Domains tracked', 'host', 'Live hosts monitored'),
+      distinct('Previous IPs', 'previousIp', 'Addresses used before'),
+      distinct('Hosting countries', 'country', 'Where the hosts run now'),
+      where('Origin exposed', 'exposure', 'Exposed', 'critical', 'CDN/WAF can be bypassed'),
     ],
     charts: [
       {
-        title: 'Hosting locations',
-        subtitle: 'Current IP location',
+        title: 'Hosting Locations',
+        subtitle: 'Hosts per country of their current IP',
         kind: 'bar',
-        groupBy: 'location',
+        groupBy: 'country',
+      },
+      {
+        title: 'IP Change Status',
+        subtitle: 'Hosts by address changes',
+        kind: 'donut',
+        groupBy: 'ipChange',
       },
     ],
     table: {
-      title: 'Detailed Asset History',
-      subtitle: 'IP address changes for monitored domains',
-      searchPlaceholder: 'Search IPs…',
+      title: 'Tracked Domains',
+      subtitle: 'Current IP, network and location of each host – click a row for its IP history',
+      searchPlaceholder: 'Search domain…',
       columns: [
         alertId,
-        col('domain', 'Domain name', 'domain'),
-        col('ip', 'IP address', 'mono'),
-        col('location', 'Current location', 'text'),
-        col('detected', 'Last changed', 'date'),
+        { ...col('domain', 'Domain', 'domain'), subKey: 'summary' },
+        { ...col('ip', 'IP address', 'mono'), sortable: false },
+        { ...col('ipVersion', 'IP version', 'text'), sortable: false },
+        { ...col('asn', 'ASN', 'mono'), sortable: false },
+        { ...col('provider', 'Network', 'text'), sortable: false },
+        { ...col('location', 'Location', 'text'), sortable: false },
+        severity(),
+        status,
+        detected(),
         actions,
       ],
     },
@@ -754,47 +752,139 @@ export const moduleViews: Record<string, ModuleViewSpec> = {
   ...leakViews(),
 }
 
-function mailRecordViews(): Record<string, ModuleViewSpec> {
-  const make = (key: string, record: string, prefix: string): [string, ModuleViewSpec] => [
-    `mailshield/${key}`,
-    {
-      idPrefix: prefix,
+/**
+ * Email Security sub-pages (template: Email Spoofing / Mail Security / BIMI Records). The cells come from the
+ * scan evidence; a "check" cell is a pill coloured by the row's `<key>Tone` value. Clicking a row opens the
+ * DNS evidence cards under it (EmailSecurityDetails).
+ */
+function emailSecurityViews(): Record<string, ModuleViewSpec> {
+  const check = (key: string, header: string): ColumnSpec => ({
+    ...col(key, header, 'check'),
+    sortable: false,
+  })
+  const domain: ColumnSpec = { ...col('domain', 'Domain', 'domain'), subKey: 'summary' }
+  const statusChart = (title: string, subtitle: string) => ({
+    title,
+    subtitle,
+    kind: 'donut' as const,
+    groupBy: 'summary',
+  })
+  return {
+    'mailshield/email-spoofing': {
+      idPrefix: 'ES-SP',
       kpis: [
-        distinct('Monitored domains', 'domain', 'Email sending domains'),
-        where(`Valid ${record}`, 'recordState', 'Valid', 'emerald', 'Strict enforcement'),
-        where('Issues', 'recordState', 'Issues', 'amber', 'Needs tuning'),
-        where('Missing / invalid', 'recordState', 'Invalid', 'critical', 'Spoofing risk'),
+        total('Domains monitored', 'Verified domains checked'),
+        where('Spoofable', 'summary', 'Spoofable', 'critical', 'No DMARC enforcement'),
+        where('Spoof-protected', 'summary', 'Spoof-protected', 'emerald', 'DMARC and SPF enforce'),
+        where(
+          'Partial protection',
+          'summary',
+          'Partial protection',
+          'amber',
+          'DMARC or SPF needs work',
+        ),
       ],
       charts: [
-        {
-          title: `${record} Health`,
-          subtitle: 'Record state across sending domains',
-          kind: 'donut',
-          groupBy: 'recordState',
-        },
-        bySeverity(`${record} findings by severity`),
+        statusChart('Spoofing Status', 'Protection across monitored domains'),
+        timeline('Activity Timeline', 'Domains first checked per day'),
       ],
       table: {
-        title: `${record} Record Status`,
-        subtitle: 'Current published value, triage status and the value that should be published',
-        searchPlaceholder: 'Search records…',
+        title: 'Email Spoofing',
+        subtitle: 'SPF, DMARC and DKIM of your verified domains – click a row for the DNS evidence',
+        searchPlaceholder: 'Search domain…',
         columns: [
           alertId,
-          col('domain', 'Domain', 'domain'),
+          col('domain', 'Domain', 'domain'), // the verdict has its own column
+          { ...col('spoofStatus', 'Spoofing status', 'verdict'), sortable: false },
+          check('spf', 'SPF'),
+          check('dmarc', 'DMARC'),
+          check('dkim', 'DKIM'),
           severity(),
           status,
-          col('record', `${record} record`, 'record'),
+          detected(),
           actions,
         ],
       },
     },
-  ]
-  return Object.fromEntries([
-    make('spf', 'SPF', 'MS-SPF'),
-    make('dkim', 'DKIM', 'MS-DKIM'),
-    make('dmarc', 'DMARC', 'MS-DMARC'),
-    make('dmarc-reports', 'DMARC', 'MS-DR'),
-  ])
+    'mailshield/mail-security': {
+      idPrefix: 'ES-MS',
+      kpis: [
+        total('Domains monitored', 'Verified domains checked'),
+        where('TLS enforced', 'summary', 'TLS enforced', 'emerald', 'MTA-STS in enforce mode'),
+        where(
+          'Opportunistic TLS',
+          'summary',
+          'Opportunistic TLS',
+          'amber',
+          'Senders may fall back to plain text',
+        ),
+        where(
+          'Unencrypted delivery',
+          'summary',
+          'Unencrypted delivery',
+          'critical',
+          'STARTTLS not offered',
+        ),
+      ],
+      charts: [
+        statusChart('Transport Security', 'Inbound mail protection across domains'),
+        timeline('Activity Timeline', 'Domains first checked per day'),
+      ],
+      table: {
+        title: 'Mail Security',
+        subtitle: 'MX, MTA-STS, TLS-RPT and STARTTLS – click a row for the DNS evidence',
+        searchPlaceholder: 'Search domain…',
+        columns: [
+          alertId,
+          domain,
+          check('mx', 'MX'),
+          check('mtaSts', 'MTA-STS'),
+          check('tlsRpt', 'TLS-RPT'),
+          check('starttls', 'STARTTLS'),
+          { ...col('issue', 'Issue', 'text', true), sortable: false },
+          severity(),
+          status,
+          detected(),
+          actions,
+        ],
+      },
+    },
+    'mailshield/bimi-records': {
+      idPrefix: 'ES-BI',
+      kpis: [
+        total('Domains monitored', 'Verified domains checked'),
+        where(
+          'BIMI ready',
+          'summary',
+          'BIMI ready',
+          'emerald',
+          'Record, logo and certificate valid',
+        ),
+        where('Needs fixes', 'summary', 'Needs fixes', 'amber', 'Published with problems'),
+        where('Not published', 'summary', 'Not published', 'cyan', 'No BIMI record'),
+      ],
+      charts: [
+        statusChart('BIMI Status', 'Brand indicators across domains'),
+        timeline('Activity Timeline', 'Domains first checked per day'),
+      ],
+      table: {
+        title: 'BIMI Records',
+        subtitle: 'Brand logo records and mark certificates (information only)',
+        searchPlaceholder: 'Search domain…',
+        columns: [
+          alertId,
+          domain,
+          check('bimiVersion', 'BIMI version'),
+          { ...col('logo', 'Logo URL', 'mono', true), sortable: false },
+          { ...col('certificate', 'Certificate URL', 'mono', true), sortable: false },
+          severity(),
+          status,
+          detected(),
+          actions,
+        ],
+      },
+    },
+  }
 }
 
 function brandView(
@@ -936,28 +1026,51 @@ export const defaultModuleView: ModuleViewSpec = {
  * Layout for a sub-page. Table columns come from the API catalogue when present (labels, order and
  * visibility are managed by the Super Admin); the built-in layout is the fallback.
  */
+const END_KEYS = ['severity', 'status', 'detected', 'actions'] as const
+
+/**
+ * Every results table in the tool ends the same way: … | Severity | Status | Date detected | Actions.
+ * A table's own header wording is kept; a missing severity or date column is added.
+ */
+export function withStandardEnd(columns: ColumnSpec[]): ColumnSpec[] {
+  const own = (key: string) => columns.find((c) => c.key === key)
+  return [
+    ...columns.filter((c) => !(END_KEYS as readonly string[]).includes(c.key)),
+    own('severity') ?? severity(),
+    own('status') ?? status,
+    own('detected') ?? detected(),
+    own('actions') ?? actions,
+  ]
+}
+
 export function moduleView(
   moduleKey: string,
   subKey: string | undefined,
   apiColumns: ColumnDefinition[] | undefined,
 ): ModuleViewSpec {
-  const base = (subKey ? moduleViews[`${moduleKey}/${subKey}`] : undefined) ?? defaultModuleView
+  const layout = (subKey ? moduleViews[`${moduleKey}/${subKey}`] : undefined) ?? defaultModuleView
+  const base = {
+    ...layout,
+    table: { ...layout.table, columns: withStandardEnd(layout.table.columns) },
+  }
   if (!apiColumns || apiColumns.length === 0) return base
 
   return {
     ...base,
     table: {
       ...base.table,
-      columns: apiColumns.map((c) => ({
-        key: c.key,
-        header: c.header,
-        // Unknown kinds (newer API than frontend) fall back to plain text – never to raw HTML.
-        kind: isCellKind(c.kind) ? c.kind : 'text',
-        optional: c.isOptional,
-        sortable: c.isSortable,
-        // Presentation-only extras (second line under the value) stay with the built-in layout.
-        subKey: base.table.columns.find((b) => b.key === c.key)?.subKey,
-      })),
+      columns: withStandardEnd(
+        apiColumns.map((c) => ({
+          key: c.key,
+          header: c.header,
+          // Unknown kinds (newer API than frontend) fall back to plain text – never to raw HTML.
+          kind: isCellKind(c.kind) ? c.kind : 'text',
+          optional: c.isOptional,
+          sortable: c.isSortable,
+          // Presentation-only extras (second line under the value) stay with the built-in layout.
+          subKey: base.table.columns.find((b) => b.key === c.key)?.subKey,
+        })),
+      ),
     },
   }
 }

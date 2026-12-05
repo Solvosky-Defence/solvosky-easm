@@ -245,29 +245,29 @@ namespace SolvoSky.Easm.Infrastructure.Persistence.Migrations
                         },
                         new
                         {
-                            Id = new Guid("3d788de0-a4f3-8576-a938-42271c2ccd75"),
+                            Id = new Guid("037adcdb-75bf-8cde-8b9e-84aebc669ec2"),
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             DisplayOrder = 40,
+                            Header = "Issued by",
+                            IsOptional = true,
+                            IsSortable = true,
+                            IsVisible = true,
+                            Key = "issuedBy",
+                            Kind = "Text",
+                            SubModuleDefinitionId = new Guid("459fae20-c55f-849b-83af-f749753c0810"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("3d788de0-a4f3-8576-a938-42271c2ccd75"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            DisplayOrder = 50,
                             Header = "State",
                             IsOptional = true,
                             IsSortable = true,
                             IsVisible = true,
                             Key = "state",
                             Kind = "Muted",
-                            SubModuleDefinitionId = new Guid("459fae20-c55f-849b-83af-f749753c0810"),
-                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
-                        },
-                        new
-                        {
-                            Id = new Guid("6c30008f-417e-887b-8a93-02a9aa70457e"),
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            DisplayOrder = 50,
-                            Header = "Status",
-                            IsOptional = false,
-                            IsSortable = true,
-                            IsVisible = true,
-                            Key = "status",
-                            Kind = "Status",
                             SubModuleDefinitionId = new Guid("459fae20-c55f-849b-83af-f749753c0810"),
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
                         },
@@ -287,9 +287,23 @@ namespace SolvoSky.Easm.Infrastructure.Persistence.Migrations
                         },
                         new
                         {
-                            Id = new Guid("e1575b8c-526b-8893-a413-9f800a857160"),
+                            Id = new Guid("6c30008f-417e-887b-8a93-02a9aa70457e"),
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             DisplayOrder = 70,
+                            Header = "Status",
+                            IsOptional = false,
+                            IsSortable = true,
+                            IsVisible = true,
+                            Key = "status",
+                            Kind = "Status",
+                            SubModuleDefinitionId = new Guid("459fae20-c55f-849b-83af-f749753c0810"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("e1575b8c-526b-8893-a413-9f800a857160"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            DisplayOrder = 80,
                             Header = "Date detected",
                             IsOptional = true,
                             IsSortable = true,
@@ -303,7 +317,7 @@ namespace SolvoSky.Easm.Infrastructure.Persistence.Migrations
                         {
                             Id = new Guid("97877a43-232a-8bd8-a217-45dd2c2e6bfc"),
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            DisplayOrder = 80,
+                            DisplayOrder = 90,
                             Header = "Actions",
                             IsOptional = false,
                             IsSortable = false,
@@ -357,15 +371,43 @@ namespace SolvoSky.Easm.Infrastructure.Persistence.Migrations
                         },
                         new
                         {
-                            Id = new Guid("94885b12-77d0-8ffa-b999-198f0272238d"),
+                            Id = new Guid("4c9e7c1e-c044-8401-848a-66f823e1750b"),
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             DisplayOrder = 40,
-                            Header = "Remaining days",
+                            Header = "Registered date",
+                            IsOptional = true,
+                            IsSortable = true,
+                            IsVisible = true,
+                            Key = "registeredAt",
+                            Kind = "Date",
+                            SubModuleDefinitionId = new Guid("83e7f7a3-ca34-8e4a-bde1-41af099b165b"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("cfaae705-a7ff-85c4-b304-a14d58c5694a"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            DisplayOrder = 50,
+                            Header = "Location",
+                            IsOptional = true,
+                            IsSortable = false,
+                            IsVisible = true,
+                            Key = "location",
+                            Kind = "Muted",
+                            SubModuleDefinitionId = new Guid("83e7f7a3-ca34-8e4a-bde1-41af099b165b"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("ed00bbdc-bb59-86e7-bf55-0c0d6eedb524"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            DisplayOrder = 60,
+                            Header = "Expiry date",
                             IsOptional = false,
                             IsSortable = true,
                             IsVisible = true,
-                            Key = "remainingDays",
-                            Kind = "Days",
+                            Key = "expiresAt",
+                            Kind = "Expiry",
                             SubModuleDefinitionId = new Guid("83e7f7a3-ca34-8e4a-bde1-41af099b165b"),
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
                         },
@@ -373,13 +415,27 @@ namespace SolvoSky.Easm.Infrastructure.Persistence.Migrations
                         {
                             Id = new Guid("c0bb11b1-330a-83ff-a637-14ffe65c604e"),
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            DisplayOrder = 50,
+                            DisplayOrder = 70,
                             Header = "WHOIS privacy",
                             IsOptional = true,
                             IsSortable = true,
                             IsVisible = true,
                             Key = "privacy",
-                            Kind = "Muted",
+                            Kind = "Privacy",
+                            SubModuleDefinitionId = new Guid("83e7f7a3-ca34-8e4a-bde1-41af099b165b"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("5af8c692-8a22-89d4-9727-cdb8f93de2b0"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            DisplayOrder = 80,
+                            Header = "Severity",
+                            IsOptional = false,
+                            IsSortable = true,
+                            IsVisible = true,
+                            Key = "severity",
+                            Kind = "Severity",
                             SubModuleDefinitionId = new Guid("83e7f7a3-ca34-8e4a-bde1-41af099b165b"),
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
                         },
@@ -387,7 +443,7 @@ namespace SolvoSky.Easm.Infrastructure.Persistence.Migrations
                         {
                             Id = new Guid("b906292b-2293-8626-882a-c6aba2a6f734"),
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            DisplayOrder = 60,
+                            DisplayOrder = 90,
                             Header = "Status",
                             IsOptional = false,
                             IsSortable = true,
@@ -401,8 +457,8 @@ namespace SolvoSky.Easm.Infrastructure.Persistence.Migrations
                         {
                             Id = new Guid("e91becdf-9018-81f0-ac5a-b7cb9bd9266a"),
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            DisplayOrder = 70,
-                            Header = "Created at",
+                            DisplayOrder = 100,
+                            Header = "Date detected",
                             IsOptional = true,
                             IsSortable = true,
                             IsVisible = true,
@@ -415,7 +471,7 @@ namespace SolvoSky.Easm.Infrastructure.Persistence.Migrations
                         {
                             Id = new Guid("b77ebab0-93e4-800a-a8d1-77fbf6395d33"),
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            DisplayOrder = 80,
+                            DisplayOrder = 110,
                             Header = "Actions",
                             IsOptional = false,
                             IsSortable = false,
@@ -455,12 +511,26 @@ namespace SolvoSky.Easm.Infrastructure.Persistence.Migrations
                         },
                         new
                         {
-                            Id = new Guid("072b8651-a61a-808b-b284-0f3ca36fe5a6"),
+                            Id = new Guid("a19c4b82-6b34-8af0-9e09-43ce4ef0659a"),
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             DisplayOrder = 30,
+                            Header = "Domain",
+                            IsOptional = false,
+                            IsSortable = false,
+                            IsVisible = true,
+                            Key = "hosts",
+                            Kind = "Tags",
+                            SubModuleDefinitionId = new Guid("a625d9bf-ada2-8f1e-bcac-008c9feefaba"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("072b8651-a61a-808b-b284-0f3ca36fe5a6"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            DisplayOrder = 40,
                             Header = "Port",
                             IsOptional = false,
-                            IsSortable = true,
+                            IsSortable = false,
                             IsVisible = true,
                             Key = "port",
                             Kind = "MonoStrong",
@@ -471,10 +541,10 @@ namespace SolvoSky.Easm.Infrastructure.Persistence.Migrations
                         {
                             Id = new Guid("23eed213-6bda-85a6-a5d1-388007b52419"),
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            DisplayOrder = 40,
+                            DisplayOrder = 50,
                             Header = "Service",
                             IsOptional = false,
-                            IsSortable = true,
+                            IsSortable = false,
                             IsVisible = true,
                             Key = "service",
                             Kind = "Text",
@@ -485,10 +555,10 @@ namespace SolvoSky.Easm.Infrastructure.Persistence.Migrations
                         {
                             Id = new Guid("72242cf8-38b1-86af-8ef1-7361b758d4fb"),
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            DisplayOrder = 50,
+                            DisplayOrder = 60,
                             Header = "Protocol",
-                            IsOptional = true,
-                            IsSortable = true,
+                            IsOptional = false,
+                            IsSortable = false,
                             IsVisible = true,
                             Key = "protocol",
                             Kind = "Muted",
@@ -497,37 +567,9 @@ namespace SolvoSky.Easm.Infrastructure.Persistence.Migrations
                         },
                         new
                         {
-                            Id = new Guid("07ce5f9c-8e96-804e-8d00-e9d9caccd175"),
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            DisplayOrder = 60,
-                            Header = "Date detected",
-                            IsOptional = true,
-                            IsSortable = true,
-                            IsVisible = true,
-                            Key = "detected",
-                            Kind = "Date",
-                            SubModuleDefinitionId = new Guid("a625d9bf-ada2-8f1e-bcac-008c9feefaba"),
-                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
-                        },
-                        new
-                        {
-                            Id = new Guid("d2718de4-0593-8b34-877d-1e9487811110"),
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            DisplayOrder = 70,
-                            Header = "Status",
-                            IsOptional = false,
-                            IsSortable = true,
-                            IsVisible = true,
-                            Key = "status",
-                            Kind = "Status",
-                            SubModuleDefinitionId = new Guid("a625d9bf-ada2-8f1e-bcac-008c9feefaba"),
-                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
-                        },
-                        new
-                        {
                             Id = new Guid("2ccbcd80-a64f-8642-b1b3-57d8a3c82dc5"),
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            DisplayOrder = 80,
+                            DisplayOrder = 70,
                             Header = "Risk level",
                             IsOptional = false,
                             IsSortable = true,
@@ -539,9 +581,37 @@ namespace SolvoSky.Easm.Infrastructure.Persistence.Migrations
                         },
                         new
                         {
-                            Id = new Guid("1410024f-837b-8bff-a6ba-818c913c9f96"),
+                            Id = new Guid("d2718de4-0593-8b34-877d-1e9487811110"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            DisplayOrder = 80,
+                            Header = "Status",
+                            IsOptional = false,
+                            IsSortable = true,
+                            IsVisible = true,
+                            Key = "status",
+                            Kind = "Status",
+                            SubModuleDefinitionId = new Guid("a625d9bf-ada2-8f1e-bcac-008c9feefaba"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("07ce5f9c-8e96-804e-8d00-e9d9caccd175"),
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             DisplayOrder = 90,
+                            Header = "Date detected",
+                            IsOptional = true,
+                            IsSortable = true,
+                            IsVisible = true,
+                            Key = "detected",
+                            Kind = "Date",
+                            SubModuleDefinitionId = new Guid("a625d9bf-ada2-8f1e-bcac-008c9feefaba"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("1410024f-837b-8bff-a6ba-818c913c9f96"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            DisplayOrder = 100,
                             Header = "Actions",
                             IsOptional = false,
                             IsSortable = false,
@@ -623,29 +693,29 @@ namespace SolvoSky.Easm.Infrastructure.Persistence.Migrations
                         },
                         new
                         {
-                            Id = new Guid("c31da126-4a31-87da-bfa5-e6ada17cec4c"),
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            DisplayOrder = 60,
-                            Header = "Status",
-                            IsOptional = false,
-                            IsSortable = true,
-                            IsVisible = true,
-                            Key = "status",
-                            Kind = "Status",
-                            SubModuleDefinitionId = new Guid("91ca1803-5117-8a4b-8773-39d31b84bca6"),
-                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
-                        },
-                        new
-                        {
                             Id = new Guid("0f5b877e-9ac2-8a55-a705-64401ca543bf"),
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            DisplayOrder = 70,
+                            DisplayOrder = 60,
                             Header = "Severity",
                             IsOptional = false,
                             IsSortable = true,
                             IsVisible = true,
                             Key = "severity",
                             Kind = "Severity",
+                            SubModuleDefinitionId = new Guid("91ca1803-5117-8a4b-8773-39d31b84bca6"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("c31da126-4a31-87da-bfa5-e6ada17cec4c"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            DisplayOrder = 70,
+                            Header = "Status",
+                            IsOptional = false,
+                            IsSortable = true,
+                            IsVisible = true,
+                            Key = "status",
+                            Kind = "Status",
                             SubModuleDefinitionId = new Guid("91ca1803-5117-8a4b-8773-39d31b84bca6"),
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
                         },
@@ -712,7 +782,7 @@ namespace SolvoSky.Easm.Infrastructure.Persistence.Migrations
                             DisplayOrder = 30,
                             Header = "Header key",
                             IsOptional = false,
-                            IsSortable = true,
+                            IsSortable = false,
                             IsVisible = true,
                             Key = "header",
                             Kind = "Mono",
@@ -735,29 +805,29 @@ namespace SolvoSky.Easm.Infrastructure.Persistence.Migrations
                         },
                         new
                         {
-                            Id = new Guid("ff598d78-21d7-8a64-bcc3-ac60cefec38a"),
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            DisplayOrder = 50,
-                            Header = "Status",
-                            IsOptional = false,
-                            IsSortable = true,
-                            IsVisible = true,
-                            Key = "status",
-                            Kind = "Status",
-                            SubModuleDefinitionId = new Guid("b19cac77-2c8c-8f7c-bef1-e740e6c65a6d"),
-                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
-                        },
-                        new
-                        {
                             Id = new Guid("44cbfc2c-53b8-87da-87c5-ee6d0b3b9087"),
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            DisplayOrder = 60,
+                            DisplayOrder = 50,
                             Header = "Severity",
                             IsOptional = false,
                             IsSortable = true,
                             IsVisible = true,
                             Key = "severity",
                             Kind = "Severity",
+                            SubModuleDefinitionId = new Guid("b19cac77-2c8c-8f7c-bef1-e740e6c65a6d"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("ff598d78-21d7-8a64-bcc3-ac60cefec38a"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            DisplayOrder = 60,
+                            Header = "Status",
+                            IsOptional = false,
+                            IsSortable = true,
+                            IsVisible = true,
+                            Key = "status",
+                            Kind = "Status",
                             SubModuleDefinitionId = new Guid("b19cac77-2c8c-8f7c-bef1-e740e6c65a6d"),
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
                         },
@@ -819,12 +889,26 @@ namespace SolvoSky.Easm.Infrastructure.Persistence.Migrations
                         },
                         new
                         {
-                            Id = new Guid("c28b018e-3b16-8da4-bef7-584fbf98516d"),
+                            Id = new Guid("7b0c12f6-2b78-88e3-8a25-1fe0ef37392a"),
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             DisplayOrder = 30,
+                            Header = "SSL",
+                            IsOptional = false,
+                            IsSortable = false,
+                            IsVisible = true,
+                            Key = "ssl",
+                            Kind = "Ssl",
+                            SubModuleDefinitionId = new Guid("99b92ffa-a2bd-8a5f-9b43-8bf8dbb99dcc"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("c28b018e-3b16-8da4-bef7-584fbf98516d"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            DisplayOrder = 40,
                             Header = "Issuer",
                             IsOptional = false,
-                            IsSortable = true,
+                            IsSortable = false,
                             IsVisible = true,
                             Key = "issuer",
                             Kind = "Text",
@@ -835,10 +919,10 @@ namespace SolvoSky.Easm.Infrastructure.Persistence.Migrations
                         {
                             Id = new Guid("ad9679b9-4210-8b7b-8c62-32586adbeeab"),
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            DisplayOrder = 40,
+                            DisplayOrder = 50,
                             Header = "Expiration",
                             IsOptional = false,
-                            IsSortable = true,
+                            IsSortable = false,
                             IsVisible = true,
                             Key = "expiration",
                             Kind = "Date",
@@ -849,10 +933,10 @@ namespace SolvoSky.Easm.Infrastructure.Persistence.Migrations
                         {
                             Id = new Guid("abc24529-33bd-8ebd-9897-010784371a94"),
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            DisplayOrder = 50,
+                            DisplayOrder = 60,
                             Header = "Days left",
                             IsOptional = false,
-                            IsSortable = true,
+                            IsSortable = false,
                             IsVisible = true,
                             Key = "daysLeft",
                             Kind = "Days",
@@ -861,15 +945,15 @@ namespace SolvoSky.Easm.Infrastructure.Persistence.Migrations
                         },
                         new
                         {
-                            Id = new Guid("0272e57d-59e4-8902-aa60-ff234af61f41"),
+                            Id = new Guid("f340110c-4fd3-85f9-a3c4-8ea2127d08ef"),
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            DisplayOrder = 60,
-                            Header = "Grade",
+                            DisplayOrder = 70,
+                            Header = "Severity",
                             IsOptional = false,
                             IsSortable = true,
                             IsVisible = true,
-                            Key = "grade",
-                            Kind = "Grade",
+                            Key = "severity",
+                            Kind = "Severity",
                             SubModuleDefinitionId = new Guid("99b92ffa-a2bd-8a5f-9b43-8bf8dbb99dcc"),
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
                         },
@@ -877,7 +961,7 @@ namespace SolvoSky.Easm.Infrastructure.Persistence.Migrations
                         {
                             Id = new Guid("050066c1-d9d6-8f8d-9d47-bb1176f9bb9e"),
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            DisplayOrder = 70,
+                            DisplayOrder = 80,
                             Header = "Status",
                             IsOptional = false,
                             IsSortable = true,
@@ -889,9 +973,23 @@ namespace SolvoSky.Easm.Infrastructure.Persistence.Migrations
                         },
                         new
                         {
+                            Id = new Guid("dddb2dc9-8dd7-85bd-ba81-26d65defeda2"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            DisplayOrder = 90,
+                            Header = "Date detected",
+                            IsOptional = true,
+                            IsSortable = true,
+                            IsVisible = true,
+                            Key = "detected",
+                            Kind = "Date",
+                            SubModuleDefinitionId = new Guid("99b92ffa-a2bd-8a5f-9b43-8bf8dbb99dcc"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
                             Id = new Guid("9770228d-6020-87c3-bffd-2883d0437a0a"),
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            DisplayOrder = 80,
+                            DisplayOrder = 100,
                             Header = "Actions",
                             IsOptional = false,
                             IsSortable = false,
@@ -973,29 +1071,29 @@ namespace SolvoSky.Easm.Infrastructure.Persistence.Migrations
                         },
                         new
                         {
-                            Id = new Guid("b0fb4b26-7462-8d16-8c99-49c173e5cb23"),
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            DisplayOrder = 60,
-                            Header = "Status",
-                            IsOptional = false,
-                            IsSortable = true,
-                            IsVisible = true,
-                            Key = "status",
-                            Kind = "Status",
-                            SubModuleDefinitionId = new Guid("c097bcad-1083-8286-98ce-6302a2428e3d"),
-                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
-                        },
-                        new
-                        {
                             Id = new Guid("a24b025f-8688-8c74-9132-f83bae7c36e9"),
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            DisplayOrder = 70,
+                            DisplayOrder = 60,
                             Header = "Severity",
                             IsOptional = false,
                             IsSortable = true,
                             IsVisible = true,
                             Key = "severity",
                             Kind = "Severity",
+                            SubModuleDefinitionId = new Guid("c097bcad-1083-8286-98ce-6302a2428e3d"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("b0fb4b26-7462-8d16-8c99-49c173e5cb23"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            DisplayOrder = 70,
+                            Header = "Status",
+                            IsOptional = false,
+                            IsSortable = true,
+                            IsVisible = true,
+                            Key = "status",
+                            Kind = "Status",
                             SubModuleDefinitionId = new Guid("c097bcad-1083-8286-98ce-6302a2428e3d"),
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
                         },
@@ -1029,7 +1127,7 @@ namespace SolvoSky.Easm.Infrastructure.Persistence.Migrations
                         },
                         new
                         {
-                            Id = new Guid("342026b5-21ac-8229-b5f8-d808032dfa65"),
+                            Id = new Guid("7593aa2f-b3ee-8fc7-94f1-1b63faba547c"),
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             DisplayOrder = 10,
                             Header = "Alert ID",
@@ -1038,12 +1136,12 @@ namespace SolvoSky.Easm.Infrastructure.Persistence.Migrations
                             IsVisible = true,
                             Key = "id",
                             Kind = "Id",
-                            SubModuleDefinitionId = new Guid("6ef36710-e3a2-86ea-a627-53e9b18e7d55"),
+                            SubModuleDefinitionId = new Guid("7dadbe2b-9f9a-8752-9a92-e2e4f4ac53bc"),
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
                         },
                         new
                         {
-                            Id = new Guid("19c7114e-f0fa-8d35-beaf-ba4854a19a67"),
+                            Id = new Guid("f6debbb9-bf65-884f-b76d-878a044a17c7"),
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             DisplayOrder = 20,
                             Header = "Domain",
@@ -1052,427 +1150,399 @@ namespace SolvoSky.Easm.Infrastructure.Persistence.Migrations
                             IsVisible = true,
                             Key = "domain",
                             Kind = "Domain",
-                            SubModuleDefinitionId = new Guid("6ef36710-e3a2-86ea-a627-53e9b18e7d55"),
+                            SubModuleDefinitionId = new Guid("7dadbe2b-9f9a-8752-9a92-e2e4f4ac53bc"),
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
                         },
                         new
                         {
-                            Id = new Guid("0a490ec1-2d59-8aad-9b7a-396359183016"),
+                            Id = new Guid("fb76cc79-c00e-85e6-9b34-7f9e7c8953fc"),
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             DisplayOrder = 30,
-                            Header = "Severity",
+                            Header = "Spoofing status",
                             IsOptional = false,
-                            IsSortable = true,
+                            IsSortable = false,
                             IsVisible = true,
-                            Key = "severity",
-                            Kind = "Severity",
-                            SubModuleDefinitionId = new Guid("6ef36710-e3a2-86ea-a627-53e9b18e7d55"),
+                            Key = "spoofStatus",
+                            Kind = "Verdict",
+                            SubModuleDefinitionId = new Guid("7dadbe2b-9f9a-8752-9a92-e2e4f4ac53bc"),
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
                         },
                         new
                         {
-                            Id = new Guid("ecdcb2d9-84f8-8eeb-83c9-2797ae207f19"),
+                            Id = new Guid("3a819ae9-b6ed-875b-8104-981bd82ace0f"),
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             DisplayOrder = 40,
-                            Header = "Status",
+                            Header = "SPF",
                             IsOptional = false,
-                            IsSortable = true,
+                            IsSortable = false,
                             IsVisible = true,
-                            Key = "status",
-                            Kind = "Status",
-                            SubModuleDefinitionId = new Guid("6ef36710-e3a2-86ea-a627-53e9b18e7d55"),
+                            Key = "spf",
+                            Kind = "Check",
+                            SubModuleDefinitionId = new Guid("7dadbe2b-9f9a-8752-9a92-e2e4f4ac53bc"),
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
                         },
                         new
                         {
-                            Id = new Guid("0f67bbf5-1000-88b3-8f4f-5007b54a2e01"),
+                            Id = new Guid("b860c738-0fa3-8234-b116-9de088dd720d"),
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             DisplayOrder = 50,
-                            Header = "SPF record",
+                            Header = "DMARC",
                             IsOptional = false,
                             IsSortable = false,
                             IsVisible = true,
-                            Key = "record",
-                            Kind = "Record",
-                            SubModuleDefinitionId = new Guid("6ef36710-e3a2-86ea-a627-53e9b18e7d55"),
+                            Key = "dmarc",
+                            Kind = "Check",
+                            SubModuleDefinitionId = new Guid("7dadbe2b-9f9a-8752-9a92-e2e4f4ac53bc"),
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
                         },
                         new
                         {
-                            Id = new Guid("b154cd58-bbb4-8cba-b819-9c9b6d9be5fb"),
+                            Id = new Guid("780e90d6-42ab-88b8-b497-907179944da3"),
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             DisplayOrder = 60,
-                            Header = "Actions",
+                            Header = "DKIM",
                             IsOptional = false,
                             IsSortable = false,
                             IsVisible = true,
-                            Key = "actions",
-                            Kind = "Actions",
-                            SubModuleDefinitionId = new Guid("6ef36710-e3a2-86ea-a627-53e9b18e7d55"),
+                            Key = "dkim",
+                            Kind = "Check",
+                            SubModuleDefinitionId = new Guid("7dadbe2b-9f9a-8752-9a92-e2e4f4ac53bc"),
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
                         },
                         new
                         {
-                            Id = new Guid("61506af8-ec3c-8154-887c-6e7479e3b660"),
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            DisplayOrder = 10,
-                            Header = "Alert ID",
-                            IsOptional = false,
-                            IsSortable = true,
-                            IsVisible = true,
-                            Key = "id",
-                            Kind = "Id",
-                            SubModuleDefinitionId = new Guid("3ea859a0-4a20-808a-92af-10cf729abb6b"),
-                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
-                        },
-                        new
-                        {
-                            Id = new Guid("df657921-d061-871f-9c09-08e45a4cec1f"),
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            DisplayOrder = 20,
-                            Header = "Domain",
-                            IsOptional = false,
-                            IsSortable = true,
-                            IsVisible = true,
-                            Key = "domain",
-                            Kind = "Domain",
-                            SubModuleDefinitionId = new Guid("3ea859a0-4a20-808a-92af-10cf729abb6b"),
-                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
-                        },
-                        new
-                        {
-                            Id = new Guid("f320cc4a-a12d-810e-bc34-73fd97f21597"),
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            DisplayOrder = 30,
-                            Header = "Severity",
-                            IsOptional = false,
-                            IsSortable = true,
-                            IsVisible = true,
-                            Key = "severity",
-                            Kind = "Severity",
-                            SubModuleDefinitionId = new Guid("3ea859a0-4a20-808a-92af-10cf729abb6b"),
-                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
-                        },
-                        new
-                        {
-                            Id = new Guid("4660bb35-4f26-8eee-8796-e20e8d8cc457"),
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            DisplayOrder = 40,
-                            Header = "Status",
-                            IsOptional = false,
-                            IsSortable = true,
-                            IsVisible = true,
-                            Key = "status",
-                            Kind = "Status",
-                            SubModuleDefinitionId = new Guid("3ea859a0-4a20-808a-92af-10cf729abb6b"),
-                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
-                        },
-                        new
-                        {
-                            Id = new Guid("55d78145-9bd0-8dbb-96d4-6329adca67f8"),
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            DisplayOrder = 50,
-                            Header = "DKIM record",
-                            IsOptional = false,
-                            IsSortable = false,
-                            IsVisible = true,
-                            Key = "record",
-                            Kind = "Record",
-                            SubModuleDefinitionId = new Guid("3ea859a0-4a20-808a-92af-10cf729abb6b"),
-                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
-                        },
-                        new
-                        {
-                            Id = new Guid("0fc77db2-950d-8895-839f-a111b28c16a5"),
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            DisplayOrder = 60,
-                            Header = "Actions",
-                            IsOptional = false,
-                            IsSortable = false,
-                            IsVisible = true,
-                            Key = "actions",
-                            Kind = "Actions",
-                            SubModuleDefinitionId = new Guid("3ea859a0-4a20-808a-92af-10cf729abb6b"),
-                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
-                        },
-                        new
-                        {
-                            Id = new Guid("5f2ff54c-18f1-8828-8c33-c5fd4a8df9fe"),
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            DisplayOrder = 10,
-                            Header = "Alert ID",
-                            IsOptional = false,
-                            IsSortable = true,
-                            IsVisible = true,
-                            Key = "id",
-                            Kind = "Id",
-                            SubModuleDefinitionId = new Guid("1344ed1e-b4b0-8414-9d15-4a6199aa0b32"),
-                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
-                        },
-                        new
-                        {
-                            Id = new Guid("7a75fd39-e806-881b-b5b0-06e74444b971"),
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            DisplayOrder = 20,
-                            Header = "Domain",
-                            IsOptional = false,
-                            IsSortable = true,
-                            IsVisible = true,
-                            Key = "domain",
-                            Kind = "Domain",
-                            SubModuleDefinitionId = new Guid("1344ed1e-b4b0-8414-9d15-4a6199aa0b32"),
-                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
-                        },
-                        new
-                        {
-                            Id = new Guid("ec31f754-294f-890c-904f-92361610c336"),
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            DisplayOrder = 30,
-                            Header = "Severity",
-                            IsOptional = false,
-                            IsSortable = true,
-                            IsVisible = true,
-                            Key = "severity",
-                            Kind = "Severity",
-                            SubModuleDefinitionId = new Guid("1344ed1e-b4b0-8414-9d15-4a6199aa0b32"),
-                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
-                        },
-                        new
-                        {
-                            Id = new Guid("b1eab1d3-fd34-8f6d-a494-d820a51e75f4"),
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            DisplayOrder = 40,
-                            Header = "Status",
-                            IsOptional = false,
-                            IsSortable = true,
-                            IsVisible = true,
-                            Key = "status",
-                            Kind = "Status",
-                            SubModuleDefinitionId = new Guid("1344ed1e-b4b0-8414-9d15-4a6199aa0b32"),
-                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
-                        },
-                        new
-                        {
-                            Id = new Guid("d4137f07-d375-85b6-8bed-04222307d935"),
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            DisplayOrder = 50,
-                            Header = "DMARC record",
-                            IsOptional = false,
-                            IsSortable = false,
-                            IsVisible = true,
-                            Key = "record",
-                            Kind = "Record",
-                            SubModuleDefinitionId = new Guid("1344ed1e-b4b0-8414-9d15-4a6199aa0b32"),
-                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
-                        },
-                        new
-                        {
-                            Id = new Guid("2b503629-f2f7-8b2c-a4d2-8ba141e1e737"),
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            DisplayOrder = 60,
-                            Header = "Actions",
-                            IsOptional = false,
-                            IsSortable = false,
-                            IsVisible = true,
-                            Key = "actions",
-                            Kind = "Actions",
-                            SubModuleDefinitionId = new Guid("1344ed1e-b4b0-8414-9d15-4a6199aa0b32"),
-                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
-                        },
-                        new
-                        {
-                            Id = new Guid("aecb2412-a722-8d67-81c0-cd0f1ad1af55"),
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            DisplayOrder = 10,
-                            Header = "Alert ID",
-                            IsOptional = false,
-                            IsSortable = true,
-                            IsVisible = true,
-                            Key = "id",
-                            Kind = "Id",
-                            SubModuleDefinitionId = new Guid("eea1120a-8077-851e-9a5b-3ac94db527bf"),
-                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
-                        },
-                        new
-                        {
-                            Id = new Guid("fd338938-2c0e-8082-93eb-878f21f21c3c"),
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            DisplayOrder = 20,
-                            Header = "Domain",
-                            IsOptional = false,
-                            IsSortable = true,
-                            IsVisible = true,
-                            Key = "domain",
-                            Kind = "Domain",
-                            SubModuleDefinitionId = new Guid("eea1120a-8077-851e-9a5b-3ac94db527bf"),
-                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
-                        },
-                        new
-                        {
-                            Id = new Guid("02e11513-c12c-841b-8087-f2de0f88ed8b"),
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            DisplayOrder = 30,
-                            Header = "Severity",
-                            IsOptional = false,
-                            IsSortable = true,
-                            IsVisible = true,
-                            Key = "severity",
-                            Kind = "Severity",
-                            SubModuleDefinitionId = new Guid("eea1120a-8077-851e-9a5b-3ac94db527bf"),
-                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
-                        },
-                        new
-                        {
-                            Id = new Guid("a16e8f7a-3041-888f-a4b5-35f95d131395"),
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            DisplayOrder = 40,
-                            Header = "Status",
-                            IsOptional = false,
-                            IsSortable = true,
-                            IsVisible = true,
-                            Key = "status",
-                            Kind = "Status",
-                            SubModuleDefinitionId = new Guid("eea1120a-8077-851e-9a5b-3ac94db527bf"),
-                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
-                        },
-                        new
-                        {
-                            Id = new Guid("858ccc68-1941-8d70-8c15-8e429d925939"),
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            DisplayOrder = 50,
-                            Header = "DMARC record",
-                            IsOptional = false,
-                            IsSortable = false,
-                            IsVisible = true,
-                            Key = "record",
-                            Kind = "Record",
-                            SubModuleDefinitionId = new Guid("eea1120a-8077-851e-9a5b-3ac94db527bf"),
-                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
-                        },
-                        new
-                        {
-                            Id = new Guid("f268d10b-f550-824d-be2d-e5d00bae5e20"),
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            DisplayOrder = 60,
-                            Header = "Actions",
-                            IsOptional = false,
-                            IsSortable = false,
-                            IsVisible = true,
-                            Key = "actions",
-                            Kind = "Actions",
-                            SubModuleDefinitionId = new Guid("eea1120a-8077-851e-9a5b-3ac94db527bf"),
-                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
-                        },
-                        new
-                        {
-                            Id = new Guid("9fb3251c-04c3-8ac8-bab6-0c6350107c64"),
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            DisplayOrder = 10,
-                            Header = "Alert ID",
-                            IsOptional = false,
-                            IsSortable = true,
-                            IsVisible = true,
-                            Key = "id",
-                            Kind = "Id",
-                            SubModuleDefinitionId = new Guid("27a0cd77-218a-8e45-bad8-453d9f60d8aa"),
-                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
-                        },
-                        new
-                        {
-                            Id = new Guid("d392a637-3ae9-81a1-88f2-3ef65783a5d7"),
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            DisplayOrder = 20,
-                            Header = "Domain",
-                            IsOptional = false,
-                            IsSortable = true,
-                            IsVisible = true,
-                            Key = "domain",
-                            Kind = "Domain",
-                            SubModuleDefinitionId = new Guid("27a0cd77-218a-8e45-bad8-453d9f60d8aa"),
-                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
-                        },
-                        new
-                        {
-                            Id = new Guid("51f9be51-57fd-8b88-b390-682fea94aa39"),
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            DisplayOrder = 30,
-                            Header = "Mail server",
-                            IsOptional = false,
-                            IsSortable = true,
-                            IsVisible = true,
-                            Key = "server",
-                            Kind = "Mono",
-                            SubModuleDefinitionId = new Guid("27a0cd77-218a-8e45-bad8-453d9f60d8aa"),
-                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
-                        },
-                        new
-                        {
-                            Id = new Guid("af2e36b0-aa53-828c-9553-c22b5dc0f7aa"),
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            DisplayOrder = 40,
-                            Header = "Issue",
-                            IsOptional = false,
-                            IsSortable = true,
-                            IsVisible = true,
-                            Key = "issueType",
-                            Kind = "Text",
-                            SubModuleDefinitionId = new Guid("27a0cd77-218a-8e45-bad8-453d9f60d8aa"),
-                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
-                        },
-                        new
-                        {
-                            Id = new Guid("b5830bb5-ec4a-8777-9191-bf176fb1cbf6"),
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            DisplayOrder = 50,
-                            Header = "Status",
-                            IsOptional = false,
-                            IsSortable = true,
-                            IsVisible = true,
-                            Key = "status",
-                            Kind = "Status",
-                            SubModuleDefinitionId = new Guid("27a0cd77-218a-8e45-bad8-453d9f60d8aa"),
-                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
-                        },
-                        new
-                        {
-                            Id = new Guid("c572eb5f-bfb7-8eb0-aa13-dc2c84e49928"),
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            DisplayOrder = 60,
-                            Header = "Severity",
-                            IsOptional = false,
-                            IsSortable = true,
-                            IsVisible = true,
-                            Key = "severity",
-                            Kind = "Severity",
-                            SubModuleDefinitionId = new Guid("27a0cd77-218a-8e45-bad8-453d9f60d8aa"),
-                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
-                        },
-                        new
-                        {
-                            Id = new Guid("0cbbe157-53c5-8d57-9a12-d61d02d2c728"),
+                            Id = new Guid("8a25aaa7-e95f-8b3e-8e04-7623f5276cf4"),
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             DisplayOrder = 70,
+                            Header = "Severity",
+                            IsOptional = false,
+                            IsSortable = true,
+                            IsVisible = true,
+                            Key = "severity",
+                            Kind = "Severity",
+                            SubModuleDefinitionId = new Guid("7dadbe2b-9f9a-8752-9a92-e2e4f4ac53bc"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("67cec504-bdbb-8ee1-bdd0-c8b38f59e8d5"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            DisplayOrder = 80,
+                            Header = "Status",
+                            IsOptional = false,
+                            IsSortable = true,
+                            IsVisible = true,
+                            Key = "status",
+                            Kind = "Status",
+                            SubModuleDefinitionId = new Guid("7dadbe2b-9f9a-8752-9a92-e2e4f4ac53bc"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("6c2d14ac-c388-861a-ae26-1a6002d4022f"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            DisplayOrder = 90,
                             Header = "Date detected",
                             IsOptional = true,
                             IsSortable = true,
                             IsVisible = true,
                             Key = "detected",
                             Kind = "Date",
-                            SubModuleDefinitionId = new Guid("27a0cd77-218a-8e45-bad8-453d9f60d8aa"),
+                            SubModuleDefinitionId = new Guid("7dadbe2b-9f9a-8752-9a92-e2e4f4ac53bc"),
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
                         },
                         new
                         {
-                            Id = new Guid("0164750e-3528-8836-8b0c-8ff87f41e80e"),
+                            Id = new Guid("2ff6109a-34a5-8e53-accc-b3b05884e544"),
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            DisplayOrder = 80,
+                            DisplayOrder = 100,
                             Header = "Actions",
                             IsOptional = false,
                             IsSortable = false,
                             IsVisible = true,
                             Key = "actions",
                             Kind = "Actions",
-                            SubModuleDefinitionId = new Guid("27a0cd77-218a-8e45-bad8-453d9f60d8aa"),
+                            SubModuleDefinitionId = new Guid("7dadbe2b-9f9a-8752-9a92-e2e4f4ac53bc"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("c9b92239-e875-8560-951e-95f3fb1d2fc9"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            DisplayOrder = 10,
+                            Header = "Alert ID",
+                            IsOptional = false,
+                            IsSortable = true,
+                            IsVisible = true,
+                            Key = "id",
+                            Kind = "Id",
+                            SubModuleDefinitionId = new Guid("09b89598-4d59-8cf0-afff-512e8fec3265"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("338e9ee7-c885-8949-83e3-ee808d7e428b"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            DisplayOrder = 20,
+                            Header = "Domain",
+                            IsOptional = false,
+                            IsSortable = true,
+                            IsVisible = true,
+                            Key = "domain",
+                            Kind = "Domain",
+                            SubModuleDefinitionId = new Guid("09b89598-4d59-8cf0-afff-512e8fec3265"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("2e36b0e9-fa3e-8ddd-b5b9-cf544f425b19"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            DisplayOrder = 30,
+                            Header = "MX",
+                            IsOptional = false,
+                            IsSortable = false,
+                            IsVisible = true,
+                            Key = "mx",
+                            Kind = "Check",
+                            SubModuleDefinitionId = new Guid("09b89598-4d59-8cf0-afff-512e8fec3265"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("3ba2d6d0-8d6d-8605-bb82-e4af9d2ea529"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            DisplayOrder = 40,
+                            Header = "MTA-STS",
+                            IsOptional = false,
+                            IsSortable = false,
+                            IsVisible = true,
+                            Key = "mtaSts",
+                            Kind = "Check",
+                            SubModuleDefinitionId = new Guid("09b89598-4d59-8cf0-afff-512e8fec3265"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("fdc8ba0e-9c01-875d-968c-b95a38d597fc"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            DisplayOrder = 50,
+                            Header = "TLS-RPT",
+                            IsOptional = false,
+                            IsSortable = false,
+                            IsVisible = true,
+                            Key = "tlsRpt",
+                            Kind = "Check",
+                            SubModuleDefinitionId = new Guid("09b89598-4d59-8cf0-afff-512e8fec3265"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("f0c2dfff-730d-8544-8039-52ed3a527d60"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            DisplayOrder = 60,
+                            Header = "STARTTLS",
+                            IsOptional = false,
+                            IsSortable = false,
+                            IsVisible = true,
+                            Key = "starttls",
+                            Kind = "Check",
+                            SubModuleDefinitionId = new Guid("09b89598-4d59-8cf0-afff-512e8fec3265"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("e4f80cdb-9b42-8971-a262-ca48dad4211c"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            DisplayOrder = 70,
+                            Header = "Issue",
+                            IsOptional = true,
+                            IsSortable = false,
+                            IsVisible = true,
+                            Key = "issue",
+                            Kind = "Text",
+                            SubModuleDefinitionId = new Guid("09b89598-4d59-8cf0-afff-512e8fec3265"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("93037439-e91d-825c-9441-e08e12bfb62d"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            DisplayOrder = 80,
+                            Header = "Severity",
+                            IsOptional = false,
+                            IsSortable = true,
+                            IsVisible = true,
+                            Key = "severity",
+                            Kind = "Severity",
+                            SubModuleDefinitionId = new Guid("09b89598-4d59-8cf0-afff-512e8fec3265"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("9aaddaf1-bbcf-840f-9306-5d2d024b5e19"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            DisplayOrder = 90,
+                            Header = "Status",
+                            IsOptional = false,
+                            IsSortable = true,
+                            IsVisible = true,
+                            Key = "status",
+                            Kind = "Status",
+                            SubModuleDefinitionId = new Guid("09b89598-4d59-8cf0-afff-512e8fec3265"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("77603e22-8149-8e4f-ac35-0d8ce7eaf1d6"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            DisplayOrder = 100,
+                            Header = "Date detected",
+                            IsOptional = true,
+                            IsSortable = true,
+                            IsVisible = true,
+                            Key = "detected",
+                            Kind = "Date",
+                            SubModuleDefinitionId = new Guid("09b89598-4d59-8cf0-afff-512e8fec3265"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("ed0cb855-0513-85af-8cf7-147043f811eb"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            DisplayOrder = 110,
+                            Header = "Actions",
+                            IsOptional = false,
+                            IsSortable = false,
+                            IsVisible = true,
+                            Key = "actions",
+                            Kind = "Actions",
+                            SubModuleDefinitionId = new Guid("09b89598-4d59-8cf0-afff-512e8fec3265"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("2ecf97ee-67df-8d08-a37c-4940a0fce1bc"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            DisplayOrder = 10,
+                            Header = "Alert ID",
+                            IsOptional = false,
+                            IsSortable = true,
+                            IsVisible = true,
+                            Key = "id",
+                            Kind = "Id",
+                            SubModuleDefinitionId = new Guid("7ac2e1c6-016c-8aae-8d1a-47bfe5732856"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("06070dfc-d910-87ce-a4f7-fdad7a5f3c1d"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            DisplayOrder = 20,
+                            Header = "Domain",
+                            IsOptional = false,
+                            IsSortable = true,
+                            IsVisible = true,
+                            Key = "domain",
+                            Kind = "Domain",
+                            SubModuleDefinitionId = new Guid("7ac2e1c6-016c-8aae-8d1a-47bfe5732856"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("ca644fff-6a01-8f57-894c-af4ef322a35c"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            DisplayOrder = 30,
+                            Header = "BIMI version",
+                            IsOptional = false,
+                            IsSortable = false,
+                            IsVisible = true,
+                            Key = "bimiVersion",
+                            Kind = "Check",
+                            SubModuleDefinitionId = new Guid("7ac2e1c6-016c-8aae-8d1a-47bfe5732856"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("04efe2c7-72f5-8ad0-beea-de058d5610f8"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            DisplayOrder = 40,
+                            Header = "Logo",
+                            IsOptional = true,
+                            IsSortable = false,
+                            IsVisible = true,
+                            Key = "logo",
+                            Kind = "Mono",
+                            SubModuleDefinitionId = new Guid("7ac2e1c6-016c-8aae-8d1a-47bfe5732856"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("79b35223-72a1-8477-bb32-b3c325b161a0"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            DisplayOrder = 50,
+                            Header = "Certificate",
+                            IsOptional = true,
+                            IsSortable = false,
+                            IsVisible = true,
+                            Key = "certificate",
+                            Kind = "Mono",
+                            SubModuleDefinitionId = new Guid("7ac2e1c6-016c-8aae-8d1a-47bfe5732856"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("573bb14b-72cc-8fd1-b64d-d3895bd0f608"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            DisplayOrder = 60,
+                            Header = "Severity",
+                            IsOptional = false,
+                            IsSortable = true,
+                            IsVisible = true,
+                            Key = "severity",
+                            Kind = "Severity",
+                            SubModuleDefinitionId = new Guid("7ac2e1c6-016c-8aae-8d1a-47bfe5732856"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("4c812311-e265-8625-bf39-bda142601fcb"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            DisplayOrder = 70,
+                            Header = "Status",
+                            IsOptional = false,
+                            IsSortable = true,
+                            IsVisible = true,
+                            Key = "status",
+                            Kind = "Status",
+                            SubModuleDefinitionId = new Guid("7ac2e1c6-016c-8aae-8d1a-47bfe5732856"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("86e0e0fd-c1bc-868c-853d-e73e45185061"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            DisplayOrder = 80,
+                            Header = "Date detected",
+                            IsOptional = true,
+                            IsSortable = true,
+                            IsVisible = true,
+                            Key = "detected",
+                            Kind = "Date",
+                            SubModuleDefinitionId = new Guid("7ac2e1c6-016c-8aae-8d1a-47bfe5732856"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("6ebba2a4-723b-80b2-979e-01b916aaf7e8"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            DisplayOrder = 90,
+                            Header = "Actions",
+                            IsOptional = false,
+                            IsSortable = false,
+                            IsVisible = true,
+                            Key = "actions",
+                            Kind = "Actions",
+                            SubModuleDefinitionId = new Guid("7ac2e1c6-016c-8aae-8d1a-47bfe5732856"),
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
                         },
                         new
@@ -1524,7 +1594,7 @@ namespace SolvoSky.Easm.Infrastructure.Persistence.Migrations
                             DisplayOrder = 40,
                             Header = "Category",
                             IsOptional = false,
-                            IsSortable = true,
+                            IsSortable = false,
                             IsVisible = true,
                             Key = "category",
                             Kind = "Muted",
@@ -1533,10 +1603,24 @@ namespace SolvoSky.Easm.Infrastructure.Persistence.Migrations
                         },
                         new
                         {
-                            Id = new Guid("de76a3f3-b6a9-828c-a7fe-27395edd2f2c"),
+                            Id = new Guid("251d234f-c02a-860b-9192-52298ffc965c"),
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             DisplayOrder = 50,
-                            Header = "Risk",
+                            Header = "Version status",
+                            IsOptional = true,
+                            IsSortable = false,
+                            IsVisible = true,
+                            Key = "versionState",
+                            Kind = "Check",
+                            SubModuleDefinitionId = new Guid("1dd45210-e77d-835c-ab62-ad85b58d7292"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("de76a3f3-b6a9-828c-a7fe-27395edd2f2c"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            DisplayOrder = 60,
+                            Header = "Severity",
                             IsOptional = false,
                             IsSortable = true,
                             IsVisible = true,
@@ -1549,7 +1633,7 @@ namespace SolvoSky.Easm.Infrastructure.Persistence.Migrations
                         {
                             Id = new Guid("5e8fdf8d-a876-8387-8d44-bd182f4f858b"),
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            DisplayOrder = 60,
+                            DisplayOrder = 70,
                             Header = "Status",
                             IsOptional = false,
                             IsSortable = true,
@@ -1561,9 +1645,23 @@ namespace SolvoSky.Easm.Infrastructure.Persistence.Migrations
                         },
                         new
                         {
+                            Id = new Guid("d0c3510e-3e9f-80f3-8a79-9fa27da6aecf"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            DisplayOrder = 80,
+                            Header = "Date detected",
+                            IsOptional = true,
+                            IsSortable = true,
+                            IsVisible = true,
+                            Key = "detected",
+                            Kind = "Date",
+                            SubModuleDefinitionId = new Guid("1dd45210-e77d-835c-ab62-ad85b58d7292"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
                             Id = new Guid("8de3e355-730c-89dc-9472-16ceeaa8c949"),
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            DisplayOrder = 70,
+                            DisplayOrder = 90,
                             Header = "Actions",
                             IsOptional = false,
                             IsSortable = false,
@@ -1592,7 +1690,7 @@ namespace SolvoSky.Easm.Infrastructure.Persistence.Migrations
                             Id = new Guid("adb127d5-cd68-8cbe-9a2a-9d75b757f37a"),
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             DisplayOrder = 20,
-                            Header = "Domain name",
+                            Header = "Domain",
                             IsOptional = false,
                             IsSortable = true,
                             IsVisible = true,
@@ -1608,7 +1706,7 @@ namespace SolvoSky.Easm.Infrastructure.Persistence.Migrations
                             DisplayOrder = 30,
                             Header = "IP address",
                             IsOptional = false,
-                            IsSortable = true,
+                            IsSortable = false,
                             IsVisible = true,
                             Key = "ip",
                             Kind = "Mono",
@@ -1617,12 +1715,54 @@ namespace SolvoSky.Easm.Infrastructure.Persistence.Migrations
                         },
                         new
                         {
-                            Id = new Guid("1dd530d6-a070-8b78-b9b7-aea932fd292a"),
+                            Id = new Guid("ae7a7554-1da3-8197-a959-7252085aee94"),
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             DisplayOrder = 40,
-                            Header = "Current location",
+                            Header = "IP version",
                             IsOptional = false,
-                            IsSortable = true,
+                            IsSortable = false,
+                            IsVisible = true,
+                            Key = "ipVersion",
+                            Kind = "Text",
+                            SubModuleDefinitionId = new Guid("33ff29bf-3953-8df4-83ff-6fdf7f9c8aa7"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("1a45aed5-544c-8b56-a2dd-2f8927cb764c"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            DisplayOrder = 50,
+                            Header = "ASN",
+                            IsOptional = false,
+                            IsSortable = false,
+                            IsVisible = true,
+                            Key = "asn",
+                            Kind = "Mono",
+                            SubModuleDefinitionId = new Guid("33ff29bf-3953-8df4-83ff-6fdf7f9c8aa7"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("89e2939c-301e-86a1-8c8d-914f67194d20"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            DisplayOrder = 60,
+                            Header = "Network",
+                            IsOptional = false,
+                            IsSortable = false,
+                            IsVisible = true,
+                            Key = "provider",
+                            Kind = "Text",
+                            SubModuleDefinitionId = new Guid("33ff29bf-3953-8df4-83ff-6fdf7f9c8aa7"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("1dd530d6-a070-8b78-b9b7-aea932fd292a"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            DisplayOrder = 70,
+                            Header = "Location",
+                            IsOptional = false,
+                            IsSortable = false,
                             IsVisible = true,
                             Key = "location",
                             Kind = "Text",
@@ -1631,11 +1771,39 @@ namespace SolvoSky.Easm.Infrastructure.Persistence.Migrations
                         },
                         new
                         {
+                            Id = new Guid("2bf083e7-f951-8391-a351-da76a485a391"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            DisplayOrder = 80,
+                            Header = "Severity",
+                            IsOptional = false,
+                            IsSortable = true,
+                            IsVisible = true,
+                            Key = "severity",
+                            Kind = "Severity",
+                            SubModuleDefinitionId = new Guid("33ff29bf-3953-8df4-83ff-6fdf7f9c8aa7"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("f64ed465-32a4-8654-b368-1ab001f5d32c"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            DisplayOrder = 90,
+                            Header = "Status",
+                            IsOptional = false,
+                            IsSortable = true,
+                            IsVisible = true,
+                            Key = "status",
+                            Kind = "Status",
+                            SubModuleDefinitionId = new Guid("33ff29bf-3953-8df4-83ff-6fdf7f9c8aa7"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
                             Id = new Guid("32032ad9-c026-8710-b0f4-638ee1e6b916"),
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            DisplayOrder = 50,
-                            Header = "Last changed",
-                            IsOptional = false,
+                            DisplayOrder = 100,
+                            Header = "Date detected",
+                            IsOptional = true,
                             IsSortable = true,
                             IsVisible = true,
                             Key = "detected",
@@ -1647,7 +1815,7 @@ namespace SolvoSky.Easm.Infrastructure.Persistence.Migrations
                         {
                             Id = new Guid("e69acebc-389f-8529-a377-643c7be4b4e4"),
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            DisplayOrder = 60,
+                            DisplayOrder = 110,
                             Header = "Actions",
                             IsOptional = false,
                             IsSortable = false,
@@ -2051,15 +2219,15 @@ namespace SolvoSky.Easm.Infrastructure.Persistence.Migrations
                         },
                         new
                         {
-                            Id = new Guid("59840755-5bfd-82ab-9393-c8bdf24daffc"),
+                            Id = new Guid("77e00f88-189a-88b1-9dee-a522caecd394"),
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             DisplayOrder = 40,
-                            Header = "Status",
-                            IsOptional = false,
+                            Header = "Country",
+                            IsOptional = true,
                             IsSortable = true,
                             IsVisible = true,
-                            Key = "status",
-                            Kind = "Status",
+                            Key = "country",
+                            Kind = "Text",
                             SubModuleDefinitionId = new Guid("ea5bc4cb-7e43-8a5a-b529-e7b7a7e026e4"),
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
                         },
@@ -2079,15 +2247,29 @@ namespace SolvoSky.Easm.Infrastructure.Persistence.Migrations
                         },
                         new
                         {
-                            Id = new Guid("77e00f88-189a-88b1-9dee-a522caecd394"),
+                            Id = new Guid("59840755-5bfd-82ab-9393-c8bdf24daffc"),
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             DisplayOrder = 60,
-                            Header = "Country",
+                            Header = "Status",
+                            IsOptional = false,
+                            IsSortable = true,
+                            IsVisible = true,
+                            Key = "status",
+                            Kind = "Status",
+                            SubModuleDefinitionId = new Guid("ea5bc4cb-7e43-8a5a-b529-e7b7a7e026e4"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("1956e551-8ad3-8e48-afac-bb728a7c5e6e"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            DisplayOrder = 70,
+                            Header = "Date detected",
                             IsOptional = true,
                             IsSortable = true,
                             IsVisible = true,
-                            Key = "country",
-                            Kind = "Text",
+                            Key = "detected",
+                            Kind = "Date",
                             SubModuleDefinitionId = new Guid("ea5bc4cb-7e43-8a5a-b529-e7b7a7e026e4"),
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
                         },
@@ -2095,7 +2277,7 @@ namespace SolvoSky.Easm.Infrastructure.Persistence.Migrations
                         {
                             Id = new Guid("e6d0ddf9-2d3d-80d7-9358-6a8d7aae7c9e"),
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            DisplayOrder = 70,
+                            DisplayOrder = 80,
                             Header = "Actions",
                             IsOptional = false,
                             IsSortable = false,
@@ -2149,23 +2331,9 @@ namespace SolvoSky.Easm.Infrastructure.Persistence.Migrations
                         },
                         new
                         {
-                            Id = new Guid("4662d03c-60b6-8784-8150-4faf8133653f"),
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            DisplayOrder = 40,
-                            Header = "Status",
-                            IsOptional = false,
-                            IsSortable = true,
-                            IsVisible = true,
-                            Key = "status",
-                            Kind = "Status",
-                            SubModuleDefinitionId = new Guid("48f544d1-a85b-866e-adf9-ea7320722ddf"),
-                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
-                        },
-                        new
-                        {
                             Id = new Guid("a8a4357c-4749-8e08-a503-1064660ad0ba"),
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            DisplayOrder = 50,
+                            DisplayOrder = 40,
                             Header = "Blacklists",
                             IsOptional = false,
                             IsSortable = true,
@@ -2179,7 +2347,7 @@ namespace SolvoSky.Easm.Infrastructure.Persistence.Migrations
                         {
                             Id = new Guid("51f47f11-6ba3-8bd3-bf2d-843654db8d98"),
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            DisplayOrder = 60,
+                            DisplayOrder = 50,
                             Header = "SSL status",
                             IsOptional = false,
                             IsSortable = true,
@@ -2191,9 +2359,51 @@ namespace SolvoSky.Easm.Infrastructure.Persistence.Migrations
                         },
                         new
                         {
-                            Id = new Guid("0dd67ed4-6cd0-8a12-9593-82fca644240f"),
+                            Id = new Guid("bfc1fcc4-40af-8c2c-a3e7-400bd707c3d9"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            DisplayOrder = 60,
+                            Header = "Severity",
+                            IsOptional = false,
+                            IsSortable = true,
+                            IsVisible = true,
+                            Key = "severity",
+                            Kind = "Severity",
+                            SubModuleDefinitionId = new Guid("48f544d1-a85b-866e-adf9-ea7320722ddf"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("4662d03c-60b6-8784-8150-4faf8133653f"),
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             DisplayOrder = 70,
+                            Header = "Status",
+                            IsOptional = false,
+                            IsSortable = true,
+                            IsVisible = true,
+                            Key = "status",
+                            Kind = "Status",
+                            SubModuleDefinitionId = new Guid("48f544d1-a85b-866e-adf9-ea7320722ddf"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("5ab0ead1-9a6b-8efd-8ac2-0251e764405b"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            DisplayOrder = 80,
+                            Header = "Date detected",
+                            IsOptional = true,
+                            IsSortable = true,
+                            IsVisible = true,
+                            Key = "detected",
+                            Kind = "Date",
+                            SubModuleDefinitionId = new Guid("48f544d1-a85b-866e-adf9-ea7320722ddf"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("0dd67ed4-6cd0-8a12-9593-82fca644240f"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            DisplayOrder = 90,
                             Header = "Actions",
                             IsOptional = false,
                             IsSortable = false,
@@ -3143,23 +3353,9 @@ namespace SolvoSky.Easm.Infrastructure.Persistence.Migrations
                         },
                         new
                         {
-                            Id = new Guid("c1510131-d597-8452-99e3-19f04694aac9"),
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            DisplayOrder = 60,
-                            Header = "Status",
-                            IsOptional = false,
-                            IsSortable = true,
-                            IsVisible = true,
-                            Key = "status",
-                            Kind = "Status",
-                            SubModuleDefinitionId = new Guid("bc4d89a7-64f6-8169-8beb-ebdd9fa60a03"),
-                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
-                        },
-                        new
-                        {
                             Id = new Guid("8e6b2754-072b-87fa-b0bc-d15e64f6965c"),
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            DisplayOrder = 70,
+                            DisplayOrder = 60,
                             Header = "Risk level",
                             IsOptional = false,
                             IsSortable = true,
@@ -3171,9 +3367,37 @@ namespace SolvoSky.Easm.Infrastructure.Persistence.Migrations
                         },
                         new
                         {
-                            Id = new Guid("e8d9ee5c-bf9c-8ba9-9697-bc00c3b4a73b"),
+                            Id = new Guid("c1510131-d597-8452-99e3-19f04694aac9"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            DisplayOrder = 70,
+                            Header = "Status",
+                            IsOptional = false,
+                            IsSortable = true,
+                            IsVisible = true,
+                            Key = "status",
+                            Kind = "Status",
+                            SubModuleDefinitionId = new Guid("bc4d89a7-64f6-8169-8beb-ebdd9fa60a03"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("73b9e8f5-0f5c-83c0-8b06-1f663b3664bc"),
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             DisplayOrder = 80,
+                            Header = "Date detected",
+                            IsOptional = true,
+                            IsSortable = true,
+                            IsVisible = true,
+                            Key = "detected",
+                            Kind = "Date",
+                            SubModuleDefinitionId = new Guid("bc4d89a7-64f6-8169-8beb-ebdd9fa60a03"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("e8d9ee5c-bf9c-8ba9-9697-bc00c3b4a73b"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            DisplayOrder = 90,
                             Header = "Actions",
                             IsOptional = false,
                             IsSortable = false,
@@ -3241,15 +3465,15 @@ namespace SolvoSky.Easm.Infrastructure.Persistence.Migrations
                         },
                         new
                         {
-                            Id = new Guid("76d179d7-2c93-865f-a741-2e46c31dfd15"),
+                            Id = new Guid("0d1db8f7-44d5-8791-9621-4416ebb9cd6b"),
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             DisplayOrder = 50,
-                            Header = "Date detected",
-                            IsOptional = true,
+                            Header = "Risk level",
+                            IsOptional = false,
                             IsSortable = true,
                             IsVisible = true,
-                            Key = "detected",
-                            Kind = "Date",
+                            Key = "severity",
+                            Kind = "Severity",
                             SubModuleDefinitionId = new Guid("0f6763ac-9bf0-8f47-a3de-c5addd14ae90"),
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
                         },
@@ -3269,15 +3493,15 @@ namespace SolvoSky.Easm.Infrastructure.Persistence.Migrations
                         },
                         new
                         {
-                            Id = new Guid("0d1db8f7-44d5-8791-9621-4416ebb9cd6b"),
+                            Id = new Guid("76d179d7-2c93-865f-a741-2e46c31dfd15"),
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             DisplayOrder = 70,
-                            Header = "Risk level",
-                            IsOptional = false,
+                            Header = "Date detected",
+                            IsOptional = true,
                             IsSortable = true,
                             IsVisible = true,
-                            Key = "severity",
-                            Kind = "Severity",
+                            Key = "detected",
+                            Kind = "Date",
                             SubModuleDefinitionId = new Guid("0f6763ac-9bf0-8f47-a3de-c5addd14ae90"),
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
                         },
@@ -3353,15 +3577,15 @@ namespace SolvoSky.Easm.Infrastructure.Persistence.Migrations
                         },
                         new
                         {
-                            Id = new Guid("ef1af274-c3de-8c59-8456-22821f2475a2"),
+                            Id = new Guid("f1801f49-1541-8b55-856b-e0da04c845fa"),
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             DisplayOrder = 50,
-                            Header = "Date detected",
-                            IsOptional = true,
+                            Header = "Risk level",
+                            IsOptional = false,
                             IsSortable = true,
                             IsVisible = true,
-                            Key = "detected",
-                            Kind = "Date",
+                            Key = "severity",
+                            Kind = "Severity",
                             SubModuleDefinitionId = new Guid("cc1198f0-44cb-8c3d-be51-42b9e2768453"),
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
                         },
@@ -3381,15 +3605,15 @@ namespace SolvoSky.Easm.Infrastructure.Persistence.Migrations
                         },
                         new
                         {
-                            Id = new Guid("f1801f49-1541-8b55-856b-e0da04c845fa"),
+                            Id = new Guid("ef1af274-c3de-8c59-8456-22821f2475a2"),
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             DisplayOrder = 70,
-                            Header = "Risk level",
-                            IsOptional = false,
+                            Header = "Date detected",
+                            IsOptional = true,
                             IsSortable = true,
                             IsVisible = true,
-                            Key = "severity",
-                            Kind = "Severity",
+                            Key = "detected",
+                            Kind = "Date",
                             SubModuleDefinitionId = new Guid("cc1198f0-44cb-8c3d-be51-42b9e2768453"),
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
                         },
@@ -3465,15 +3689,15 @@ namespace SolvoSky.Easm.Infrastructure.Persistence.Migrations
                         },
                         new
                         {
-                            Id = new Guid("559c83bf-5117-8308-aa71-565ed3e4ac06"),
+                            Id = new Guid("759fe244-d6a7-8fc6-affd-5087731f0d9a"),
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             DisplayOrder = 50,
-                            Header = "Date detected",
-                            IsOptional = true,
+                            Header = "Risk level",
+                            IsOptional = false,
                             IsSortable = true,
                             IsVisible = true,
-                            Key = "detected",
-                            Kind = "Date",
+                            Key = "severity",
+                            Kind = "Severity",
                             SubModuleDefinitionId = new Guid("01521481-dc36-83f7-a78f-1842f10df767"),
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
                         },
@@ -3493,15 +3717,15 @@ namespace SolvoSky.Easm.Infrastructure.Persistence.Migrations
                         },
                         new
                         {
-                            Id = new Guid("759fe244-d6a7-8fc6-affd-5087731f0d9a"),
+                            Id = new Guid("559c83bf-5117-8308-aa71-565ed3e4ac06"),
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             DisplayOrder = 70,
-                            Header = "Risk level",
-                            IsOptional = false,
+                            Header = "Date detected",
+                            IsOptional = true,
                             IsSortable = true,
                             IsVisible = true,
-                            Key = "severity",
-                            Kind = "Severity",
+                            Key = "detected",
+                            Kind = "Date",
                             SubModuleDefinitionId = new Guid("01521481-dc36-83f7-a78f-1842f10df767"),
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
                         },
@@ -3876,10 +4100,10 @@ namespace SolvoSky.Easm.Infrastructure.Persistence.Migrations
                             Id = new Guid("71ba5edd-5e98-8a79-bcd2-3f60cd1067ad"),
                             Code = "mailshield",
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            Description = "Email authentication and mail server health.",
+                            Description = "Email spoofing protection, mail transport security and BIMI brand records.",
                             DisplayOrder = 30,
                             IconKey = "mailshield",
-                            Name = "MailShield",
+                            Name = "Email Security",
                             RouteKey = "mailshield",
                             Status = "Active",
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
@@ -4030,6 +4254,9 @@ namespace SolvoSky.Easm.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id")
                         .HasName("pk_permissions");
+
+                    b.HasAlternateKey("Code")
+                        .HasName("ak_permissions_code");
 
                     b.HasIndex("Code")
                         .IsUnique()
@@ -4347,6 +4574,433 @@ namespace SolvoSky.Easm.Infrastructure.Persistence.Migrations
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             Value = "true",
                             ValueType = "Boolean"
+                        },
+                        new
+                        {
+                            Id = new Guid("dab5adfa-e8df-806f-8fd2-2dff605726eb"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Description = "Platform kill switch: false stops every scan at once (queued scans are skipped, running scans stop at the next target).",
+                            Key = "scanning.enabled",
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Value = "true",
+                            ValueType = "Boolean"
+                        },
+                        new
+                        {
+                            Id = new Guid("d88200fb-f530-8537-a494-23261cc625c8"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Description = "Manual scans allowed per organisation and module per day (1-100).",
+                            Key = "scanning.daily-manual-limit",
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Value = "10",
+                            ValueType = "Integer"
+                        });
+                });
+
+            modelBuilder.Entity("SolvoSky.Easm.Domain.Catalog.RolePermission", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("PermissionCode")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("permission_code");
+
+                    b.Property<string>("Role")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("role");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_role_permissions");
+
+                    b.HasIndex("PermissionCode")
+                        .HasDatabaseName("ix_role_permissions_permission_code");
+
+                    b.HasIndex("Role", "PermissionCode")
+                        .IsUnique()
+                        .HasDatabaseName("ux_role_permissions_role_permission");
+
+                    b.ToTable("role_permissions", "catalog");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = new Guid("9b80d0e3-b4db-8f07-a78f-0f2263be6e01"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            PermissionCode = "admin.panel.access",
+                            Role = "SuperAdmin",
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("df8f5d70-0bb6-8a81-973c-0f69586ca401"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            PermissionCode = "platform.activity.view",
+                            Role = "SuperAdmin",
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("e357497c-f39c-83c2-baf2-2c747811dddb"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            PermissionCode = "platform.settings.manage",
+                            Role = "SuperAdmin",
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("92217570-badb-8e6c-879b-a56a6869a65d"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            PermissionCode = "organizations.manage",
+                            Role = "SuperAdmin",
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("d74e30b9-20be-80c6-9ffb-0af643a9ad2a"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            PermissionCode = "organizations.switch",
+                            Role = "SuperAdmin",
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("3cc3a62b-1ad9-8d8e-a303-dfe509727ac6"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            PermissionCode = "subscriptions.manage",
+                            Role = "SuperAdmin",
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("f686bd21-0e5c-82de-9803-3242907b83c3"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            PermissionCode = "users.org-admin.create",
+                            Role = "SuperAdmin",
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("5e34bc91-a03e-8697-86f6-399576a8566e"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            PermissionCode = "users.analyst.create",
+                            Role = "SuperAdmin",
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("524ae60e-b288-8e6e-9628-73d70434a2cc"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            PermissionCode = "users.manage",
+                            Role = "SuperAdmin",
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("ea89e0aa-8184-83b6-a707-f68a73fba088"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            PermissionCode = "watchlist.view",
+                            Role = "SuperAdmin",
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("4b5467b3-5004-855c-b28c-74084379e6c4"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            PermissionCode = "watchlist.manage",
+                            Role = "SuperAdmin",
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("b13a4d02-32e6-8715-b480-ff89dec42306"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            PermissionCode = "identifiers.verify",
+                            Role = "SuperAdmin",
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("ec89563d-5d2d-8dfe-bde0-21f721134479"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            PermissionCode = "scans.start",
+                            Role = "SuperAdmin",
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("ff4b9e89-ec55-8044-84ef-090a12a2a3ec"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            PermissionCode = "findings.view",
+                            Role = "SuperAdmin",
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("cab691ab-7da0-8e65-9896-5e9efcecefcb"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            PermissionCode = "findings.status.change",
+                            Role = "SuperAdmin",
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("7ad1a818-b3b3-8486-b2d9-2bbef38b5866"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            PermissionCode = "findings.comment",
+                            Role = "SuperAdmin",
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("79c91d6c-c13f-8261-90c9-87c864927bcd"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            PermissionCode = "findings.assign",
+                            Role = "SuperAdmin",
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("489fd344-7ccf-803c-9f9c-ae8b889f2265"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            PermissionCode = "findings.sensitive.reveal",
+                            Role = "SuperAdmin",
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("7d87e082-7807-8a43-aca1-9e2ecc9c744b"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            PermissionCode = "takedowns.create",
+                            Role = "SuperAdmin",
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("54247ccf-e7fa-8a36-b147-00fb96ab71e0"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            PermissionCode = "poa.upload",
+                            Role = "SuperAdmin",
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("b8d9c0ae-9b83-85bd-a869-8e1124055a85"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            PermissionCode = "reports.generate",
+                            Role = "SuperAdmin",
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("e1484f45-165f-80c3-9cfa-13cdbdc3ffca"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            PermissionCode = "audit.view",
+                            Role = "SuperAdmin",
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("9d679258-0ef0-8c71-b3a1-497ea867a163"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            PermissionCode = "settings.organization.manage",
+                            Role = "SuperAdmin",
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("b007cf35-6726-88e2-9600-3c83c736b90c"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            PermissionCode = "users.analyst.create",
+                            Role = "OrgAdmin",
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("986451c1-cbe7-8da3-818b-72fd28f1bea9"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            PermissionCode = "users.manage",
+                            Role = "OrgAdmin",
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("70c5c6b2-6a4c-82a1-86f0-515f5314c8ef"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            PermissionCode = "watchlist.view",
+                            Role = "OrgAdmin",
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("a4906002-cd27-8446-8db8-4ecb3a058dec"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            PermissionCode = "findings.view",
+                            Role = "OrgAdmin",
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("ebf892c1-f857-8cbc-b50a-10f7edb70e76"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            PermissionCode = "findings.status.change",
+                            Role = "OrgAdmin",
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("cc81a2a1-df51-88ce-a89d-ff31cd5585ae"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            PermissionCode = "findings.comment",
+                            Role = "OrgAdmin",
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("768839a3-8359-848c-97ec-78ab9aecf68d"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            PermissionCode = "findings.assign",
+                            Role = "OrgAdmin",
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("65eadb7f-6754-83f6-987c-8fd3e739624a"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            PermissionCode = "findings.sensitive.reveal",
+                            Role = "OrgAdmin",
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("6585cf30-ee6f-8943-b264-a4af640128e6"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            PermissionCode = "takedowns.create",
+                            Role = "OrgAdmin",
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("12a040bf-10ce-850d-ae55-3228674c4eb8"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            PermissionCode = "poa.upload",
+                            Role = "OrgAdmin",
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("98758b2c-314f-815d-ab28-413388952a20"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            PermissionCode = "reports.generate",
+                            Role = "OrgAdmin",
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("6b712d51-9d12-847c-aa65-84f11e5c5eb4"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            PermissionCode = "audit.view",
+                            Role = "OrgAdmin",
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("bac67c74-1167-8515-ac10-13e3be546575"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            PermissionCode = "settings.organization.manage",
+                            Role = "OrgAdmin",
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("01686efd-7ca0-87ac-b1aa-b15ae9cbe40e"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            PermissionCode = "watchlist.view",
+                            Role = "Analyst",
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("a766bd6f-5eff-8a2a-8e39-87f9f3676476"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            PermissionCode = "findings.view",
+                            Role = "Analyst",
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("b8d33308-2b3e-8852-8dcc-95f68ca38c16"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            PermissionCode = "findings.status.change",
+                            Role = "Analyst",
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("bca5819a-2b25-806c-8f7b-2ef4588f3d21"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            PermissionCode = "findings.comment",
+                            Role = "Analyst",
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("db2dafab-acbb-889e-93ec-1b73b094d271"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            PermissionCode = "findings.assign",
+                            Role = "Analyst",
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("9f5688db-0731-8a15-bf14-d7b844e3ad78"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            PermissionCode = "takedowns.create",
+                            Role = "Analyst",
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("3a38d25d-24ab-88bf-915b-fd88d0bfad8a"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            PermissionCode = "reports.generate",
+                            Role = "Analyst",
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("0f8b3f12-96fe-89fc-81f5-0ff9a93e21e1"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            PermissionCode = "audit.view",
+                            Role = "Analyst",
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
                         });
                 });
 
@@ -4506,62 +5160,38 @@ namespace SolvoSky.Easm.Infrastructure.Persistence.Migrations
                         },
                         new
                         {
-                            Id = new Guid("6ef36710-e3a2-86ea-a627-53e9b18e7d55"),
-                            Code = "spf",
+                            Id = new Guid("7dadbe2b-9f9a-8752-9a92-e2e4f4ac53bc"),
+                            Code = "email-spoofing",
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             DisplayOrder = 10,
                             ModuleDefinitionId = new Guid("71ba5edd-5e98-8a79-bcd2-3f60cd1067ad"),
-                            Name = "SPF",
-                            RouteKey = "spf",
+                            Name = "Email Spoofing",
+                            RouteKey = "email-spoofing",
                             Status = "Active",
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
                         },
                         new
                         {
-                            Id = new Guid("3ea859a0-4a20-808a-92af-10cf729abb6b"),
-                            Code = "dkim",
+                            Id = new Guid("09b89598-4d59-8cf0-afff-512e8fec3265"),
+                            Code = "mail-security",
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             DisplayOrder = 20,
                             ModuleDefinitionId = new Guid("71ba5edd-5e98-8a79-bcd2-3f60cd1067ad"),
-                            Name = "DKIM",
-                            RouteKey = "dkim",
+                            Name = "Mail Security",
+                            RouteKey = "mail-security",
                             Status = "Active",
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
                         },
                         new
                         {
-                            Id = new Guid("1344ed1e-b4b0-8414-9d15-4a6199aa0b32"),
-                            Code = "dmarc",
+                            Id = new Guid("7ac2e1c6-016c-8aae-8d1a-47bfe5732856"),
+                            Code = "bimi-records",
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             DisplayOrder = 30,
                             ModuleDefinitionId = new Guid("71ba5edd-5e98-8a79-bcd2-3f60cd1067ad"),
-                            Name = "DMARC Validation",
-                            RouteKey = "dmarc",
+                            Name = "BIMI Records",
+                            RouteKey = "bimi-records",
                             Status = "Active",
-                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
-                        },
-                        new
-                        {
-                            Id = new Guid("27a0cd77-218a-8e45-bad8-453d9f60d8aa"),
-                            Code = "mail-server-health",
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            DisplayOrder = 40,
-                            ModuleDefinitionId = new Guid("71ba5edd-5e98-8a79-bcd2-3f60cd1067ad"),
-                            Name = "Mail Server Health",
-                            RouteKey = "mail-server-health",
-                            Status = "Active",
-                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
-                        },
-                        new
-                        {
-                            Id = new Guid("eea1120a-8077-851e-9a5b-3ac94db527bf"),
-                            Code = "dmarc-reports",
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            DisplayOrder = 50,
-                            ModuleDefinitionId = new Guid("71ba5edd-5e98-8a79-bcd2-3f60cd1067ad"),
-                            Name = "DMARC Reports",
-                            RouteKey = "dmarc-reports",
-                            Status = "ComingSoon",
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
                         },
                         new
@@ -4583,9 +5213,9 @@ namespace SolvoSky.Easm.Infrastructure.Persistence.Migrations
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             DisplayOrder = 20,
                             ModuleDefinitionId = new Guid("4d412915-d306-8180-80d6-de3104386622"),
-                            Name = "Historic IP",
+                            Name = "IP Tracking",
                             RouteKey = "historic-ip",
-                            Status = "ComingSoon",
+                            Status = "Active",
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
                         },
                         new
@@ -4792,6 +5422,124 @@ namespace SolvoSky.Easm.Infrastructure.Persistence.Migrations
                             Status = "Active",
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
                         });
+                });
+
+            modelBuilder.Entity("SolvoSky.Easm.Domain.Identity.EmailOtp", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("CodeHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("code_hash");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at");
+
+                    b.Property<int>("FailedAttempts")
+                        .HasColumnType("integer")
+                        .HasColumnName("failed_attempts");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<DateTimeOffset?>("UsedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("used_at");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_email_otps");
+
+                    b.HasIndex("UserId", "CreatedAt")
+                        .HasDatabaseName("ix_email_otps_user_id_created_at");
+
+                    b.ToTable("email_otps", "identity");
+                });
+
+            modelBuilder.Entity("SolvoSky.Easm.Domain.Identity.PasswordResetToken", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at");
+
+                    b.Property<string>("TokenHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("token_hash");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<DateTimeOffset?>("UsedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("used_at");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_password_reset_tokens");
+
+                    b.HasIndex("TokenHash")
+                        .IsUnique()
+                        .HasDatabaseName("ux_password_reset_tokens_token_hash");
+
+                    b.HasIndex("UserId")
+                        .HasDatabaseName("ix_password_reset_tokens_user_id");
+
+                    b.ToTable("password_reset_tokens", "identity");
                 });
 
             modelBuilder.Entity("SolvoSky.Easm.Domain.Identity.RecoveryCode", b =>
@@ -5140,6 +5888,87 @@ namespace SolvoSky.Easm.Infrastructure.Persistence.Migrations
                     b.ToTable("user_sessions", "identity");
                 });
 
+            modelBuilder.Entity("SolvoSky.Easm.Domain.Notifications.EmailMessage", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("integer")
+                        .HasColumnName("attempts");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("kind");
+
+                    b.Property<string>("LastError")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("last_error");
+
+                    b.Property<DateTimeOffset?>("LockedUntil")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("locked_until");
+
+                    b.Property<DateTimeOffset>("NextAttemptAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("next_attempt_at");
+
+                    b.Property<Guid?>("OrganizationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organization_id");
+
+                    b.Property<DateTimeOffset?>("SentAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("sent_at");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_email_outbox");
+
+                    b.HasIndex("Status", "NextAttemptAt")
+                        .HasDatabaseName("ix_email_outbox_status_next_attempt_at");
+
+                    b.HasIndex("UserId", "CreatedAt")
+                        .HasDatabaseName("ix_email_outbox_user_id_created_at");
+
+                    b.ToTable("email_outbox", "notifications");
+                });
+
             modelBuilder.Entity("SolvoSky.Easm.Domain.Operations.Takedown", b =>
                 {
                     b.Property<Guid>("Id")
@@ -5244,6 +6073,791 @@ namespace SolvoSky.Easm.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("SolvoSky.Easm.Domain.Results.Asset", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.PrimitiveCollection<List<string>>("Addresses")
+                        .IsRequired()
+                        .HasColumnType("text[]")
+                        .HasColumnName("addresses");
+
+                    b.PrimitiveCollection<List<string>>("CnameChain")
+                        .IsRequired()
+                        .HasColumnType("text[]")
+                        .HasColumnName("cname_chain");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<bool>("DanglingCname")
+                        .HasColumnType("boolean")
+                        .HasColumnName("dangling_cname");
+
+                    b.Property<DateTimeOffset>("FirstSeenAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("first_seen_at");
+
+                    b.Property<bool>("HasNonPublicAddress")
+                        .HasColumnType("boolean")
+                        .HasColumnName("has_non_public_address");
+
+                    b.Property<string>("HttpServer")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("http_server");
+
+                    b.Property<int?>("HttpStatus")
+                        .HasColumnType("integer")
+                        .HasColumnName("http_status");
+
+                    b.Property<string>("HttpTitle")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("http_title");
+
+                    b.Property<bool?>("HttpsRedirect")
+                        .HasColumnType("boolean")
+                        .HasColumnName("https_redirect");
+
+                    b.Property<int?>("HttpsStatus")
+                        .HasColumnType("integer")
+                        .HasColumnName("https_status");
+
+                    b.Property<Guid?>("IdentifierId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("identifier_id");
+
+                    b.Property<bool>("IsWildcard")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_wildcard");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("kind");
+
+                    b.Property<DateTimeOffset>("LastCheckedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_checked_at");
+
+                    b.Property<DateTimeOffset>("LastSeenAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_seen_at");
+
+                    b.Property<int>("MissedScans")
+                        .HasColumnType("integer")
+                        .HasColumnName("missed_scans");
+
+                    b.Property<DateTimeOffset?>("NewUntil")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("new_until");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organization_id");
+
+                    b.Property<string>("ProbeError")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("probe_error");
+
+                    b.Property<DateTimeOffset?>("ProbedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("probed_at");
+
+                    b.Property<string>("RootDomain")
+                        .IsRequired()
+                        .HasMaxLength(253)
+                        .HasColumnType("character varying(253)")
+                        .HasColumnName("root_domain");
+
+                    b.PrimitiveCollection<List<string>>("Sources")
+                        .IsRequired()
+                        .HasColumnType("text[]")
+                        .HasColumnName("sources");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("state");
+
+                    b.Property<DateTimeOffset?>("TlsExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("tls_expires_at");
+
+                    b.Property<string>("TlsIssuer")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("tls_issuer");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<string>("Value")
+                        .IsRequired()
+                        .HasMaxLength(253)
+                        .HasColumnType("character varying(253)")
+                        .HasColumnName("value");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_assets");
+
+                    b.HasIndex("OrganizationId", "RootDomain")
+                        .HasDatabaseName("ix_assets_organization_root_domain");
+
+                    b.HasIndex("OrganizationId", "State")
+                        .HasDatabaseName("ix_assets_organization_state");
+
+                    b.HasIndex("OrganizationId", "Kind", "Value")
+                        .IsUnique()
+                        .HasDatabaseName("ux_assets_organization_kind_value");
+
+                    b.ToTable("assets", "results", t =>
+                        {
+                            t.HasCheckConstraint("ck_assets_value_lower", "value = lower(value) AND root_domain = lower(root_domain)");
+                        });
+                });
+
+            modelBuilder.Entity("SolvoSky.Easm.Domain.Results.AssetObservation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AssetId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("asset_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("Data")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("data");
+
+                    b.Property<string>("Hash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character(64)")
+                        .HasColumnName("hash")
+                        .IsFixedLength();
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("kind");
+
+                    b.Property<DateTimeOffset>("ObservedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("observed_at");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organization_id");
+
+                    b.Property<Guid?>("ScanJobId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("scan_job_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_asset_observations");
+
+                    b.HasIndex("ObservedAt")
+                        .HasDatabaseName("ix_asset_observations_observed_at");
+
+                    b.HasIndex("ScanJobId")
+                        .HasDatabaseName("ix_asset_observations_scan_job_id");
+
+                    b.HasIndex("OrganizationId", "ObservedAt")
+                        .HasDatabaseName("ix_asset_observations_organization_observed_at");
+
+                    b.HasIndex("AssetId", "Kind", "ObservedAt")
+                        .HasDatabaseName("ix_asset_observations_asset_kind_observed_at");
+
+                    b.ToTable("asset_observations", "results");
+                });
+
+            modelBuilder.Entity("SolvoSky.Easm.Domain.Results.Finding", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AssetId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("asset_id");
+
+                    b.Property<DateTimeOffset?>("AutoResolvedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("auto_resolved_at");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("Evidence")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("evidence");
+
+                    b.Property<string>("Fingerprint")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character(64)")
+                        .HasColumnName("fingerprint")
+                        .IsFixedLength();
+
+                    b.Property<DateTimeOffset>("FirstSeenAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("first_seen_at");
+
+                    b.Property<string>("Key")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("key");
+
+                    b.Property<DateTimeOffset>("LastSeenAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_seen_at");
+
+                    b.Property<int>("MissedScans")
+                        .HasColumnType("integer")
+                        .HasColumnName("missed_scans");
+
+                    b.Property<string>("ModuleCode")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("module_code");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("note");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organization_id");
+
+                    b.Property<string>("Reference")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("reference");
+
+                    b.Property<int>("Severity")
+                        .HasColumnType("integer")
+                        .HasColumnName("severity");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.Property<DateTimeOffset?>("StatusChangedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("status_changed_at");
+
+                    b.Property<Guid?>("StatusChangedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("status_changed_by");
+
+                    b.Property<string>("SubModuleCode")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("sub_module_code");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("title");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("type");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_findings");
+
+                    b.HasIndex("AssetId")
+                        .HasDatabaseName("ix_findings_asset");
+
+                    b.HasIndex("OrganizationId", "Fingerprint")
+                        .IsUnique()
+                        .HasDatabaseName("ux_findings_organization_fingerprint");
+
+                    b.HasIndex("OrganizationId", "Reference")
+                        .IsUnique()
+                        .HasDatabaseName("ux_findings_organization_reference");
+
+                    b.HasIndex("OrganizationId", "ModuleCode", "SubModuleCode", "FirstSeenAt")
+                        .HasDatabaseName("ix_findings_module_first_seen");
+
+                    b.HasIndex("OrganizationId", "ModuleCode", "SubModuleCode", "Severity")
+                        .HasDatabaseName("ix_findings_module_severity");
+
+                    b.HasIndex("OrganizationId", "ModuleCode", "SubModuleCode", "Status")
+                        .HasDatabaseName("ix_findings_module_status");
+
+                    b.ToTable("findings", "results", t =>
+                        {
+                            t.HasCheckConstraint("ck_findings_severity", "severity BETWEEN 1 AND 4");
+                        });
+                });
+
+            modelBuilder.Entity("SolvoSky.Easm.Domain.Results.FindingCounter", b =>
+                {
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organization_id");
+
+                    b.Property<string>("SubModuleCode")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("sub_module_code");
+
+                    b.Property<long>("LastValue")
+                        .HasColumnType("bigint")
+                        .HasColumnName("last_value");
+
+                    b.HasKey("OrganizationId", "SubModuleCode")
+                        .HasName("pk_finding_counters");
+
+                    b.ToTable("finding_counters", "results", t =>
+                        {
+                            t.HasCheckConstraint("ck_finding_counters_last_value", "last_value >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("SolvoSky.Easm.Domain.Results.FindingEvent", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid?>("ActorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("actor_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<Guid>("FindingId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("finding_id");
+
+                    b.Property<string>("FromValue")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("from_value");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("kind");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organization_id");
+
+                    b.Property<string>("Text")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("text");
+
+                    b.Property<string>("ToValue")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("to_value");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_finding_events");
+
+                    b.HasIndex("FindingId", "CreatedAt")
+                        .HasDatabaseName("ix_finding_events_finding_created_at");
+
+                    b.ToTable("finding_events", "results");
+                });
+
+            modelBuilder.Entity("SolvoSky.Easm.Domain.Results.FindingScan", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<Guid>("FindingId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("finding_id");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organization_id");
+
+                    b.Property<Guid>("ScanJobId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("scan_job_id");
+
+                    b.Property<DateTimeOffset>("SeenAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("seen_at");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_finding_scans");
+
+                    b.HasIndex("OrganizationId")
+                        .HasDatabaseName("ix_finding_scans_organization_id");
+
+                    b.HasIndex("ScanJobId")
+                        .HasDatabaseName("ix_finding_scans_scan");
+
+                    b.HasIndex("SeenAt")
+                        .HasDatabaseName("ix_finding_scans_seen_at");
+
+                    b.HasIndex("FindingId", "ScanJobId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_finding_scans_finding_scan");
+
+                    b.ToTable("finding_scans", "results");
+                });
+
+            modelBuilder.Entity("SolvoSky.Easm.Domain.Results.IpLocation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Asn")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("asn");
+
+                    b.Property<string>("City")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("city");
+
+                    b.Property<string>("Country")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("country");
+
+                    b.Property<string>("CountryCode")
+                        .HasMaxLength(2)
+                        .HasColumnType("character varying(2)")
+                        .HasColumnName("country_code");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<bool>("Failed")
+                        .HasColumnType("boolean")
+                        .HasColumnName("failed");
+
+                    b.Property<string>("Ip")
+                        .IsRequired()
+                        .HasMaxLength(45)
+                        .HasColumnType("character varying(45)")
+                        .HasColumnName("ip");
+
+                    b.Property<double?>("Latitude")
+                        .HasColumnType("double precision")
+                        .HasColumnName("latitude");
+
+                    b.Property<double?>("Longitude")
+                        .HasColumnType("double precision")
+                        .HasColumnName("longitude");
+
+                    b.Property<DateTimeOffset>("LookedUpAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("looked_up_at");
+
+                    b.Property<string>("Network")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("network");
+
+                    b.Property<string>("Region")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("region");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("source");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_ip_locations");
+
+                    b.HasIndex("Ip")
+                        .IsUnique()
+                        .HasDatabaseName("ux_ip_locations_ip");
+
+                    b.HasIndex("LookedUpAt")
+                        .HasDatabaseName("ix_ip_locations_looked_up_at");
+
+                    b.ToTable("ip_locations", "results", t =>
+                        {
+                            t.HasCheckConstraint("ck_ip_locations_point", "(latitude IS NULL OR latitude BETWEEN -90 AND 90) AND (longitude IS NULL OR longitude BETWEEN -180 AND 180)");
+                        });
+                });
+
+            modelBuilder.Entity("SolvoSky.Easm.Domain.Results.WhoisRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AssetId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("asset_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<bool?>("DnssecSigned")
+                        .HasColumnType("boolean")
+                        .HasColumnName("dnssec_signed");
+
+                    b.Property<string>("Domain")
+                        .IsRequired()
+                        .HasMaxLength(253)
+                        .HasColumnType("character varying(253)")
+                        .HasColumnName("domain");
+
+                    b.Property<DateTimeOffset?>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at");
+
+                    b.Property<DateTimeOffset>("FetchedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("fetched_at");
+
+                    b.PrimitiveCollection<List<string>>("NameServers")
+                        .IsRequired()
+                        .HasColumnType("text[]")
+                        .HasColumnName("name_servers");
+
+                    b.Property<DateTimeOffset?>("NameServersChangedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("name_servers_changed_at");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organization_id");
+
+                    b.PrimitiveCollection<List<string>>("PreviousNameServers")
+                        .IsRequired()
+                        .HasColumnType("text[]")
+                        .HasColumnName("previous_name_servers");
+
+                    b.Property<string>("PreviousRegistrar")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("previous_registrar");
+
+                    b.Property<bool?>("PrivacyEnabled")
+                        .HasColumnType("boolean")
+                        .HasColumnName("privacy_enabled");
+
+                    b.Property<DateTimeOffset?>("RegisteredAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("registered_at");
+
+                    b.Property<string>("Registrar")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("registrar");
+
+                    b.Property<DateTimeOffset?>("RegistrarChangedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("registrar_changed_at");
+
+                    b.Property<string>("RegistrarIanaId")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("registrar_iana_id");
+
+                    b.Property<DateTimeOffset?>("RegistryUpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("registry_updated_at");
+
+                    b.Property<string>("Server")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("server");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("source");
+
+                    b.PrimitiveCollection<List<string>>("StatusCodes")
+                        .IsRequired()
+                        .HasColumnType("text[]")
+                        .HasColumnName("status_codes");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_whois_records");
+
+                    b.HasIndex("AssetId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_whois_records_asset");
+
+                    b.HasIndex("OrganizationId", "ExpiresAt")
+                        .HasDatabaseName("ix_whois_records_organization_expires_at");
+
+                    b.ToTable("whois_records", "results");
+                });
+
             modelBuilder.Entity("SolvoSky.Easm.Domain.Scanning.ModuleScanSetting", b =>
                 {
                     b.Property<Guid>("Id")
@@ -5304,6 +6918,216 @@ namespace SolvoSky.Easm.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ux_module_scan_settings_organization_module");
 
                     b.ToTable("module_scan_settings", "scanning");
+                });
+
+            modelBuilder.Entity("SolvoSky.Easm.Domain.Scanning.ScanJob", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<int>("AssetsFound")
+                        .HasColumnType("integer")
+                        .HasColumnName("assets_found");
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("integer")
+                        .HasColumnName("attempts");
+
+                    b.Property<bool>("CancelRequested")
+                        .HasColumnType("boolean")
+                        .HasColumnName("cancel_requested");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("ErrorCode")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("error_code");
+
+                    b.Property<int>("FindingsOpened")
+                        .HasColumnType("integer")
+                        .HasColumnName("findings_opened");
+
+                    b.Property<int>("FindingsResolved")
+                        .HasColumnType("integer")
+                        .HasColumnName("findings_resolved");
+
+                    b.Property<DateTimeOffset?>("FinishedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("finished_at");
+
+                    b.Property<Guid?>("IdentifierId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("identifier_id");
+
+                    b.Property<DateTimeOffset?>("LockedUntil")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("locked_until");
+
+                    b.Property<string>("ModuleCode")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("module_code");
+
+                    b.Property<DateTimeOffset>("NextAttemptAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("next_attempt_at");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organization_id");
+
+                    b.Property<Guid?>("RequestedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("requested_by");
+
+                    b.Property<DateTimeOffset?>("StartedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("started_at");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.Property<string>("SubModuleCode")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("sub_module_code");
+
+                    b.Property<int>("TargetsDone")
+                        .HasColumnType("integer")
+                        .HasColumnName("targets_done");
+
+                    b.Property<int>("TargetsTotal")
+                        .HasColumnType("integer")
+                        .HasColumnName("targets_total");
+
+                    b.Property<string>("Trigger")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("trigger");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_scans");
+
+                    b.HasIndex("OrganizationId", "ModuleCode")
+                        .IsUnique()
+                        .HasDatabaseName("ux_scans_one_queued_per_module")
+                        .HasFilter("status = 'Queued'");
+
+                    b.HasIndex("Status", "NextAttemptAt")
+                        .HasDatabaseName("ix_scans_status_next_attempt_at");
+
+                    b.HasIndex("OrganizationId", "ModuleCode", "CreatedAt")
+                        .HasDatabaseName("ix_scans_organization_module_created_at");
+
+                    b.ToTable("scans", "scanning", t =>
+                        {
+                            t.HasCheckConstraint("ck_scans_attempts", "attempts >= 0 AND attempts <= 10");
+
+                            t.HasCheckConstraint("ck_scans_counts", "targets_done >= 0 AND targets_total >= 0 AND assets_found >= 0 AND findings_opened >= 0 AND findings_resolved >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("SolvoSky.Easm.Domain.Scanning.ScanStep", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<int>("DurationMs")
+                        .HasColumnType("integer")
+                        .HasColumnName("duration_ms");
+
+                    b.Property<string>("ErrorCode")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("error_code");
+
+                    b.Property<int>("Items")
+                        .HasColumnType("integer")
+                        .HasColumnName("items");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organization_id");
+
+                    b.Property<Guid>("ScanJobId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("scan_job_id");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.Property<string>("Step")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("step");
+
+                    b.Property<string>("Target")
+                        .IsRequired()
+                        .HasMaxLength(253)
+                        .HasColumnType("character varying(253)")
+                        .HasColumnName("target");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_scan_steps");
+
+                    b.HasIndex("ScanJobId", "CreatedAt")
+                        .HasDatabaseName("ix_scan_steps_scan_created_at");
+
+                    b.ToTable("scan_steps", "scanning");
                 });
 
             modelBuilder.Entity("SolvoSky.Easm.Domain.Scope.Identifier", b =>
@@ -5651,6 +7475,17 @@ namespace SolvoSky.Easm.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_column_definitions_sub_module_definitions_sub_module_defini~");
                 });
 
+            modelBuilder.Entity("SolvoSky.Easm.Domain.Catalog.RolePermission", b =>
+                {
+                    b.HasOne("SolvoSky.Easm.Domain.Catalog.PermissionDefinition", null)
+                        .WithMany()
+                        .HasForeignKey("PermissionCode")
+                        .HasPrincipalKey("Code")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_role_permissions_permissions_permission_code");
+                });
+
             modelBuilder.Entity("SolvoSky.Easm.Domain.Catalog.SubModuleDefinition", b =>
                 {
                     b.HasOne("SolvoSky.Easm.Domain.Catalog.ModuleDefinition", null)
@@ -5659,6 +7494,26 @@ namespace SolvoSky.Easm.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_sub_module_definitions_module_definitions_module_definition~");
+                });
+
+            modelBuilder.Entity("SolvoSky.Easm.Domain.Identity.EmailOtp", b =>
+                {
+                    b.HasOne("SolvoSky.Easm.Domain.Identity.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_email_otps_users_user_id");
+                });
+
+            modelBuilder.Entity("SolvoSky.Easm.Domain.Identity.PasswordResetToken", b =>
+                {
+                    b.HasOne("SolvoSky.Easm.Domain.Identity.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_password_reset_tokens_users_user_id");
                 });
 
             modelBuilder.Entity("SolvoSky.Easm.Domain.Identity.RecoveryCode", b =>
@@ -5700,6 +7555,16 @@ namespace SolvoSky.Easm.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_user_sessions_users_user_id");
                 });
 
+            modelBuilder.Entity("SolvoSky.Easm.Domain.Notifications.EmailMessage", b =>
+                {
+                    b.HasOne("SolvoSky.Easm.Domain.Identity.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_email_outbox_users_user_id");
+                });
+
             modelBuilder.Entity("SolvoSky.Easm.Domain.Operations.Takedown", b =>
                 {
                     b.HasOne("SolvoSky.Easm.Domain.Tenancy.Organization", null)
@@ -5710,6 +7575,117 @@ namespace SolvoSky.Easm.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_takedowns_organizations_organization_id");
                 });
 
+            modelBuilder.Entity("SolvoSky.Easm.Domain.Results.Asset", b =>
+                {
+                    b.HasOne("SolvoSky.Easm.Domain.Tenancy.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_assets_organizations_organization_id");
+                });
+
+            modelBuilder.Entity("SolvoSky.Easm.Domain.Results.AssetObservation", b =>
+                {
+                    b.HasOne("SolvoSky.Easm.Domain.Results.Asset", null)
+                        .WithMany()
+                        .HasForeignKey("AssetId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_asset_observations_assets_asset_id");
+
+                    b.HasOne("SolvoSky.Easm.Domain.Tenancy.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_asset_observations_organizations_organization_id");
+
+                    b.HasOne("SolvoSky.Easm.Domain.Scanning.ScanJob", null)
+                        .WithMany()
+                        .HasForeignKey("ScanJobId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_asset_observations_scans_scan_job_id");
+                });
+
+            modelBuilder.Entity("SolvoSky.Easm.Domain.Results.Finding", b =>
+                {
+                    b.HasOne("SolvoSky.Easm.Domain.Results.Asset", null)
+                        .WithMany()
+                        .HasForeignKey("AssetId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_findings_assets_asset_id");
+
+                    b.HasOne("SolvoSky.Easm.Domain.Tenancy.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_findings_organizations_organization_id");
+                });
+
+            modelBuilder.Entity("SolvoSky.Easm.Domain.Results.FindingCounter", b =>
+                {
+                    b.HasOne("SolvoSky.Easm.Domain.Tenancy.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_finding_counters_organizations_organization_id");
+                });
+
+            modelBuilder.Entity("SolvoSky.Easm.Domain.Results.FindingEvent", b =>
+                {
+                    b.HasOne("SolvoSky.Easm.Domain.Results.Finding", null)
+                        .WithMany()
+                        .HasForeignKey("FindingId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_finding_events_findings_finding_id");
+                });
+
+            modelBuilder.Entity("SolvoSky.Easm.Domain.Results.FindingScan", b =>
+                {
+                    b.HasOne("SolvoSky.Easm.Domain.Results.Finding", null)
+                        .WithMany()
+                        .HasForeignKey("FindingId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_finding_scans_findings_finding_id");
+
+                    b.HasOne("SolvoSky.Easm.Domain.Tenancy.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_finding_scans_organizations_organization_id");
+
+                    b.HasOne("SolvoSky.Easm.Domain.Scanning.ScanJob", null)
+                        .WithMany()
+                        .HasForeignKey("ScanJobId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_finding_scans_scans_scan_job_id");
+                });
+
+            modelBuilder.Entity("SolvoSky.Easm.Domain.Results.WhoisRecord", b =>
+                {
+                    b.HasOne("SolvoSky.Easm.Domain.Results.Asset", null)
+                        .WithMany()
+                        .HasForeignKey("AssetId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_whois_records_assets_asset_id");
+
+                    b.HasOne("SolvoSky.Easm.Domain.Tenancy.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_whois_records_organizations_organization_id");
+                });
+
             modelBuilder.Entity("SolvoSky.Easm.Domain.Scanning.ModuleScanSetting", b =>
                 {
                     b.HasOne("SolvoSky.Easm.Domain.Tenancy.Organization", null)
@@ -5718,6 +7694,26 @@ namespace SolvoSky.Easm.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_module_scan_settings_organizations_organization_id");
+                });
+
+            modelBuilder.Entity("SolvoSky.Easm.Domain.Scanning.ScanJob", b =>
+                {
+                    b.HasOne("SolvoSky.Easm.Domain.Tenancy.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_scans_organizations_organization_id");
+                });
+
+            modelBuilder.Entity("SolvoSky.Easm.Domain.Scanning.ScanStep", b =>
+                {
+                    b.HasOne("SolvoSky.Easm.Domain.Scanning.ScanJob", null)
+                        .WithMany()
+                        .HasForeignKey("ScanJobId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_scan_steps_scans_scan_job_id");
                 });
 
             modelBuilder.Entity("SolvoSky.Easm.Domain.Scope.Identifier", b =>

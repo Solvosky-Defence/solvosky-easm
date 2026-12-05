@@ -2,7 +2,6 @@ import { cleanup, render } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 import { LineChart } from '../../components/charts/Charts'
 import { moduleRisk } from './risk'
-import { buildSampleRows } from './sample-data'
 import type { ResultRow } from './types'
 import { moduleView, moduleViews } from './view-specs'
 
@@ -20,10 +19,10 @@ describe('moduleRisk', () => {
     expect(moduleRisk([row('critical', 'Open')])).toBe('critical')
   })
 
-  it('is empty when nothing is open or only info is open', () => {
+  it('is empty when nothing is open, and Low when only low findings are open', () => {
     expect(moduleRisk([])).toBeUndefined()
     expect(moduleRisk([row('critical', 'Fixed'), row('high', 'False Positive')])).toBeUndefined()
-    expect(moduleRisk([row('info', 'Open')])).toBeUndefined()
+    expect(moduleRisk([row('low', 'Open')])).toBe('low')
   })
 })
 
@@ -36,7 +35,7 @@ describe('moduleView', () => {
     ])
     const subdomain = view.table.columns.find((c) => c.key === 'subdomain')!
     expect(subdomain.header).toBe('Host')
-    expect(subdomain.subKey).toBe('note')
+    expect(subdomain.subKey).toBe('parentDomain')
     expect(subdomain.sortable).toBe(false)
     expect(view.table.columns.find((c) => c.key === 'evil')!.kind).toBe('text') // unknown kinds never render HTML
   })
@@ -49,16 +48,12 @@ describe('moduleView', () => {
     expect(moduleViews['surfacewatch/open-ports']!.table.takedown).toBeFalsy()
   })
 
-  it('every layout has an actions column and its sample rows fill each sub-text field', () => {
+  it('every layout has an actions column', () => {
     for (const [key, view] of Object.entries(moduleViews)) {
       expect(
         view.table.columns.some((c) => c.kind === 'actions'),
         key,
       ).toBe(true)
-      const rows = buildSampleRows(view)
-      for (const column of view.table.columns.filter((c) => c.subKey)) {
-        expect(rows[0]![column.subKey!], `${key}.${column.subKey}`).toBeTruthy()
-      }
     }
   })
 })

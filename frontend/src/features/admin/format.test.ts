@@ -10,11 +10,13 @@ import {
   formatMoney,
   identifierPlaceholder,
   initials,
+  invitationLine,
   isDomain,
   isEmail,
   remainingLabel,
   termEnd,
 } from './format'
+import type { AdminUser } from './api'
 
 describe('termEnd', () => {
   it('matches the API rules for each term', () => {
@@ -167,5 +169,42 @@ describe('apiMessage', () => {
         new ApiError({ status: 0, code: 'network_error', title: 'Cannot reach the server' }),
       ),
     ).toMatch(/Cannot reach the server/)
+  })
+})
+
+describe('invitationLine', () => {
+  const user: AdminUser = {
+    id: 'u-1',
+    name: 'Priya',
+    email: 'priya@example.com',
+    role: 'Analyst',
+    status: 'PendingInvitation',
+    invitationCount: 2,
+    mfaEnabled: false,
+    createdAt: '2026-11-30T06:00:00Z',
+  }
+
+  it('leaves out the e-mail part when e-mail delivery is off', () => {
+    expect(invitationLine(user)).toBe('Invited · 2×')
+  })
+
+  it('shows the delivery status, and the error code only on failure', () => {
+    expect(invitationLine({ ...user, invitationEmailStatus: 'Sent' })).toBe(
+      'Invited · 2× · e-mail sent',
+    )
+    expect(
+      invitationLine({
+        ...user,
+        invitationEmailStatus: 'Failed',
+        invitationEmailError: 'smtp_auth_failed',
+      }),
+    ).toBe('Invited · 2× · e-mail failed – resend (smtp_auth_failed)')
+    expect(
+      invitationLine({
+        ...user,
+        invitationEmailStatus: 'Retrying',
+        invitationEmailError: 'smtp_timeout',
+      }),
+    ).toBe('Invited · 2× · e-mail retrying')
   })
 })
