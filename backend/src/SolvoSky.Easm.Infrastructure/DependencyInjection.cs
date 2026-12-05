@@ -155,7 +155,19 @@ public static class DependencyInjection
     {
         services.AddOptions<EmailOptions>();
         services.AddScoped<IEmailOutbox, EfEmailOutbox>();
-        services.TryAddScoped<IEmailSender, SmtpEmailSender>();
+
+        // Brevo's HTTPS API (Email:Transport = BrevoApi) for hosts that block SMTP ports; SMTP otherwise.
+        services.AddScoped<SmtpEmailSender>();
+        services.AddHttpClient<BrevoApiEmailSender>(client =>
+        {
+            client.BaseAddress = BrevoApiEmailSender.BaseAddress;
+            client.Timeout = TimeSpan.FromSeconds(120); // per-request limit: Email:BrevoApi:TimeoutSeconds
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("SolvoSkyEASM/1.0");
+        });
+        services.TryAddScoped<IEmailSender>(sp =>
+            sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<EmailOptions>>().Value.Transport == EmailTransport.BrevoApi
+                ? sp.GetRequiredService<BrevoApiEmailSender>()
+                : sp.GetRequiredService<SmtpEmailSender>());
         services.AddScoped<EmailOutboxWorker>();
     }
 
