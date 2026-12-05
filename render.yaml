@@ -1,0 +1,128 @@
+# Render Blueprint – SolvoSky EASM production (docs/deployment-render.md). Deploys from the main branch.
+# Region Singapore (Render has no India region). The browser only talks to the frontend address
+# (solvosky-easm-web): /api/* is passed on to the API, so sign-in cookies and the CSRF check stay same-origin.
+#
+# Values marked sync: false are entered in the Render dashboard when the Blueprint is created – never in git.
+
+services:
+  # Frontend – React (Vite) as a free static site
+  - type: web
+    name: solvosky-easm-web
+    runtime: static
+    branch: main
+    rootDir: frontend
+    buildCommand: npm ci && npm run build
+    staticPublishPath: ./dist
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: "26"
+      # Cloudflare Turnstile SITE key (public, built into the page)
+      - key: VITE_TURNSTILE_SITE_KEY
+        sync: false
+    routes:
+      # API calls go to the API service; the browser stays on this address.
+      - type: rewrite
+        source: /api/*
+        destination: https://solvosky-easm-api.onrender.com/api/*
+      # Page routes (/app/..., /admin/...) are handled by the React router.
+      - type: rewrite
+        source: /*
+        destination: /index.html
+    headers:
+      - path: /*
+        name: Content-Security-Policy
+        value: "default-src 'self'; script-src 'self' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; connect-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+      - path: /*
+        name: Strict-Transport-Security
+        value: max-age=31536000; includeSubDomains
+      - path: /*
+        name: X-Content-Type-Options
+        value: nosniff
+      - path: /*
+        name: X-Frame-Options
+        value: DENY
+      - path: /*
+        name: Referrer-Policy
+        value: strict-origin-when-cross-origin
+      - path: /*
+        name: Permissions-Policy
+        value: camera=(), microphone=(), geolocation=()
+      - path: /assets/*
+        name: Cache-Control
+        value: public, max-age=31536000, immutable
+
+  # API – ASP.NET Core (backend/Dockerfile.api)
+  - type: web
+    name: solvosky-easm-api
+    runtime: docker
+    region: singapore
+    plan: starter # always on (the free plan sleeps after 15 minutes and pauses background e-mails)
+    branch: main
+    dockerContext: ./backend
+    dockerfilePath: ./backend/Dockerfile.api
+    autoDeploy: true
+    envVars:
+      - key: PORT
+        value: "8080"
+      # Host=...;Port=5432;Database=...;Username=...;Password=...  (internal values of solvosky-easm-db)
+      - key: ConnectionStrings__Postgres
+        sync: false
+      # red-xxxxxxxx:6379  (internal address of solvosky-easm-cache, without "redis://")
+      - key: ConnectionStrings__Redis
+        sync: false
+      - key: Auth__SigningKey
+        generateValue: true # random base64 key, created once by Render
+      # Render's load balancer forwards from its private network; trust it for the client address.
+      - key: ForwardedHeaders__KnownNetworks__0
+        value: 10.0.0.0/8
+      # The browser origin (CSRF and CORS check) and the address used in e-mail links.
+      - key: Cors__AllowedOrigins__0
+        value: https://solvosky-easm-web.onrender.com
+      - key: App__PublicBaseUrl
+        value: https://solvosky-easm-web.onrender.com
+      - key: AllowedHosts
+        value: solvosky-easm-api.onrender.com
+      - key: Turnstile__SecretKey
+        sync: false
+      - key: Turnstile__AllowedHostnames__0
+        value: solvosky-easm-web.onrender.com
+      # Users reach the API through the frontend proxy (shared addresses), so allow a few more sign-ins per minute.
+      - key: RateLimiting__Auth__PermitLimit
+        value: "20"
+
+  # Worker – scans (backend/Dockerfile.worker). Workers have no free plan on Render.
+  - type: worker
+    name: solvosky-easm-worker
+    runtime: docker
+    region: singapore
+    plan: starter
+    branch: main
+    dockerContext: ./backend
+    dockerfilePath: ./backend/Dockerfile.worker
+    autoDeploy: true
+    envVars:
+      - key: ConnectionStrings__Postgres
+        sync: false
+      - key: ConnectionStrings__Redis
+        sync: false
+      # One scan at a time on the smallest worker (512 MB); raise with a larger plan.
+      - key: Scanning__MaxParallelScans
+        value: "1"
+
+  # Redis-compatible cache (internal only: no address outside Render can connect)
+  - type: keyvalue
+    name: solvosky-easm-cache
+    region: singapore
+    plan: free
+    ipAllowList: []
+
+databases:
+  # Paid plan (no plan line = Render's smallest paid size): free databases are deleted after 30 days.
+  # Paid plans include daily backups / point-in-time recovery.
+  - name: solvosky-easm-db
+    region: singapore
+    databaseName: solvosky_easm
+    # Only these addresses may connect from outside Render (for running migrations from your laptop).
+    # Add your office/home IP in the dashboard; keep it empty otherwise.
+    ipAllowList: []
