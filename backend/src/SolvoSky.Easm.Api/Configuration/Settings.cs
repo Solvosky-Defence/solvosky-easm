@@ -71,8 +71,29 @@ public sealed class ForwardedHeadersSettings
 
     public string[] KnownProxies { get; set; } = [];
 
+    /// <summary>
+    /// Private networks (CIDR, e.g. 10.0.0.0/8) of a hosting platform's load balancer whose addresses change, such
+    /// as Render. Only private ranges are accepted: a public range here would let anyone forge their client address.
+    /// </summary>
+    public string[] KnownNetworks { get; set; } = [];
+
+    private static readonly IPNetwork[] PrivateRanges =
+    [
+        IPNetwork.Parse("10.0.0.0/8"),
+        IPNetwork.Parse("172.16.0.0/12"),
+        IPNetwork.Parse("192.168.0.0/16"),
+        IPNetwork.Parse("fc00::/7"),
+    ];
+
     public static bool IsValid(ForwardedHeadersSettings settings) =>
-        settings.KnownProxies.All(p => IPAddress.TryParse(p, out _));
+        settings.KnownProxies.All(p => IPAddress.TryParse(p, out _)) && settings.KnownNetworks.All(IsPrivateNetwork);
+
+    /// <summary>A valid CIDR that lies completely inside a private range.</summary>
+    public static bool IsPrivateNetwork(string value) =>
+        IPNetwork.TryParse(value, out var network) &&
+        PrivateRanges.Any(range => range.BaseAddress.AddressFamily == network.BaseAddress.AddressFamily &&
+                                   network.PrefixLength >= range.PrefixLength &&
+                                   range.Contains(network.BaseAddress));
 }
 
 /// <summary>Section <c>RateLimiting</c> (docs/foundation/09). Defaults match the foundation document.</summary>

@@ -46,7 +46,7 @@ internal static class ServiceCollectionExtensions
 
         services.AddOptions<ForwardedHeadersSettings>()
             .BindConfiguration(ForwardedHeadersSettings.SectionName)
-            .Validate(ForwardedHeadersSettings.IsValid, "ForwardedHeaders:KnownProxies must contain IP addresses only.")
+            .Validate(ForwardedHeadersSettings.IsValid, "ForwardedHeaders:KnownProxies must contain IP addresses only, and KnownNetworks private CIDR ranges only.")
             .ValidateOnStart();
 
         services.AddOptions<RateLimitingSettings>()
@@ -203,6 +203,11 @@ internal static class ServiceCollectionExtensions
                 foreach (var proxy in settings.Value.KnownProxies)
                 {
                     options.KnownProxies.Add(IPAddress.Parse(proxy));
+                }
+
+                foreach (var network in settings.Value.KnownNetworks)
+                {
+                    options.KnownIPNetworks.Add(System.Net.IPNetwork.Parse(network));
                 }
             });
 
