@@ -77,6 +77,9 @@ the password and access to the mailbox can replace the authenticator.
 | `Smtp:Port` | `587` | 587 = STARTTLS, 465 = SslOnConnect, 1025 = Mailpit. |
 | `Smtp:Security` | `StartTls` | `StartTls`, `SslOnConnect`, or `None` (**Development only** – the API refuses to start otherwise). |
 | `Smtp:Username` / `Smtp:Password` | – | **Secrets.** user-secrets locally, secret store on servers. Required outside Development. |
+| `Transport` | `Smtp` | `Smtp`, or `BrevoApi` = Brevo's HTTPS API (port 443) for hosts that block SMTP ports (Render free plan). |
+| `BrevoApi:ApiKey` | – | **Secret.** Brevo → SMTP & API → API Keys. Required with `Transport = BrevoApi`. |
+| `BrevoApi:TimeoutSeconds` | `20` | 5–120. |
 
 The API checks these at startup and refuses to start with unsafe values. The login link in the e-mail is
 `App:PublicBaseUrl` + `/login`.
@@ -111,6 +114,23 @@ from the host's secret store.
 
 Brevo's free plan may add a small "Sent with Brevo" footer. If the free plan ever stops fitting, any SMTP provider
 works by changing `Smtp:Host`, username and key – no code change.
+
+## Option A2 – Brevo HTTPS API (hosts that block SMTP, e.g. Render free)
+Render's free web services cannot open SMTP ports 25/465/587, so use Brevo's API over HTTPS instead. On the host
+(Render → solvosky-easm-api → Environment):
+
+| Key | Value |
+|---|---|
+| `Email__Enabled` | `true` |
+| `Email__Transport` | `BrevoApi` |
+| `Email__BrevoApi__ApiKey` | Brevo API key (`xkeysib-…`) – Brevo → SMTP & API → **API Keys** (not the SMTP key) |
+| `Email__FromAddress` | a sender verified in Brevo, e.g. `no-reply@solvosky.in` |
+| `Email__SupportAddress` | optional, e.g. `support@solvosky.in` |
+
+Add all of them together: with `Email__Enabled=true` and no key the API refuses to start. If sending fails with
+`brevo_auth_failed` and Brevo's log mentions an unrecognised IP, allow it under Brevo → Security → Authorised IPs
+(Render's addresses change, so the IP check must be off for this key). Failures show on the user in the CPanel
+(e.g. `brevo_auth_failed`, `brevo_400`) and in the API log with Brevo's short reason.
 
 ## Option B – catch e-mails locally with Mailpit (nothing leaves your PC)
 

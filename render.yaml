@@ -49,6 +49,12 @@ services:
       # Users reach the API through the frontend proxy (shared addresses), so allow a few more sign-ins per minute.
       - key: RateLimiting__Auth__PermitLimit
         value: "20"
+      # Render blocks outbound port 25 on every plan: the Mail Security STARTTLS test cannot run here.
+      - key: Scanning__SmtpStartTlsTest
+        value: "false"
+      # E-mail: Render's free plan blocks SMTP ports – use Brevo's HTTPS API. Add these in the dashboard
+      # (docs/email.md, Option A2): Email__Enabled=true, Email__Transport=BrevoApi, Email__BrevoApi__ApiKey,
+      # Email__FromAddress. Without them e-mail stays off and invitations show the temporary password once.
       # Worker (same container): only requested scans, one at a time, sized for the free plan's 512 MB.
       - key: Scanning__AutoScans
         value: "false"
