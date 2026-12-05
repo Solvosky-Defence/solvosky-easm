@@ -59,7 +59,7 @@ services:
   # Local e-mail catcher (docs/email.md): every e-mail the API sends lands in http://localhost:8025 instead of a real
   # inbox. Optional – start with: docker compose --profile mail up -d mailpit
   mailpit:
-    image: axllent/mailpit:v1.34.0
+    image: axllent/mailpit:v1.34.1
     container_name: easm-mailpit
     profiles: ["mail"]
     restart: unless-stopped
