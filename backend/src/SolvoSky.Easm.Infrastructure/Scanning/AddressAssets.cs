@@ -12,17 +12,26 @@ namespace SolvoSky.Easm.Infrastructure.Scanning;
 /// </summary>
 internal static class AddressAssets
 {
-    public static async Task<Asset> GetOrAddAsync(EasmDbContext db, ScanRunContext run, ScanTarget target, DateTimeOffset now, CancellationToken cancellationToken)
+    public static Task<Asset> GetOrAddAsync(EasmDbContext db, ScanRunContext run, ScanTarget target, DateTimeOffset now, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(db);
         ArgumentNullException.ThrowIfNull(run);
         ArgumentNullException.ThrowIfNull(target);
-        var ip = target.Address.ToString();
+        return GetOrAddAsync(db, run.Job.OrganizationId, target.Address.ToString(), target.IdentifierId, now, cancellationToken);
+    }
+
+    /// <summary>
+    /// The asset of a public address found under a verified identifier (e.g. an address a verified domain resolves
+    /// to – SurfaceWatch Open Ports). <paramref name="ip"/> must be canonical text of a public address.
+    /// </summary>
+    public static async Task<Asset> GetOrAddAsync(EasmDbContext db, Guid organizationId, string ip, Guid identifierId, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(db);
+        ArgumentException.ThrowIfNullOrWhiteSpace(ip);
         var asset = db.Assets.Local.FirstOrDefault(a => a.Kind == AssetKind.IpAddress && a.Value == ip)
             ?? await db.Assets.SingleOrDefaultAsync(a => a.Kind == AssetKind.IpAddress && a.Value == ip, cancellationToken).ConfigureAwait(false);
         if (asset is null)
         {
-            asset = Asset.Discover(run.Job.OrganizationId, AssetKind.IpAddress, ip, ip, target.IdentifierId, baseline: true, now);
+            asset = Asset.Discover(organizationId, AssetKind.IpAddress, ip, ip, identifierId, baseline: true, now);
             db.Assets.Add(asset);
         }
 

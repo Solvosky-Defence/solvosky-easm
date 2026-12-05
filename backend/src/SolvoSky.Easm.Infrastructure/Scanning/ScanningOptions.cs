@@ -61,6 +61,22 @@ public sealed class ScanningOptions
 
     internal int SafeInfraSightMaxHosts => Math.Clamp(InfraSightMaxHosts, 10, 1000);
 
+    /// <summary>SurfaceWatch: live web hosts checked per verified domain (Header Health and CertPulse), 10–1000.</summary>
+    public int SurfaceWatchMaxHosts { get; set; } = 150;
+
+    internal int SafeSurfaceWatchMaxHosts => Math.Clamp(SurfaceWatchMaxHosts, 10, 1000);
+
+    /// <summary>
+    /// SurfaceWatch Open Ports: connect to the curated port list on the customer's own (non-CDN) addresses. Switch
+    /// off where the customer's contract or the scanner's network does not allow active checks. Default on.
+    /// </summary>
+    public bool PortScan { get; set; } = true;
+
+    /// <summary>Open Ports: new TCP connections per second for the whole scan (5–200).</summary>
+    public int PortProbesPerSecond { get; set; } = 50;
+
+    internal int SafePortProbeRate => Math.Clamp(PortProbesPerSecond, 5, 200);
+
     /// <summary>Host name the STARTTLS test introduces itself with (EHLO). Should be a name you own.</summary>
     public string SmtpHeloName { get; set; } = "scanner.solvosky.in";
 

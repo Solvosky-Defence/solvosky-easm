@@ -16,6 +16,7 @@ import { EvidenceDetails } from '../../features/modules/EvidenceDetails'
 import { FindingDrawer } from '../../features/modules/FindingDrawer'
 import { FindingEvidence, FindingHistorySection } from '../../features/modules/FindingEvidence'
 import { IpTrackingDetails } from '../../features/modules/IpTrackingDetails'
+import { OpenPortDetails } from '../../features/modules/OpenPortDetails'
 import {
   SORTABLE_KEYS,
   downloadFindingsCsv,
@@ -145,6 +146,7 @@ function ModuleView({
   )
   const viewKey = subKey ? `${moduleKey}/${subKey}` : ''
   const ipTracking = viewKey === IP_TRACKING
+  const openPorts = viewKey === OPEN_PORTS
   const evidenceSource = PLAIN_ROWS.has(viewKey) ? undefined : EVIDENCE_SOURCES[moduleKey]
   const accent = moduleAccent(iconKey)
   const title = subName ?? moduleName
@@ -351,14 +353,20 @@ function ModuleView({
             onViewText={(heading, text) => setDialog({ type: 'text', title: heading, text })}
             loading={live && (findings.isPending || findings.isFetching)}
             renderExpanded={
-              evidenceSource
+              openPorts
                 ? (row) =>
-                    !row.findingId ? null : ipTracking ? (
-                      <IpTrackingDetails findingId={String(row.findingId)} />
-                    ) : (
-                      <EvidenceDetails findingId={String(row.findingId)} source={evidenceSource} />
-                    )
-                : undefined
+                    row.findingId ? <OpenPortDetails findingId={String(row.findingId)} /> : null
+                : evidenceSource
+                  ? (row) =>
+                      !row.findingId ? null : ipTracking ? (
+                        <IpTrackingDetails findingId={String(row.findingId)} />
+                      ) : (
+                        <EvidenceDetails
+                          findingId={String(row.findingId)}
+                          source={evidenceSource}
+                        />
+                      )
+                  : undefined
             }
             emptyTitle="No results yet – they appear after the first scan of your verified identifiers"
             server={{
@@ -479,6 +487,9 @@ const PLAIN_ROWS = new Set(['mailshield/bimi-records'])
 
 /** IP Tracking rows expand into the host's IP details and history instead of evidence cards. */
 const IP_TRACKING = 'infrasight/historic-ip'
+
+/** Open Ports rows expand into every domain on the IP address and the other ports open on it. */
+const OPEN_PORTS = 'surfacewatch/open-ports'
 
 function summaryGroup(
   summary: FindingSummary | undefined,

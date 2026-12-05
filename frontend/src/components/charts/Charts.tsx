@@ -65,6 +65,13 @@ const semanticColors: Record<string, string> = {
   Previous: 'var(--muted-foreground)',
   Exposed: 'var(--critical)',
   'Recently moved': 'var(--high)',
+  // SurfaceWatch
+  Protected: 'var(--emerald)',
+  Warning: 'var(--amber)',
+  'Not detected / Invalid': 'var(--critical)',
+  'Grade A': 'var(--emerald)',
+  'Grade B': 'var(--amber)',
+  'Grade C/F': 'var(--critical)',
   'Changed before': 'var(--cyan)',
   'No change': 'var(--emerald)',
   'Not exposed': 'var(--emerald)',

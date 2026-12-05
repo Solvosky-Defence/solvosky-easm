@@ -60,6 +60,7 @@ them in the CPanel starts the first scan of every module in the plan that works 
 | Email Spoofing · Mail Security · BIMI | ✓ | ✓ | – (e-mail security lives in DNS under a name) |
 | Tech Stack | ✓ live hosts | ✓ live hosts | ✓ the web server on the address |
 | IP Tracking | ✓ one row per host | ✓ one row per host | ✓ one row: network, ASN, location, host names seen on it (passive DNS); network owner changed since the last scan = Medium |
+| Header Health · CertPulse (SurfaceWatch) | ✓ live web sites | ✓ live web sites | – (checked by name; IP addresses join with Open Ports) |
 
 A domain-type identifier can also be a host below a registered domain (`onlinesbi.sbi.bank.in`). Subdomain Mapper
 always shows the identifier itself as a row and everything found below it; WHOIS WatchGuard looks up the registered
@@ -97,6 +98,9 @@ free Cert Spotter key and store it: `dotnet user-secrets set "Scanning:CertSpott
 | `SmtpHeloName` | `scanner.solvosky.in` | host name used in EHLO (must be a valid host name) |
 | `InfraSightMaxHosts` | 150 | 10–1000 live hosts per verified domain for Tech Stack and IP Tracking |
 | `OriginExposureCheck` | `true` | IP Tracking: test whether earlier (pre-CDN) addresses still serve the site |
+| `SurfaceWatchMaxHosts` | 150 | 10–1000 live web sites per verified domain for Header Health and CertPulse; also the most addresses per identifier for Open Ports |
+| `PortScan` | true | SurfaceWatch Open Ports connects to the curated port list; switch off where active checks are not allowed |
+| `PortProbesPerSecond` | 50 | 5–200 new TCP connections per second for the whole Open Ports scan |
 | `GeoLocation` / `GeoLookupsPerRun` | `true` / 60 | IP location lookups for the Global Threat Map (Worker, every 15 min, 1 per second) |
 | `GeoApiKey` | – | optional ipapi.co key for production volume; **user-secrets / secret store only** |
 | `AutoScanIntervalHours` | 24 | 6–168 |
@@ -175,6 +179,26 @@ ASN, network owner, location, total IPs seen) and the IP address history (`evide
 address, location, network, date detected, status). The
 history of each scan is carried into the next one, so addresses are kept even after passive DNS forgets them.
 Rows of the earlier one-row-per-address layout are hidden from the table and resolve on their own.
+
+## SurfaceWatch (module code `surfacewatch`)
+Works on the live web sites AssetScope found for each verified domain or subdomain (hosts that answered on HTTP or
+HTTPS in the last probe, the identifier itself first, capped by `SurfaceWatchMaxHosts`); every host is resolved again
+on both resolvers and only proven public addresses are contacted (ports 80/443, Open Ports: the curated list below). No
+third-party data source. Open Ports also takes verified IP address identifiers; Header Health and CertPulse take
+names only. Subdomain Takeover and WAFlyzer follow.
+
+| Sub-module | How | Severity |
+|---|---|---|
+| Header Health (`SW-HH`, one row per site and missing or weak header) | One read-only GET of the home page (HTTPS first, same-host redirects only, 512 KB, no cookies sent). Headers are judged by their values: HSTS (max-age 180 days or more), CSP (script-src/default-src without `'unsafe-inline'` – unless nonces/hashes or `'strict-dynamic'` –, without `'unsafe-eval'`, `*`, `http:`, `https:`, `data:`; a `<meta>` CSP counts), X-Frame-Options DENY/SAMEORIGIN or CSP frame-ancestors, X-Content-Type-Options nosniff, Referrer-Policy, Permissions-Policy, COOP, CORP, X-Powered-By and a version in Server. Content headers (CSP, framing, Permissions-Policy, COOP) only for HTML pages. Only a 2xx/3xx answer on the site's own host is judged – error pages and redirects to another host keep the earlier result. Not checked: Expect-CT (retired by browsers), COEP (only for cross-origin isolation). Grade per site: 100 − 30 Critical / 20 High / 10 Medium / 3 Low; A+ nothing to fix, A ≥ 90, B ≥ 75, C ≥ 55, else F. A site with nothing to fix gets one `all_headers_set` row | HSTS missing (or HTTP only, or max-age=0) / CSP missing High · weak HSTS, weak or report-only CSP, framing not blocked, `unsafe-url` referrer Medium · the rest Low |
+| CertPulse (`SW-CP`, one row per HTTPS site) | One TLS handshake on port 443 with the host name (SNI) to the pinned public addresses; nothing is sent over it. The chain is built from the local trust store with **certificate downloads and revocation lookups off**, so no URL from a certificate is ever fetched (a missing intermediate is reported as an incomplete chain). Days left are counted when the table is read (India date). Legacy-TLS support is not probed (the scanner's own OS may refuse TLS 1.0/1.1, which would give wrong answers) – only the negotiated version is reported | expired Critical · not yet valid, wrong host name, self-signed, untrusted issuer, failed handshake, ≤ 7 days left High · ≤ 30 days, incomplete chain, RSA < 2048, SHA-1/MD5 signature, TLS 1.0/1.1 negotiated Medium · else Low |
+
+| Open Ports (`SW-OP`, one row per IP address and open port) | The public addresses of all live hosts (not only web sites) and IP identifiers. **CDN / WAF edge addresses are skipped** (CNAME to CloudFront, Akamai, Fastly, Azure Front Door … or network owner Cloudflare, Akamai, Fastly, Imperva …) – they are the provider's servers. An address shared by several identifiers is checked once per scan. About 85 TCP ports (remote access, databases, caches, containers, admin panels, brokers, web, mail, DNS) with a plain TCP connect (3 s, `PortProbesPerSecond` for the whole scan, 16 ports at a time per address); nothing is sent – up to 256 bytes of greeting are read for 2 s and the service is confirmed from it (SSH, VNC, MySQL, SMTP, FTP, POP3, IMAP), else named by the port ("By port"). UDP is not scanned. The Domain column lists the host names on the address | Telnet, VNC, SMB, databases, Redis, Memcached, Elasticsearch, Docker API, etcd, Kubelet Critical · RDP, FTP, WinRM, admin panels, brokers High · SSH, plain HTTP, other web ports Medium · HTTPS, mail, DNS Low |
+
+A port found closed later resolves on its own after two scans; an address where no port answered at all keeps its
+earlier results (it may be down or blocking the scanner). An Open Ports row expands into its details: IP, port,
+service and how it was identified, the service greeting, the other ports open on that IP, and a searchable table of
+every domain on the IP (up to 500). Header Health and CertPulse rows do not expand (as in the template); the Impact text opens with **View**. Headers that are fixed,
+and sites that stop serving HTTPS, resolve on their own after two scans.
 
 ## API
 Customer workspace (permission in brackets):

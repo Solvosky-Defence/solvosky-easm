@@ -311,7 +311,8 @@ export function ModuleTable({
                     className={cn(
                       'whitespace-nowrap px-3 py-2 text-left font-semibold',
                       c.kind === 'actions' && 'text-right',
-                      (c.kind === 'verdict' || c.kind === 'privacy') && 'text-center',
+                      (c.kind === 'verdict' || c.kind === 'privacy' || c.kind === 'ssl') &&
+                        'text-center',
                     )}
                   >
                     {sortable ? (
@@ -398,7 +399,8 @@ export function ModuleTable({
                         className={cn(
                           'px-3 py-2.5 align-middle',
                           c.kind === 'actions' && 'text-right',
-                          (c.kind === 'verdict' || c.kind === 'privacy') && 'text-center',
+                          (c.kind === 'verdict' || c.kind === 'privacy' || c.kind === 'ssl') &&
+                            'text-center',
                         )}
                       >
                         <Cell

@@ -7,6 +7,7 @@ using SolvoSky.Easm.Application.Common.Paging;
 using SolvoSky.Easm.Application.Findings;
 using SolvoSky.Easm.Application.Modules.InfraSight;
 using SolvoSky.Easm.Application.Modules.MailShield;
+using SolvoSky.Easm.Application.Modules.SurfaceWatch;
 using SolvoSky.Easm.Application.Scanning;
 using SolvoSky.Easm.Domain.Results;
 using SolvoSky.Easm.Domain.Scanning;
@@ -154,6 +155,18 @@ internal sealed class FindingQueries(EasmDbContext db) : IFindingQueries
 
             case ScanModules.HistoricIp:
                 await AddEvidenceGroupsAsync(groups, findings, HistoricIpColumns.Groups, cancellationToken).ConfigureAwait(false);
+                break;
+
+            case ScanModules.HeaderHealth:
+                await AddEvidenceGroupsAsync(groups, findings, HeaderHealthColumns.Groups, cancellationToken).ConfigureAwait(false);
+                break;
+
+            case ScanModules.CertPulse:
+                await AddEvidenceGroupsAsync(groups, findings, CertPulseColumns.Groups, cancellationToken).ConfigureAwait(false);
+                break;
+
+            case ScanModules.OpenPorts:
+                await AddEvidenceGroupsAsync(groups, findings, OpenPortsColumns.Groups, cancellationToken).ConfigureAwait(false);
                 break;
         }
 
@@ -462,7 +475,10 @@ internal sealed class FindingQueries(EasmDbContext db) : IFindingQueries
         {
             RootDomain = s.Asset.RootDomain,
             TlsIssuer = s.Asset.TlsIssuer,
-            Evidence = s.Finding.ModuleCode == ScanModules.MailShield || s.Finding.ModuleCode == ScanModules.InfraSight ? s.Finding.Evidence : null,
+            // Modules whose table columns come from the scan evidence (JSON on the finding).
+            Evidence = s.Finding.ModuleCode == ScanModules.MailShield || s.Finding.ModuleCode == ScanModules.InfraSight || s.Finding.ModuleCode == ScanModules.SurfaceWatch
+                ? s.Finding.Evidence
+                : null,
         });
 
     private static List<CountDto> Count(IEnumerable<string> values, int max = MaxGroupValues) =>

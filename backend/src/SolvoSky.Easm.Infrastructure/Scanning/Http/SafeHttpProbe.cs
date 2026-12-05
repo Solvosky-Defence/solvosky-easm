@@ -285,7 +285,7 @@ internal sealed partial class SafeHttpProbe : IDisposable
                     }
                 }
             }
-            else if (headers.Count < MaxHeaders && OutboundSafety.CleanText(string.Join(", ", values), 300) is { } value)
+            else if (headers.Count < MaxHeaders && OutboundSafety.CleanText(string.Join(", ", values), MaxHeaderLength(key)) is { } value)
             {
                 headers[key] = value;
             }
@@ -293,6 +293,13 @@ internal sealed partial class SafeHttpProbe : IDisposable
 
         return new PageResult(url, (int)response.StatusCode, headers, cookies.Distinct(StringComparer.Ordinal).ToList(), html, redirectsTo, null, null);
     }
+
+    /// <summary>
+    /// Header values are clipped to 300 characters, except Content-Security-Policy: a real policy is often longer, and a
+    /// clipped one would be judged wrongly (Header Health). Still cleaned and bounded.
+    /// </summary>
+    private static int MaxHeaderLength(string name) =>
+        name is "content-security-policy" or "content-security-policy-report-only" ? 4096 : 300;
 
     private static async Task<string> ReadTextAsync(HttpContent content, int maxBytes, CancellationToken cancellationToken)
     {
