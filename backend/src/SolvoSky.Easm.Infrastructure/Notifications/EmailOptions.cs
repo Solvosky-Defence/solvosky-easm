@@ -14,6 +14,19 @@ public enum SmtpSecurity
     None,
 }
 
+/// <summary>How e-mail leaves the server.</summary>
+public enum EmailTransport
+{
+    /// <summary>SMTP (Brevo relay on 587/465, Mailpit locally).</summary>
+    Smtp,
+
+    /// <summary>
+    /// Brevo's transactional e-mail API over HTTPS (port 443) – for hosts that block outbound SMTP ports, such as
+    /// Render's free plan.
+    /// </summary>
+    BrevoApi,
+}
+
 /// <summary>
 /// Section <c>Email</c> (docs/email.md). Off by default: then invitations keep the manual flow (temporary password
 /// shown once in the CPanel). The SMTP username and password are secrets – user-secrets locally, secret store on
@@ -38,7 +51,12 @@ public sealed class EmailOptions
     /// <summary>False only in automated tests, which run the sender step by step.</summary>
     public bool BackgroundProcessing { get; set; } = true;
 
+    /// <summary>SMTP (default) or Brevo's HTTPS API.</summary>
+    public EmailTransport Transport { get; set; } = EmailTransport.Smtp;
+
     public SmtpOptions Smtp { get; set; } = new();
+
+    public BrevoApiOptions BrevoApi { get; set; } = new();
 
     /// <summary>Returns null when valid, otherwise the reason (startup refuses to continue).</summary>
     public static string? Validate(EmailOptions options, bool isDevelopment)
@@ -49,30 +67,12 @@ public sealed class EmailOptions
             return null;
         }
 
-        var smtp = options.Smtp;
-        if (string.IsNullOrWhiteSpace(smtp.Host))
+        var transport = options.Transport == EmailTransport.BrevoApi
+            ? ValidateBrevoApi(options.BrevoApi)
+            : ValidateSmtp(options.Smtp, isDevelopment);
+        if (transport is not null)
         {
-            return "Email:Smtp:Host is required when Email:Enabled is true.";
-        }
-
-        if (smtp.Port is < 1 or > 65535)
-        {
-            return "Email:Smtp:Port must be between 1 and 65535.";
-        }
-
-        if (smtp.Security == SmtpSecurity.None && !isDevelopment)
-        {
-            return "Email:Smtp:Security=None is allowed in Development only. Use StartTls (port 587) or SslOnConnect (465).";
-        }
-
-        if (string.IsNullOrWhiteSpace(smtp.Username) != string.IsNullOrWhiteSpace(smtp.Password))
-        {
-            return "Email:Smtp:Username and Email:Smtp:Password must be set together.";
-        }
-
-        if (!isDevelopment && string.IsNullOrWhiteSpace(smtp.Username))
-        {
-            return "Email:Smtp:Username and Password are required outside Development.";
+            return transport;
         }
 
         if (!IsPlainAddress(options.FromAddress))
@@ -96,6 +96,43 @@ public sealed class EmailOptions
         }
 
         return null;
+    }
+
+    private static string? ValidateBrevoApi(BrevoApiOptions api)
+    {
+        if (string.IsNullOrWhiteSpace(api.ApiKey) || api.ApiKey.Length > 200 || api.ApiKey.Any(c => char.IsControl(c) || char.IsWhiteSpace(c)))
+        {
+            return "Email:BrevoApi:ApiKey is required when Email:Transport is BrevoApi.";
+        }
+
+        return api.TimeoutSeconds is < 5 or > 120 ? "Email:BrevoApi:TimeoutSeconds must be between 5 and 120." : null;
+    }
+
+    private static string? ValidateSmtp(SmtpOptions smtp, bool isDevelopment)
+    {
+        if (string.IsNullOrWhiteSpace(smtp.Host))
+        {
+            return "Email:Smtp:Host is required when Email:Enabled is true.";
+        }
+
+        if (smtp.Port is < 1 or > 65535)
+        {
+            return "Email:Smtp:Port must be between 1 and 65535.";
+        }
+
+        if (smtp.Security == SmtpSecurity.None && !isDevelopment)
+        {
+            return "Email:Smtp:Security=None is allowed in Development only. Use StartTls (port 587) or SslOnConnect (465).";
+        }
+
+        if (string.IsNullOrWhiteSpace(smtp.Username) != string.IsNullOrWhiteSpace(smtp.Password))
+        {
+            return "Email:Smtp:Username and Email:Smtp:Password must be set together.";
+        }
+
+        return !isDevelopment && string.IsNullOrWhiteSpace(smtp.Username)
+            ? "Email:Smtp:Username and Password are required outside Development."
+            : null;
     }
 
     private static bool IsPlainAddress(string? value)
@@ -129,4 +166,12 @@ public sealed class SmtpOptions
     public string? Password { get; set; }
 
     public int TimeoutSeconds { get; set; } = 30;
+}
+
+/// <summary>Brevo transactional e-mail API (https://api.brevo.com). The API key is a secret.</summary>
+public sealed class BrevoApiOptions
+{
+    public string? ApiKey { get; set; }
+
+    public int TimeoutSeconds { get; set; } = 20;
 }
