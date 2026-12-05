@@ -1,57 +1,10 @@
 # Render Blueprint – SolvoSky EASM production (docs/deployment-render.md). Deploys from the main branch.
-# Region Singapore (Render has no India region). The browser only talks to the frontend address
-# (solvosky-easm-web): /api/* is passed on to the API, so sign-in cookies and the CSRF check stay same-origin.
+# Region Singapore (Render has no India region). The frontend is on Vercel (frontend/vercel.json): the browser
+# only talks to the Vercel address and /api/* is passed on to this API, so cookies and the CSRF check stay same-origin.
 #
 # Values marked sync: false are entered in the Render dashboard when the Blueprint is created – never in git.
 
 services:
-  # Frontend – React (Vite) as a free static site
-  - type: web
-    name: solvosky-easm-web
-    runtime: static
-    branch: main
-    rootDir: frontend
-    buildCommand: npm ci && npm run build
-    staticPublishPath: ./dist
-    autoDeploy: true
-    envVars:
-      - key: NODE_VERSION
-        value: "26"
-      # Cloudflare Turnstile SITE key (public, built into the page)
-      - key: VITE_TURNSTILE_SITE_KEY
-        sync: false
-    routes:
-      # API calls go to the API service; the browser stays on this address.
-      - type: rewrite
-        source: /api/*
-        destination: https://solvosky-easm-api.onrender.com/api/*
-      # Page routes (/app/..., /admin/...) are handled by the React router.
-      - type: rewrite
-        source: /*
-        destination: /index.html
-    headers:
-      - path: /*
-        name: Content-Security-Policy
-        value: "default-src 'self'; script-src 'self' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; connect-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
-      - path: /*
-        name: Strict-Transport-Security
-        value: max-age=31536000; includeSubDomains
-      - path: /*
-        name: X-Content-Type-Options
-        value: nosniff
-      - path: /*
-        name: X-Frame-Options
-        value: DENY
-      - path: /*
-        name: Referrer-Policy
-        value: strict-origin-when-cross-origin
-      - path: /*
-        name: Permissions-Policy
-        value: camera=(), microphone=(), geolocation=()
-      - path: /assets/*
-        name: Cache-Control
-        value: public, max-age=31536000, immutable
-
   # API – ASP.NET Core (backend/Dockerfile.api)
   - type: web
     name: solvosky-easm-api
@@ -77,16 +30,18 @@ services:
       - key: ForwardedHeaders__KnownNetworks__0
         value: 10.0.0.0/8
       # The browser origin (CSRF and CORS check) and the address used in e-mail links.
+      # https://<project>.vercel.app (no slash at the end)
       - key: Cors__AllowedOrigins__0
-        value: https://solvosky-easm-web.onrender.com
+        sync: false
       - key: App__PublicBaseUrl
-        value: https://solvosky-easm-web.onrender.com
+        sync: false
       - key: AllowedHosts
         value: solvosky-easm-api.onrender.com
       - key: Turnstile__SecretKey
         sync: false
+      # <project>.vercel.app (host name only)
       - key: Turnstile__AllowedHostnames__0
-        value: solvosky-easm-web.onrender.com
+        sync: false
       # Users reach the API through the frontend proxy (shared addresses), so allow a few more sign-ins per minute.
       - key: RateLimiting__Auth__PermitLimit
         value: "20"
