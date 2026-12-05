@@ -397,6 +397,15 @@ function ModulesPanel({
   const setMode = useSetScanMode()
   const startScan = useStartScan()
   const [notice, setNotice] = useState<string | null>(null)
+  // Modules whose "Scan now" request is in flight: only that row's button waits, the others stay usable.
+  const [starting, setStarting] = useState<ReadonlySet<string>>(() => new Set())
+  const markStarting = (code: string, on: boolean) =>
+    setStarting((prev) => {
+      const next = new Set(prev)
+      if (on) next.add(code)
+      else next.delete(code)
+      return next
+    })
   const { nameOf } = useModuleOptions()
   const fail = (e: unknown) => onError(apiMessage(e))
 
@@ -441,25 +450,29 @@ function ModulesPanel({
       render: (m) => (
         <RowButton
           tone="primary"
-          disabled={!org.canScan || startScan.isPending}
-          onClick={() => {
+          disabled={!org.canScan || starting.has(m.code)}
+          aria-busy={starting.has(m.code)}
+          onClick={async () => {
+            if (starting.has(m.code)) return
             setNotice(null)
-            startScan.mutate(
-              { id: org.id, moduleCode: m.code },
-              {
-                onError: fail,
-                onSuccess: (result) =>
-                  setNotice(
-                    result.alreadyQueued
-                      ? `A ${m.name} scan was already waiting; your request joined it.`
-                      : `${m.name} scan queued. Progress is shown under Scans below.`,
-                  ),
-              },
-            )
+            markStarting(m.code, true)
+            try {
+              // mutateAsync: each row gets its own result even when several rows are clicked quickly.
+              const result = await startScan.mutateAsync({ id: org.id, moduleCode: m.code })
+              setNotice(
+                result.alreadyQueued
+                  ? `A ${m.name} scan was already waiting; your request joined it.`
+                  : `${m.name} scan queued. Progress is shown under Scans below.`,
+              )
+            } catch (e) {
+              fail(e)
+            } finally {
+              markStarting(m.code, false)
+            }
           }}
           title={org.canScan ? undefined : 'Scanning is paused or the subscription is not active'}
         >
-          Scan now
+          {starting.has(m.code) ? 'Queuing…' : 'Scan now'}
         </RowButton>
       ),
     },

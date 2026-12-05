@@ -7,6 +7,7 @@ using SolvoSky.Easm.Application.Common.Paging;
 using SolvoSky.Easm.Application.Findings;
 using SolvoSky.Easm.Application.Modules.InfraSight;
 using SolvoSky.Easm.Application.Modules.MailShield;
+using SolvoSky.Easm.Application.Modules.SurfaceWatch;
 using SolvoSky.Easm.Application.Scanning;
 using SolvoSky.Easm.Domain.Results;
 using SolvoSky.Easm.Domain.Scanning;
@@ -87,7 +88,11 @@ internal sealed class FindingQueries(EasmDbContext db) : IFindingQueries
 
     public async Task<FindingSummaryDto> SummaryAsync(string moduleCode, string subModuleCode, DateOnly today, CancellationToken cancellationToken)
     {
-        var findings = db.Findings.AsNoTracking().Where(f => f.ModuleCode == moduleCode && f.SubModuleCode == subModuleCode);
+        var oneRowPerHost = subModuleCode == ScanModules.HistoricIp;
+        var namesOnly = subModuleCode == ScanModules.SubdomainMapper;
+        var findings = db.Findings.AsNoTracking().Where(f => f.ModuleCode == moduleCode && f.SubModuleCode == subModuleCode
+            && (!oneRowPerHost || f.Key == string.Empty)
+            && (!namesOnly || db.Assets.Any(a => a.Id == f.AssetId && a.Kind != AssetKind.IpAddress)));
         var groups = new Dictionary<string, IReadOnlyList<CountDto>>(StringComparer.Ordinal);
 
         var total = await findings.LongCountAsync(cancellationToken).ConfigureAwait(false);
@@ -150,6 +155,18 @@ internal sealed class FindingQueries(EasmDbContext db) : IFindingQueries
 
             case ScanModules.HistoricIp:
                 await AddEvidenceGroupsAsync(groups, findings, HistoricIpColumns.Groups, cancellationToken).ConfigureAwait(false);
+                break;
+
+            case ScanModules.HeaderHealth:
+                await AddEvidenceGroupsAsync(groups, findings, HeaderHealthColumns.Groups, cancellationToken).ConfigureAwait(false);
+                break;
+
+            case ScanModules.CertPulse:
+                await AddEvidenceGroupsAsync(groups, findings, CertPulseColumns.Groups, cancellationToken).ConfigureAwait(false);
+                break;
+
+            case ScanModules.OpenPorts:
+                await AddEvidenceGroupsAsync(groups, findings, OpenPortsColumns.Groups, cancellationToken).ConfigureAwait(false);
                 break;
         }
 
@@ -312,7 +329,13 @@ internal sealed class FindingQueries(EasmDbContext db) : IFindingQueries
 
     private IQueryable<FindingSource> Filtered(string moduleCode, string subModuleCode, FindingListQuery query, DateOnly today)
     {
-        var source = Joined().Where(s => s.Finding.ModuleCode == moduleCode && s.Finding.SubModuleCode == subModuleCode);
+        // IP Tracking shows one row per host (no key); per-address rows of the earlier layout are history only.
+        // Subdomain Mapper lists host names only (an IP address row from an earlier version is not shown).
+        var oneRowPerHost = subModuleCode == ScanModules.HistoricIp;
+        var namesOnly = subModuleCode == ScanModules.SubdomainMapper;
+        var source = Joined().Where(s => s.Finding.ModuleCode == moduleCode && s.Finding.SubModuleCode == subModuleCode
+            && (!oneRowPerHost || s.Finding.Key == string.Empty)
+            && (!namesOnly || s.Asset.Kind != AssetKind.IpAddress));
 
         if (query.Status is { } status)
         {
@@ -452,7 +475,10 @@ internal sealed class FindingQueries(EasmDbContext db) : IFindingQueries
         {
             RootDomain = s.Asset.RootDomain,
             TlsIssuer = s.Asset.TlsIssuer,
-            Evidence = s.Finding.ModuleCode == ScanModules.MailShield || s.Finding.ModuleCode == ScanModules.InfraSight ? s.Finding.Evidence : null,
+            // Modules whose table columns come from the scan evidence (JSON on the finding).
+            Evidence = s.Finding.ModuleCode == ScanModules.MailShield || s.Finding.ModuleCode == ScanModules.InfraSight || s.Finding.ModuleCode == ScanModules.SurfaceWatch
+                ? s.Finding.Evidence
+                : null,
         });
 
     private static List<CountDto> Count(IEnumerable<string> values, int max = MaxGroupValues) =>

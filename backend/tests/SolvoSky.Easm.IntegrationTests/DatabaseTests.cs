@@ -99,11 +99,13 @@ public sealed class DatabaseTests(PostgresApiFactory factory) : IClassFixture<Po
 
         var columns = openPorts.GetProperty("columns").EnumerateArray().ToList();
         columns.Select(c => c.GetProperty("key").GetString())
-            .ShouldBe(new[] { "id", "asset", "port", "service", "protocol", "severity", "status", "detected", "actions" }); // same ending in every table
+            .ShouldBe(new[] { "id", "asset", "hosts", "port", "service", "protocol", "severity", "status", "detected", "actions" }); // same ending in every table
 
         var port = columns.Single(c => c.GetProperty("key").GetString() == "port");
         port.GetProperty("kind").GetString().ShouldBe("monoStrong");
-        port.GetProperty("isSortable").GetBoolean().ShouldBeTrue();
+        port.GetProperty("isSortable").GetBoolean().ShouldBeFalse(); // evidence columns are not sortable on the server
+        columns.Single(c => c.GetProperty("key").GetString() == "hosts").GetProperty("kind").GetString().ShouldBe("tags");
+        columns.Single(c => c.GetProperty("key").GetString() == "asset").GetProperty("isSortable").GetBoolean().ShouldBeTrue();
         columns.Single(c => c.GetProperty("key").GetString() == "actions").GetProperty("isSortable").GetBoolean().ShouldBeFalse();
     }
 

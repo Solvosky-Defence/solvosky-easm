@@ -5,6 +5,7 @@ using SolvoSky.Easm.Application.Modules.InfraSight;
 using SolvoSky.Easm.Domain.Results;
 using SolvoSky.Easm.Infrastructure.Modules.InfraSight.HistoricIp;
 using SolvoSky.Easm.Infrastructure.Modules.InfraSight.TechStack;
+using SolvoSky.Easm.Infrastructure.Scanning;
 using SolvoSky.Easm.Infrastructure.Scanning.Http;
 
 namespace SolvoSky.Easm.UnitTests.Modules.InfraSight;
@@ -98,6 +99,62 @@ public sealed class InfraSightTests
     }
 
     [Fact]
+    public void PassiveDns_ForAnAddress_KeepsHostNamesOfThatAddressOnly()
+    {
+        var address = System.Net.IPAddress.Parse("203.0.114.10");
+        var records = PassiveDnsClient.ParseAddress(Encoding.UTF8.GetBytes("""
+            {"passive_dns":[
+              {"hostname":"shop.example.com","address":"203.0.114.10","record_type":"A","first":"2024-01-01T00:00:00","last":"2025-06-01T00:00:00"},
+              {"hostname":"other.example.net","address":"203.0.114.11","record_type":"A"},
+              {"hostname":"not a host","address":"203.0.114.10","record_type":"A"},
+              {"hostname":"cname.example.com","address":"203.0.114.10","record_type":"CNAME"}]}
+            """), address);
+
+        records.Select(r => r.Host).ShouldBe(["shop.example.com"]);
+        PassiveDnsClient.ParseAddress(Encoding.UTF8.GetBytes("not json"), address).ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void IpTracking_AddressIdentifier_ShowsItsNetworkAndHostNames()
+    {
+        var place = new IpPlace("Mumbai, India", "IN", "Provider A", "AS64496");
+        var hostnames = new List<PassiveDnsRecord>
+        {
+            new("shop.example.com", "203.0.114.10", Now.AddDays(-200), Now.AddDays(-3)),
+            new("old.example.com", "203.0.114.10", Now.AddDays(-400), Now.AddDays(-300)),
+        };
+
+        var outcome = HistoricIpRules.EvaluateAddress("203.0.114.10", place, hostnames, earlierNetwork: "Provider A", ["verified IP identifier"], Now);
+
+        outcome.Rule.Severity.ShouldBe(FindingSeverity.Low);
+        outcome.Evidence.Kind.ShouldBe("address");
+        outcome.Evidence.Columns["asn"].Text.ShouldBe("AS64496");
+        outcome.Evidence.Hostnames!.Select(h => h.Host).ShouldBe(["shop.example.com", "old.example.com"]);
+        outcome.Evidence.Profile.TotalIps.ShouldBe(1);
+
+        var moved = HistoricIpRules.EvaluateAddress("203.0.114.10", place, [], earlierNetwork: "Provider B", ["verified IP identifier"], Now);
+        moved.Rule.Severity.ShouldBe(FindingSeverity.Medium);
+        moved.Rule.Note.ShouldBe("Network owner changed from Provider B to Provider A");
+    }
+
+    [Fact]
+    public void ScanTargets_AreBuiltForDomainsSubdomainsAndPublicAddressesOnly()
+    {
+        var id = Guid.NewGuid();
+        ScanJobRunner.ToTarget(id, "domain", "example.com")!.Kind.ShouldBe(ScanTargetKind.Domain);
+        ScanJobRunner.ToTarget(id, "subdomain", "shop.example.com")!.Kind.ShouldBe(ScanTargetKind.Subdomain);
+        ScanJobRunner.ToTarget(id, "ip-address", "8.8.8.8")!.Address.ToString().ShouldBe("8.8.8.8");
+        ScanJobRunner.ToTarget(id, "ip-address", "10.0.0.1").ShouldBeNull(); // private: never scanned
+        ScanJobRunner.ToTarget(id, "ip-address", "127.1").ShouldBeNull(); // non-canonical form
+        ScanJobRunner.ToTarget(id, "domain", "https://example.com/x").ShouldBeNull();
+        ScanJobRunner.ToTarget(id, "keyword", "Acme").ShouldBeNull();
+
+        var address = ScanJobRunner.ToTarget(id, "ip-address", "8.8.8.8")!;
+        Should.Throw<InvalidOperationException>(() => address.Domain); // no name check ever runs on an address
+        address.ToString().ShouldBe("IpAddress 8.8.8.8");
+    }
+
+    [Fact]
     public void HistoricIp_ExposedOriginBehindCdn_IsHigh()
     {
         var facts = new HostFacts(
@@ -115,11 +172,61 @@ public sealed class InfraSightTests
             });
 
         HistoricIpRules.EdgeProvider(facts).ShouldBe("Cloudflare");
-        var outcomes = HistoricIpRules.Evaluate(facts, new Dictionary<string, string>(StringComparer.Ordinal) { ["88.99.1.2"] = "HTTPS 200" }, Now);
+        var outcome = HistoricIpRules.Evaluate(facts, new Dictionary<string, string>(StringComparer.Ordinal) { ["88.99.1.2"] = "HTTPS 200" }, Now);
 
-        outcomes.Single(o => o.Ip == "88.99.1.2").Rule.Severity.ShouldBe(FindingSeverity.High);
-        outcomes.Single(o => o.Ip == "104.16.1.1").Rule.Severity.ShouldBe(FindingSeverity.Low);
-        outcomes.Single(o => o.Ip == "88.99.1.2").Evidence.Facets!["exposure"].ShouldBe(["Exposed"]);
+        outcome.Rule.Severity.ShouldBe(FindingSeverity.High);
+        outcome.Evidence.Facets["exposure"].ShouldBe(["Exposed"]);
+        outcome.Evidence.Columns["ip"].Text.ShouldBe("104.16.1.1"); // the row shows the current address
+        outcome.Evidence.Addresses.Single(a => a.Ip == "88.99.1.2").Status.ShouldBe(HistoricIpRules.Exposed);
+        outcome.Evidence.Addresses.Single(a => a.Ip == "104.16.1.1").Status.ShouldBe(HistoricIpRules.Current);
+    }
+
+    [Fact]
+    public void IpTracking_OneRowPerHost_WithCurrentAddressAndHistory()
+    {
+        var facts = new HostFacts(
+            "abs.com",
+            new HashSet<string>(StringComparer.Ordinal) { "4.4.4.4" },
+            [],
+            [
+                new IpHistory("4.4.4.2", Now.AddDays(-120), Now.AddDays(-50), ["passive DNS (AlienVault OTX)"]),
+                new IpHistory("4.4.4.4", Now.AddDays(-1), Now, ["current DNS (both resolvers)"]),
+                new IpHistory("4.4.4.3", Now.AddDays(-49), Now.AddDays(-2), ["earlier scans"]),
+            ],
+            new Dictionary<string, IpPlace>(StringComparer.Ordinal)
+            {
+                ["4.4.4.4"] = new("New York, United States", "US", "Provider A", "AS64496"),
+                ["4.4.4.3"] = new("Berlin, Germany", "DE", "Provider B", "AS64497"),
+            });
+
+        var outcome = HistoricIpRules.Evaluate(facts, new Dictionary<string, string>(StringComparer.Ordinal), Now);
+        var evidence = outcome.Evidence;
+
+        evidence.Columns["ip"].Text.ShouldBe("4.4.4.4");
+        evidence.Columns["ipVersion"].Text.ShouldBe("IPv4");
+        evidence.Columns["asn"].Text.ShouldBe("AS64496");
+        evidence.Columns["provider"].Text.ShouldBe("Provider A");
+        evidence.Columns["location"].Text.ShouldBe("New York, United States");
+        evidence.Addresses.Select(a => a.Ip).ShouldBe(["4.4.4.4", "4.4.4.3", "4.4.4.2"]);
+        evidence.Profile.PreviousIp.ShouldBe("4.4.4.3");
+        evidence.Profile.TotalIps.ShouldBe(3);
+        evidence.Profile.IpVersion.ShouldBe("IPv4");
+        evidence.Profile.FirstSeen.ShouldBe("2026-08-05");
+        evidence.Facets["previousIp"].ShouldBe(["4.4.4.3", "4.4.4.2"]);
+        outcome.Rule.Severity.ShouldBe(FindingSeverity.Medium); // moved from Germany two days ago
+    }
+
+    [Fact]
+    public void IpTracking_ReadsTheHistoryOfThePreviousScan()
+    {
+        const string Evidence = """{"addresses":[{"ip":"4.4.4.3","firstSeen":"2026-10-15","lastSeen":"2026-12-03"},{"ip":"not an ip","firstSeen":"2026-01-01"}]}""";
+
+        var earlier = HistoricIpScanner.EarlierAddresses(Evidence);
+
+        earlier.Count.ShouldBe(1);
+        earlier[0].Ip.ShouldBe("4.4.4.3");
+        earlier[0].First.ShouldBe(new DateTimeOffset(2026, 10, 15, 0, 0, 0, TimeSpan.Zero));
+        HistoricIpScanner.EarlierAddresses("not json").ShouldBeEmpty();
     }
 
     [Fact]
@@ -139,7 +246,7 @@ public sealed class InfraSightTests
                 ["88.99.1.2"] = new("Falkenstein, Germany", "DE", "Hetzner Online GmbH", "AS24940"),
             });
 
-        var current = HistoricIpRules.Evaluate(facts, new Dictionary<string, string>(StringComparer.Ordinal), Now).Single(o => o.Ip == "13.200.1.1");
+        var current = HistoricIpRules.Evaluate(facts, new Dictionary<string, string>(StringComparer.Ordinal), Now);
 
         current.Rule.Severity.ShouldBe(FindingSeverity.Medium);
         current.Rule.Note!.ShouldStartWith("Hosting moved from Falkenstein, Germany");

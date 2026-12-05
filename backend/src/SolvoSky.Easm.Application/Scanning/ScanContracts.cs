@@ -14,20 +14,35 @@ public static class ScanModules
     public const string MailSecurity = "mail-security";
     public const string BimiRecords = "bimi-records";
 
+    public const string SurfaceWatch = "surfacewatch";
+    public const string HeaderHealth = "header-health";
+    public const string CertPulse = "certpulse";
+
+    public const string OpenPorts = "open-ports";
+
     public const string InfraSight = "infrasight";
     public const string TechStack = "tech-stack";
     public const string HistoricIp = "historic-ip";
 
+    /// <summary>Identifier type codes (catalog.identifier_types) the scanners understand.</summary>
+    public const string DomainType = "domain";
+    public const string SubdomainType = "subdomain";
+    public const string IpAddressType = "ip-address";
+
     /// <summary>
     /// Which identifier types each scannable module works on. Verifying an identifier of one of these types
-    /// starts the module's first (onboarding) scan. Later modules (IP, app URL …) add their entry here.
+    /// starts the module's first (onboarding) scan; a scan reads all of them, and each sub-module picks the kinds it
+    /// supports (AssetScope and Email Security: host names only; InfraSight and SurfaceWatch Open Ports: names and IP addresses). Later modules (app URL …) add their entry here.
     /// </summary>
     public static readonly IReadOnlyDictionary<string, IReadOnlySet<string>> IdentifierTypes =
         new Dictionary<string, IReadOnlySet<string>>(StringComparer.Ordinal)
         {
-            [AssetScope] = new HashSet<string>(StringComparer.Ordinal) { "domain" },
-            [MailShield] = new HashSet<string>(StringComparer.Ordinal) { "domain" },
-            [InfraSight] = new HashSet<string>(StringComparer.Ordinal) { "domain" },
+            [AssetScope] = new HashSet<string>(StringComparer.Ordinal) { DomainType, SubdomainType },
+            [MailShield] = new HashSet<string>(StringComparer.Ordinal) { DomainType, SubdomainType },
+            [InfraSight] = new HashSet<string>(StringComparer.Ordinal) { DomainType, SubdomainType, IpAddressType },
+
+            // Header Health and CertPulse check web sites by name; Open Ports also checks IP address identifiers.
+            [SurfaceWatch] = new HashSet<string>(StringComparer.Ordinal) { DomainType, SubdomainType, IpAddressType },
         };
 
     public static IReadOnlyList<string> SubModulesOf(string moduleCode) => moduleCode switch
@@ -35,6 +50,7 @@ public static class ScanModules
         AssetScope => [SubdomainMapper, WhoisWatchGuard],
         MailShield => [EmailSpoofing, MailSecurity, BimiRecords],
         InfraSight => [TechStack, HistoricIp],
+        SurfaceWatch => [HeaderHealth, CertPulse, OpenPorts],
         _ => [],
     };
 
@@ -50,6 +66,9 @@ public static class ScanModules
         BimiRecords => "ES-BI",
         TechStack => "IS-TS",
         HistoricIp => "IS-HI",
+        HeaderHealth => "SW-HH",
+        CertPulse => "SW-CP",
+        OpenPorts => "SW-OP",
         _ => throw new ArgumentOutOfRangeException(nameof(subModuleCode), "No reference prefix for this sub-module."),
     };
 }

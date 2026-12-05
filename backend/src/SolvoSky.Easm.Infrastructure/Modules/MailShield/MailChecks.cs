@@ -36,6 +36,9 @@ internal abstract partial class MailScannerBase(
 
     public abstract string SubModuleCode { get; }
 
+    /// <summary>E-mail security lives in DNS under a name: IP address identifiers are not checked.</summary>
+    public IReadOnlySet<ScanTargetKind> TargetKinds => ScanTarget.Names;
+
     protected abstract string FindingType { get; }
 
     protected EasmDbContext Db => db;

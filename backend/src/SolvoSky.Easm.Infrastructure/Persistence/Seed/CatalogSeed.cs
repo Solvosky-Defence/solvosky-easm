@@ -55,7 +55,7 @@ internal static class CatalogSeed
         new("infrasight", "InfraSight", "Technology stack and hosting history.", CatalogStatus.Active,
         [
             new("tech-stack", "Tech Stack"),
-            new("historic-ip", "Historic IP"),
+            new("historic-ip", "IP Tracking"),
         ]),
         new("vulnintel", "VulnIntel", "Known vulnerabilities and exposed admin portals.", CatalogStatus.ComingSoon,
         [
@@ -179,9 +179,9 @@ internal static class CatalogSeed
         ],
         ["surfacewatch/open-ports"] =
         [
-            AlertId, new("asset", "Asset / IP", ColumnKind.Mono), new("port", "Port", ColumnKind.MonoStrong),
-            new("service", "Service", ColumnKind.Text), new("protocol", "Protocol", ColumnKind.Muted, Optional: true),
-            Detected(), StatusCol, SeverityCol("Risk level"), ActionsCol,
+            AlertId, new("asset", "Asset / IP", ColumnKind.Mono), new("hosts", "Domain", ColumnKind.Tags, Sortable: false),
+            new("port", "Port", ColumnKind.MonoStrong, Sortable: false), new("service", "Service", ColumnKind.Text, Sortable: false),
+            new("protocol", "Protocol", ColumnKind.Muted, Sortable: false), Detected(), StatusCol, SeverityCol("Risk level"), ActionsCol,
         ],
         ["surfacewatch/subdomain-takeover"] =
         [
@@ -191,14 +191,14 @@ internal static class CatalogSeed
         ],
         ["surfacewatch/header-health"] =
         [
-            AlertId, new("domain", "Domain", ColumnKind.Domain), new("header", "Header key", ColumnKind.Mono),
-            new("impact", "Impact", ColumnKind.LongText), StatusCol, SeverityCol(), Detected("Detected at"), ActionsCol,
+            AlertId, new("domain", "Domain", ColumnKind.Domain), new("header", "Header key", ColumnKind.Mono, Sortable: false),
+            new("impact", "Impact", ColumnKind.LongText, Sortable: false), StatusCol, SeverityCol(), Detected("Detected at"), ActionsCol,
         ],
         ["surfacewatch/certpulse"] =
         [
-            AlertId, new("domain", "Domain", ColumnKind.Domain), new("issuer", "Issuer", ColumnKind.Text),
-            new("expiration", "Expiration", ColumnKind.Date), new("daysLeft", "Days left", ColumnKind.Days),
-            new("grade", "Grade", ColumnKind.Grade), StatusCol, ActionsCol,
+            AlertId, new("domain", "Domain", ColumnKind.Domain), new("ssl", "SSL", ColumnKind.Ssl, Sortable: false),
+            new("issuer", "Issuer", ColumnKind.Text, Sortable: false), new("expiration", "Expiration", ColumnKind.Date, Sortable: false),
+            new("daysLeft", "Days left", ColumnKind.Days, Sortable: false), StatusCol, ActionsCol,
         ],
         ["surfacewatch/waflyzer"] =
         [
@@ -240,11 +240,12 @@ internal static class CatalogSeed
         ],
         ["infrasight/historic-ip"] =
         [
-            AlertId, new("domain", "Domain name", ColumnKind.Domain),
+            AlertId, new("domain", "Domain", ColumnKind.Domain),
             new("ip", "IP address", ColumnKind.Mono, Sortable: false),
-            new("location", "Current location", ColumnKind.Text, Sortable: false),
-            new("firstSeen", "First seen", ColumnKind.Date, Optional: true, Sortable: false),
-            new("lastSeen", "Last changed", ColumnKind.Date, Sortable: false),
+            new("ipVersion", "IP version", ColumnKind.Text, Sortable: false),
+            new("asn", "ASN", ColumnKind.Mono, Sortable: false),
+            new("provider", "Network", ColumnKind.Text, Sortable: false),
+            new("location", "Location", ColumnKind.Text, Sortable: false),
             SeverityCol(), StatusCol, Detected(), ActionsCol,
         ],
         ["vulnintel/vulnerabilities"] =

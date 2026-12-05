@@ -46,12 +46,38 @@ organisation and sub-module** (`results.finding_counters`, atomic upsert), so ea
 and reveal nothing about other customers. The number never resets; it is unique per organisation. Re-scans keep the
 Alert ID of a finding (same fingerprint).
 
-## Identifiers: domains and hosts
-An identifier of type domain can be a registered domain (`hdfc.bank.in`) or a host below one
-(`onlinesbi.sbi.bank.in`). Subdomain Mapper always shows the identifier itself as a row and everything found below
-it; WHOIS WatchGuard looks up the registered domain (it walks up from the identifier until the registry knows the
-name, e.g. `sbi.bank.in`). Overlapping identifiers share one row per host. Every verified identifier of the
-organisation is scanned in the same scan, one after another (10 minutes at most per identifier).
+## Identifiers: domains, subdomains and IP addresses
+An organisation can have several identifiers of different types; every verified one is scanned in the same scan,
+one after another (domains, then subdomains, then IP addresses; 10 minutes at most per identifier). Adding any of
+them in the CPanel starts the first scan of every module in the plan that works on that type
+(`ScanModules.IdentifierTypes`); each sub-module then scans only the kinds it supports
+(`IModuleScanner.TargetKinds`), and the scan's progress counts exactly those.
+
+| Sub-module | Domain | Subdomain | IP address |
+|---|---|---|---|
+| Subdomain Mapper | ✓ (identifier + names below it) | ✓ (identifier + names below it) | – (the inventory is built from domain names; addresses are InfraSight's) |
+| WHOIS WatchGuard | ✓ | ✓ (registered parent) | – (no registration data for addresses) |
+| Email Spoofing · Mail Security · BIMI | ✓ | ✓ | – (e-mail security lives in DNS under a name) |
+| Tech Stack | ✓ live hosts | ✓ live hosts | ✓ the web server on the address |
+| IP Tracking | ✓ one row per host | ✓ one row per host | ✓ one row: network, ASN, location, host names seen on it (passive DNS); network owner changed since the last scan = Medium |
+| Header Health · CertPulse (SurfaceWatch) | ✓ live web sites | ✓ live web sites | – (checked by name; IP addresses join with Open Ports) |
+
+A domain-type identifier can also be a host below a registered domain (`onlinesbi.sbi.bank.in`). Subdomain Mapper
+always shows the identifier itself as a row and everything found below it; WHOIS WatchGuard looks up the registered
+domain (it walks up from the identifier until the registry knows the name, e.g. `sbi.bank.in`). Overlapping
+identifiers share one row per host. An IP address identifier is scanned by InfraSight only, so adding just an IP
+starts InfraSight (not AssetScope or Email Security).
+
+**What counts as a subdomain.** A candidate name (from CT logs, the domain's MX/NS records or the common-names
+list) is stored only when both resolvers return at least one IP address for it, or when it is a dangling CNAME
+(takeover risk). Some DNS servers answer "exists, no record" (NOERROR/NODATA) for every name; such names have no
+address, nothing runs there, and they are not stored – a known one turns Inactive and its finding resolves after two
+scans. A host with an address that serves no web page (mail, VPN, API, firewalled) is still real and stays listed.
+
+Safety: the Worker validates every identifier again before scanning (a valid host name, or a public IPv4/IPv6
+address in canonical form – private, reserved and odd forms such as `127.1` are never scanned); an address is
+contacted only on ports 80/443, pinned, through the same public-address guard as host names. Asking a name-only
+check for the domain of an address target fails at once (`ScanTarget.Domain`), so no DNS check runs on an address.
 
 Cert Spotter allows few requests without an API key; it is retried twice after its "too many requests" answer and
 otherwise marks the scan **Partial** (crt.sh and DNS results are still saved). For many or large identifiers, create a
@@ -70,8 +96,11 @@ free Cert Spotter key and store it: `dotnet user-secrets set "Scanning:CertSpott
 | `HistoryRetentionDays` | 365 | 30–3650; change history and scan links older than this are deleted daily |
 | `SmtpStartTlsTest` | `true` | Email Security › Mail Security: EHLO / STARTTLS / QUIT on port 25 of up to 3 MX hosts (never sends mail); `false` when the Worker's network blocks port 25 |
 | `SmtpHeloName` | `scanner.solvosky.in` | host name used in EHLO (must be a valid host name) |
-| `InfraSightMaxHosts` | 150 | 10–1000 live hosts per verified domain for Tech Stack and Historic IP |
-| `OriginExposureCheck` | `true` | Historic IP: test whether earlier (pre-CDN) addresses still serve the site |
+| `InfraSightMaxHosts` | 150 | 10–1000 live hosts per verified domain for Tech Stack and IP Tracking |
+| `OriginExposureCheck` | `true` | IP Tracking: test whether earlier (pre-CDN) addresses still serve the site |
+| `SurfaceWatchMaxHosts` | 150 | 10–1000 live web sites per verified domain for Header Health and CertPulse; also the most addresses per identifier for Open Ports |
+| `PortScan` | true | SurfaceWatch Open Ports connects to the curated port list; switch off where active checks are not allowed |
+| `PortProbesPerSecond` | 50 | 5–200 new TCP connections per second for the whole Open Ports scan |
 | `GeoLocation` / `GeoLookupsPerRun` | `true` / 60 | IP location lookups for the Global Threat Map (Worker, every 15 min, 1 per second) |
 | `GeoApiKey` | – | optional ipapi.co key for production volume; **user-secrets / secret store only** |
 | `AutoScanIntervalHours` | 24 | 6–168 |
@@ -142,9 +171,34 @@ Works on the live hosts AssetScope found for each verified domain (the domain it
 | Sub-module | How | Severity |
 |---|---|---|
 | Tech Stack (`IS-TS`, one row per host) | One read-only page request (HTTPS, then HTTP; same-host redirects only; 512 KB max). Headers, cookie **names**, HTML and the CNAME chain are matched against our own signature set (`TechSignatures.cs`, linear-time regexes); versions are checked against endoflife.date (product name only, cached 12 h) | 2+ end-of-life components Critical · 1 High · outdated version Medium · else Low |
-| Historic IP (`IS-HI`, one row per host and address) | Current DNS (both resolvers) + AlienVault OTX passive DNS (domain name only) + earlier scans; location and network from `ip_locations` (≤ 30 new lookups per run). Behind a CDN/WAF today, earlier non-CDN addresses get one pinned HTTPS request: a valid certificate for the host there = origin exposed | origin exposed High · recent move to another country/network Medium · else Low |
+| IP Tracking (code `historic-ip`, `IS-HI`, one row per host: current IP, IP version, ASN, network, location) | Current DNS (both resolvers) + AlienVault OTX passive DNS (domain name only) + earlier scans; location and network from `ip_locations` (≤ 30 new lookups per run). Behind a CDN/WAF today, earlier non-CDN addresses get one pinned HTTPS request: a valid certificate for the host there = origin exposed | origin exposed High · recent move to another country/network Medium · else Low |
 
-Clicking a row opens the evidence cards (`evidence.checks`), like Email Security.
+Clicking a Tech Stack row opens the evidence cards (`evidence.checks`), like Email Security. Clicking an IP
+Tracking row expands it the same way into **Domain IP details**: summary cards (`evidence.profile`: current and previous IP,
+ASN, network owner, location, total IPs seen) and the IP address history (`evidence.addresses`, up to 25 per host, current first; IP
+address, location, network, date detected, status). The
+history of each scan is carried into the next one, so addresses are kept even after passive DNS forgets them.
+Rows of the earlier one-row-per-address layout are hidden from the table and resolve on their own.
+
+## SurfaceWatch (module code `surfacewatch`)
+Works on the live web sites AssetScope found for each verified domain or subdomain (hosts that answered on HTTP or
+HTTPS in the last probe, the identifier itself first, capped by `SurfaceWatchMaxHosts`); every host is resolved again
+on both resolvers and only proven public addresses are contacted (ports 80/443, Open Ports: the curated list below). No
+third-party data source. Open Ports also takes verified IP address identifiers; Header Health and CertPulse take
+names only. Subdomain Takeover and WAFlyzer follow.
+
+| Sub-module | How | Severity |
+|---|---|---|
+| Header Health (`SW-HH`, one row per site and missing or weak header) | One read-only GET of the home page (HTTPS first, same-host redirects only, 512 KB, no cookies sent). Headers are judged by their values: HSTS (max-age 180 days or more), CSP (script-src/default-src without `'unsafe-inline'` – unless nonces/hashes or `'strict-dynamic'` –, without `'unsafe-eval'`, `*`, `http:`, `https:`, `data:`; a `<meta>` CSP counts), X-Frame-Options DENY/SAMEORIGIN or CSP frame-ancestors, X-Content-Type-Options nosniff, Referrer-Policy, Permissions-Policy, COOP, CORP, X-Powered-By and a version in Server. Content headers (CSP, framing, Permissions-Policy, COOP) only for HTML pages. Only a 2xx/3xx answer on the site's own host is judged – error pages and redirects to another host keep the earlier result. Not checked: Expect-CT (retired by browsers), COEP (only for cross-origin isolation). Grade per site: 100 − 30 Critical / 20 High / 10 Medium / 3 Low; A+ nothing to fix, A ≥ 90, B ≥ 75, C ≥ 55, else F. A site with nothing to fix gets one `all_headers_set` row | HSTS missing (or HTTP only, or max-age=0) / CSP missing High · weak HSTS, weak or report-only CSP, framing not blocked, `unsafe-url` referrer Medium · the rest Low |
+| CertPulse (`SW-CP`, one row per HTTPS site) | One TLS handshake on port 443 with the host name (SNI) to the pinned public addresses; nothing is sent over it. The chain is built from the local trust store with **certificate downloads and revocation lookups off**, so no URL from a certificate is ever fetched (a missing intermediate is reported as an incomplete chain). Days left are counted when the table is read (India date). Legacy-TLS support is not probed (the scanner's own OS may refuse TLS 1.0/1.1, which would give wrong answers) – only the negotiated version is reported | expired Critical · not yet valid, wrong host name, self-signed, untrusted issuer, failed handshake, ≤ 7 days left High · ≤ 30 days, incomplete chain, RSA < 2048, SHA-1/MD5 signature, TLS 1.0/1.1 negotiated Medium · else Low |
+
+| Open Ports (`SW-OP`, one row per IP address and open port) | The public addresses of all live hosts (not only web sites) and IP identifiers. **CDN / WAF edge addresses are skipped** (CNAME to CloudFront, Akamai, Fastly, Azure Front Door … or network owner Cloudflare, Akamai, Fastly, Imperva …) – they are the provider's servers. An address shared by several identifiers is checked once per scan. About 85 TCP ports (remote access, databases, caches, containers, admin panels, brokers, web, mail, DNS) with a plain TCP connect (3 s, `PortProbesPerSecond` for the whole scan, 16 ports at a time per address); nothing is sent – up to 256 bytes of greeting are read for 2 s and the service is confirmed from it (SSH, VNC, MySQL, SMTP, FTP, POP3, IMAP), else named by the port ("By port"). UDP is not scanned. The Domain column lists the host names on the address | Telnet, VNC, SMB, databases, Redis, Memcached, Elasticsearch, Docker API, etcd, Kubelet Critical · RDP, FTP, WinRM, admin panels, brokers High · SSH, plain HTTP, other web ports Medium · HTTPS, mail, DNS Low |
+
+A port found closed later resolves on its own after two scans; an address where no port answered at all keeps its
+earlier results (it may be down or blocking the scanner). An Open Ports row expands into its details: IP, port,
+service and how it was identified, the service greeting, the other ports open on that IP, and a searchable table of
+every domain on the IP (up to 500). Header Health and CertPulse rows do not expand (as in the template); the Impact text opens with **View**. Headers that are fixed,
+and sites that stop serving HTTPS, resolve on their own after two scans.
 
 ## API
 Customer workspace (permission in brackets):

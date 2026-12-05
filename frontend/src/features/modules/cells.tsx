@@ -5,6 +5,7 @@ import {
   Eye,
   EyeOff,
   Lock,
+  LockOpen,
   MessageSquare,
   ShieldAlert,
   ShieldCheck,
@@ -265,6 +266,30 @@ export function Cell({
           </span>
         )
       }
+      case 'hostList': {
+        const hosts = (
+          Array.isArray(value) ? value : text === '—' || text === '' ? [] : [text]
+        ).map(String)
+        if (hosts.length === 0) return <span className="text-muted-foreground">—</span>
+        const shown = hosts.slice(0, 5)
+        return (
+          <span className="flex flex-col items-start gap-1">
+            {shown.map((host) => (
+              <span
+                key={host}
+                className="rounded border border-border bg-surface-2 px-1.5 py-0.5 font-mono text-[10.5px] text-muted-foreground"
+              >
+                {host}
+              </span>
+            ))}
+            {hosts.length > shown.length && (
+              <span className="text-[10px] font-semibold text-primary">
+                +{hosts.length - shown.length} more
+              </span>
+            )}
+          </span>
+        )
+      }
       case 'masked':
         return (
           <span className="inline-flex items-center gap-1.5 font-mono text-[11px]">
@@ -344,6 +369,27 @@ export function Cell({
         )
       }
       case 'ssl': {
+        // With a tone (CertPulse): the lock icon only, coloured like the template; the state is the tooltip.
+        const sslTone = asText(row[`${field}Tone`])
+        if (sslTone) {
+          const LockIcon = sslTone === 'bad' ? LockOpen : Lock
+          return (
+            <span
+              className={cn(
+                'inline-flex items-center justify-center',
+                sslTone === 'good'
+                  ? 'text-emerald'
+                  : sslTone === 'warn'
+                    ? 'text-amber'
+                    : 'text-critical',
+              )}
+              title={text}
+            >
+              <LockIcon className="size-4" aria-hidden="true" />
+              <span className="sr-only">{text}</span>
+            </span>
+          )
+        }
         const secure = text === 'Secure'
         return (
           <span

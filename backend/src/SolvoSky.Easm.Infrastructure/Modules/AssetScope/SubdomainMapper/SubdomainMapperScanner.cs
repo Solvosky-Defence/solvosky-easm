@@ -51,6 +51,9 @@ internal sealed partial class SubdomainMapperScanner(
 
     public string SubModuleCode => ScanModules.SubdomainMapper;
 
+    /// <summary>Domains and subdomains only: the inventory is built from the names below them (IP addresses are InfraSight's).</summary>
+    public IReadOnlySet<ScanTargetKind> TargetKinds => ScanTarget.Names;
+
     public async Task RunAsync(ScanRunContext run, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(run);
@@ -226,7 +229,7 @@ internal sealed partial class SubdomainMapperScanner(
             new ParallelOptions { MaxDegreeOfParallelism = ResolveParallelism, CancellationToken = cancellationToken },
             async (name, token) => resolutions[name] = await verifier.ResolveAsync(name, token).ConfigureAwait(false)).ConfigureAwait(false);
 
-        var proven = resolutions.Count(r => r.Value.Kind is ResolutionKind.Resolved or ResolutionKind.Dangling);
+        var proven = resolutions.Count(r => IsHost(r.Key, root, r.Value));
         var unconfirmed = resolutions.Count(r => r.Value.Kind == ResolutionKind.Unconfirmed);
         Step(run, "resolve", root, ScanStepStatus.Succeeded, proven, watch.Elapsed, unconfirmed > 0 ? $"unconfirmed_{unconfirmed}" : null);
         if (unconfirmed > 0 && unconfirmed * 10 > Math.Max(1, resolutions.Count))
@@ -238,7 +241,7 @@ internal sealed partial class SubdomainMapperScanner(
         // Overlapping identifiers (hdfc.bank.in and netbanking.hdfc.bank.in) find the same hosts: a host stored
         // under another identifier is the same asset (one row per organisation and name), never a second one.
         var newlyProven = resolutions
-            .Where(r => r.Value.Kind is ResolutionKind.Resolved or ResolutionKind.Dangling && !known.ContainsKey(r.Key))
+            .Where(r => IsHost(r.Key, root, r.Value) && !known.ContainsKey(r.Key))
             .Select(r => r.Key)
             .ToList();
         var elsewhere = newlyProven.Count == 0
@@ -260,6 +263,19 @@ internal sealed partial class SubdomainMapperScanner(
                 // Real hosts only: a name that resolves only because the domain answers every name (wildcard DNS)
                 // proves nothing about that host, whichever source suggested it. New ones are not added; known ones
                 // are treated as gone, so they turn Inactive and their findings resolve automatically.
+                // The name "exists" but has no address at all (DNS answers NOERROR with no A/AAAA record – some
+                // DNS servers answer that way for every name, and guessed common names then all "exist"). Nothing
+                // runs there, so it is not a host: new ones are not added, known ones are treated as gone.
+                case ResolutionKind.Resolved when !IsHost(name, root, resolution):
+                    if (asset is not null)
+                    {
+                        before.TryAdd(asset.Id, Snapshot(asset));
+                        asset.ObserveMissing(now);
+                        gone.Add(asset);
+                    }
+
+                    break;
+
                 case ResolutionKind.Resolved when name != root && IsWildcardMatch(resolution, wildcard):
                     if (asset is not null)
                     {
@@ -414,6 +430,18 @@ internal sealed partial class SubdomainMapperScanner(
         var addresses = first.Addresses.Concat(second.Addresses).Select(a => a.ToString()).ToHashSet(StringComparer.Ordinal);
         return new Wildcard(addresses, first.CnameChain);
     }
+
+    /// <summary>
+    /// A proven host: both resolvers return at least one address for it, or it is a dangling CNAME (takeover risk).
+    /// "Exists without any address" (NOERROR/NODATA) is not a host – except the identifier itself, which is always
+    /// shown.
+    /// </summary>
+    internal static bool IsHost(string name, string root, Resolution resolution) => resolution.Kind switch
+    {
+        ResolutionKind.Dangling => true,
+        ResolutionKind.Resolved => resolution.Addresses.Count > 0 || string.Equals(name, root, StringComparison.Ordinal),
+        _ => false,
+    };
 
     private static bool IsWildcardMatch(Resolution resolution, Wildcard? wildcard)
     {

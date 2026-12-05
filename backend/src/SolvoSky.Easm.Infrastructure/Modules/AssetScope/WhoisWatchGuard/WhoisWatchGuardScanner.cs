@@ -39,6 +39,9 @@ internal sealed partial class WhoisWatchGuardScanner(
 
     public string SubModuleCode => ScanModules.WhoisWatchGuard;
 
+    /// <summary>Registration data exists for names only (a subdomain is looked up at its registered parent).</summary>
+    public IReadOnlySet<ScanTargetKind> TargetKinds => ScanTarget.Names;
+
     public async Task RunAsync(ScanRunContext run, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(run);

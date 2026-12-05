@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Security;
+using System.Net.Sockets;
 using System.Security.Authentication;
 using System.Security.Cryptography.X509Certificates;
 using System.Text;
@@ -84,7 +85,7 @@ internal sealed partial class SafeHttpProbe : IDisposable
             MaxResponseHeadersLength = 32,
             ConnectCallback = (context, cancellationToken) =>
             {
-                var host = context.DnsEndPoint.Host.ToLowerInvariant();
+                var host = PinKey(context.DnsEndPoint.Host);
                 return pinned.TryGetValue(host, out var addresses)
                     ? OutboundSafety.ConnectPublicAsync(context.DnsEndPoint, AllowedPorts, addresses, cancellationToken)
                     : throw new HttpRequestException(HttpRequestError.ConnectionError, "Host was not proven by the scanner.");
@@ -130,7 +131,9 @@ internal sealed partial class SafeHttpProbe : IDisposable
             return new ProbeResult(null, null, null, null, null, "no_public_address");
         }
 
-        pinned[host] = publicAddresses;
+        var key = PinKey(host);
+        host = UriHost(host);
+        pinned[key] = publicAddresses;
         try
         {
             // HTTP and HTTPS at the same time: a firewalled host costs one timeout, not two.
@@ -163,7 +166,7 @@ internal sealed partial class SafeHttpProbe : IDisposable
         }
         finally
         {
-            pinned.TryRemove(host, out _);
+            pinned.TryRemove(key, out _);
         }
     }
 
@@ -183,7 +186,9 @@ internal sealed partial class SafeHttpProbe : IDisposable
             return PageResult.Failed("no_public_address");
         }
 
-        pinned[host] = publicAddresses;
+        var key = PinKey(host);
+        host = UriHost(host);
+        pinned[key] = publicAddresses;
         try
         {
             var page = await FollowAsync(new Uri($"https://{host}/"), host, cancellationToken).ConfigureAwait(false);
@@ -201,9 +206,21 @@ internal sealed partial class SafeHttpProbe : IDisposable
         }
         finally
         {
-            pinned.TryRemove(host, out _);
+            pinned.TryRemove(key, out _);
         }
     }
+
+    /// <summary>
+    /// The host as written in a URL: an IPv6 address in brackets (an IP address identifier is probed by its address,
+    /// with no host name; such a site rarely has a certificate for its address, so HTTPS often stays unanswered).
+    /// </summary>
+    internal static string UriHost(string host) =>
+        host.Contains(':', StringComparison.Ordinal) && !host.StartsWith('[') && IPAddress.TryParse(host, out var address) && address.AddressFamily == AddressFamily.InterNetworkV6
+            ? $"[{address}]"
+            : host;
+
+    /// <summary>Key of the pinned addresses: lower-case host, an IPv6 address without brackets.</summary>
+    private static string PinKey(string host) => host.Trim('[', ']').ToLowerInvariant();
 
     private async Task<PageResult> FollowAsync(Uri start, string host, CancellationToken cancellationToken)
     {
@@ -268,7 +285,7 @@ internal sealed partial class SafeHttpProbe : IDisposable
                     }
                 }
             }
-            else if (headers.Count < MaxHeaders && OutboundSafety.CleanText(string.Join(", ", values), 300) is { } value)
+            else if (headers.Count < MaxHeaders && OutboundSafety.CleanText(string.Join(", ", values), MaxHeaderLength(key)) is { } value)
             {
                 headers[key] = value;
             }
@@ -276,6 +293,13 @@ internal sealed partial class SafeHttpProbe : IDisposable
 
         return new PageResult(url, (int)response.StatusCode, headers, cookies.Distinct(StringComparer.Ordinal).ToList(), html, redirectsTo, null, null);
     }
+
+    /// <summary>
+    /// Header values are clipped to 300 characters, except Content-Security-Policy: a real policy is often longer, and a
+    /// clipped one would be judged wrongly (Header Health). Still cleaned and bounded.
+    /// </summary>
+    private static int MaxHeaderLength(string name) =>
+        name is "content-security-policy" or "content-security-policy-report-only" ? 4096 : 300;
 
     private static async Task<string> ReadTextAsync(HttpContent content, int maxBytes, CancellationToken cancellationToken)
     {

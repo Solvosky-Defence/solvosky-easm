@@ -4,6 +4,7 @@ using SolvoSky.Easm.Application.Admin;
 using SolvoSky.Easm.Application.Modules.AssetScope;
 using SolvoSky.Easm.Application.Modules.InfraSight;
 using SolvoSky.Easm.Application.Modules.MailShield;
+using SolvoSky.Easm.Application.Modules.SurfaceWatch;
 using SolvoSky.Easm.Application.Scanning;
 using SolvoSky.Easm.Domain.Results;
 
@@ -67,6 +68,18 @@ public static class FindingColumns
 
             case ScanModules.HistoricIp:
                 HistoricIpColumns.Fill(data, row);
+                break;
+
+            case ScanModules.HeaderHealth:
+                HeaderHealthColumns.Fill(data, row);
+                break;
+
+            case ScanModules.CertPulse:
+                CertPulseColumns.Fill(data, row, today);
+                break;
+
+            case ScanModules.OpenPorts:
+                OpenPortsColumns.Fill(data, row);
                 break;
 
             default:

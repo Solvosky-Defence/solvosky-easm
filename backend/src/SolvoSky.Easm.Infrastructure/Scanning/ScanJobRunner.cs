@@ -115,7 +115,8 @@ internal sealed partial class ScanJobRunner(
         var targets = await TargetsAsync(job, stoppingToken).ConfigureAwait(false);
         IReadOnlyList<string> subModules = job.SubModuleCode is { } one ? [one] : ScanModules.SubModulesOf(job.ModuleCode);
         var selected = scanners.Where(s => s.ModuleCode == job.ModuleCode && subModules.Contains(s.SubModuleCode)).ToList();
-        job.SetTargets(targets.Count * selected.Count);
+        // Progress: every sub-module counts the identifiers it can scan (WHOIS has no IP addresses …).
+        job.SetTargets(selected.Sum(s => ScanRunContext.TargetsOf(s, targets).Count));
         await db.SaveWithScanJobAsync(job, stoppingToken).ConfigureAwait(false);
         LogStarted(logger, job.Id, job.OrganizationId, job.ModuleCode, targets.Count);
 
@@ -130,6 +131,12 @@ internal sealed partial class ScanJobRunner(
         {
             foreach (var scanner in selected)
             {
+                run.UseTargetsOf(scanner);
+                if (run.Targets.Count == 0)
+                {
+                    continue; // no identifier this sub-module can scan (e.g. only IP addresses for Email Security)
+                }
+
                 await scanner.RunAsync(run, cancel.Token).ConfigureAwait(false);
             }
 
@@ -219,7 +226,10 @@ internal sealed partial class ScanJobRunner(
         return organization.Modules.Contains(job.ModuleCode) ? null : ScanSkipReasons.ModuleNotInPlan;
     }
 
-    /// <summary>Verified, not removed identifiers of the module's types – read now, not when the scan was queued.</summary>
+    /// <summary>
+    /// Verified, not removed identifiers of the module's types (domains, subdomains, IP addresses) – read now, not
+    /// when the scan was queued. Domains first, then subdomains, then addresses.
+    /// </summary>
     private async Task<IReadOnlyList<ScanTarget>> TargetsAsync(ScanJob job, CancellationToken cancellationToken)
     {
         List<string> types = ScanModules.IdentifierTypes.TryGetValue(job.ModuleCode, out var set) ? set.ToList() : [];
@@ -227,15 +237,36 @@ internal sealed partial class ScanJobRunner(
             .AsNoTracking()
             .Where(i => i.Status == VerificationStatus.Verified && types.Contains(i.TypeCode))
             .OrderBy(i => i.Value)
-            .Select(i => new { i.Id, i.Value })
+            .Select(i => new { i.Id, i.TypeCode, i.Value })
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
 
-        // Defence in depth: only valid domain names reach the scanners.
+        // Defence in depth: the value is validated again for its kind; anything else never reaches a scanner.
         return identifiers
-            .Where(i => DomainName.TryNormalize(i.Value, out var normalized) && normalized == i.Value)
-            .Select(i => new ScanTarget(i.Id, i.Value))
+            .Select(i => ToTarget(i.Id, i.TypeCode, i.Value))
+            .OfType<ScanTarget>()
+            .OrderBy(t => t.Kind)
             .ToList();
+    }
+
+    /// <summary>A scan target for a verified identifier, or null when its type is not scannable or its value is not valid for the type.</summary>
+    internal static ScanTarget? ToTarget(Guid identifierId, string typeCode, string value)
+    {
+        if (!ScanTarget.KindsByType.TryGetValue(typeCode, out var kind))
+        {
+            return null;
+        }
+
+        if (kind == ScanTargetKind.IpAddress)
+        {
+            return IpAddressParser.TryParseStrict(value, out var address) && IpRanges.IsPublic(address) && address.ToString() == value
+                ? new ScanTarget(identifierId, kind, value)
+                : null;
+        }
+
+        return DomainName.TryNormalize(value, out var normalized) && normalized == value
+            ? new ScanTarget(identifierId, kind, value)
+            : null;
     }
 
     private async Task FinishAsync(ScanJob job, CancellationToken cancellationToken)

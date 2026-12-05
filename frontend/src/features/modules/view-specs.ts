@@ -47,10 +47,15 @@ const fixed = (label = 'Fixed', hint = 'Resolved by your team'): KpiSpec => ({
   accent: 'emerald',
   measure: { type: 'status', values: ['Fixed'] },
 })
-const distinct = (label: string, key: string, hint?: string): KpiSpec => ({
+const distinct = (
+  label: string,
+  key: string,
+  hint?: string,
+  accent: KpiSpec['accent'] = 'cyan',
+): KpiSpec => ({
   label,
   hint,
-  accent: 'cyan',
+  accent,
   measure: { type: 'distinct', key },
 })
 const where = (
@@ -154,13 +159,14 @@ export const moduleViews: Record<string, ModuleViewSpec> = {
   },
 
   // ───────────────────────────── SurfaceWatch ─────────────────────────────
+  // Open Ports: one row per IP address and open TCP port; the Domain column lists the host names on that IP.
   'surfacewatch/open-ports': {
     idPrefix: 'SW-OP',
     kpis: [
-      total('Open ports', 'Exposed TCP/UDP services'),
+      total('Open ports', 'Exposed TCP services'),
       criticalHigh('Risky ports', 'Should not be public'),
-      distinct('Services', 'service', 'Different services found'),
-      where('Unknown services', 'service', 'unknown', 'amber', 'Service not identified'),
+      where('Common services', 'serviceClass', 'Common', 'emerald', 'Web, mail, SSH, DNS'),
+      where('Unknown services', 'identified', 'By port', 'amber', 'Not confirmed by the service'),
     ],
     charts: [
       {
@@ -169,18 +175,19 @@ export const moduleViews: Record<string, ModuleViewSpec> = {
         kind: 'bar',
         groupBy: 'service',
       },
-      bySeverity('Open ports by severity'),
+      bySeverity('Open ports by risk level'),
     ],
     table: {
       title: 'Open Port Inventory',
-      subtitle: 'Exposed TCP/UDP services on monitored assets',
+      subtitle: 'Exposed TCP services on monitored assets',
       searchPlaceholder: 'Search ports…',
       columns: [
         alertId,
         col('asset', 'Asset / IP', 'mono'),
-        col('port', 'Port', 'monoStrong'),
-        col('service', 'Service', 'text'),
-        col('protocol', 'Protocol', 'muted', true),
+        { ...col('hosts', 'Domain', 'hostList'), sortable: false },
+        { ...col('port', 'Port', 'monoStrong'), sortable: false },
+        { ...col('service', 'Service', 'text'), sortable: false },
+        { ...col('protocol', 'Protocol', 'muted'), sortable: false },
         detected(),
         status,
         severity('Risk level'),
@@ -222,32 +229,38 @@ export const moduleViews: Record<string, ModuleViewSpec> = {
       ],
     },
   },
+  // Header Health: one row per site and missing or weak header; a site with nothing to fix has one "all set" row.
   'surfacewatch/header-health': {
     idPrefix: 'SW-HH',
     kpis: [
-      distinct('Analyzed sites', 'domain', 'Websites checked'),
-      total('Missing headers', 'Security headers not set'),
-      critical('Critical gaps', 'CSP / HSTS missing'),
-      fixed(),
+      distinct('Analyzed sites', 'site', 'Total scanned'),
+      where('Missing headers', 'check', 'Missing', 'amber', 'Needs implementation'),
+      distinct('A+ grade', 'aplusSite', 'Excellent security', 'emerald'),
+      distinct('Vulnerable', 'vulnerableSite', 'Urgent action required', 'critical'),
     ],
     charts: [
       {
+        title: 'Header Grade Distribution',
+        subtitle: 'Sites grouped by grade band',
+        kind: 'bar',
+        groupBy: 'gradeBand',
+      },
+      {
         title: 'Missing Header Analysis',
-        subtitle: 'Which headers are absent most often',
+        subtitle: 'Which headers are missing or weak most often',
         kind: 'bar',
         groupBy: 'header',
       },
-      bySeverity('Header findings by severity'),
     ],
     table: {
       title: 'Detailed Header Analysis',
       subtitle: 'HTTP security headers, impact and the value that should be published',
-      searchPlaceholder: 'Search headers…',
+      searchPlaceholder: 'Search domain…',
       columns: [
         alertId,
-        col('domain', 'Domain', 'domain'),
-        col('header', 'Header key', 'mono'),
-        col('impact', 'Impact', 'longText'),
+        { ...col('domain', 'Domain', 'domain'), subKey: 'summary' },
+        { ...col('header', 'Header key', 'mono'), sortable: false },
+        { ...col('impact', 'Impact', 'longText'), sortable: false },
         status,
         severity(),
         detected('Detected at'),
@@ -265,10 +278,10 @@ export const moduleViews: Record<string, ModuleViewSpec> = {
     ],
     charts: [
       {
-        title: 'Grade Distribution',
-        subtitle: 'TLS configuration grade',
+        title: 'SSL Protection',
+        subtitle: 'Certificate checks per site',
         kind: 'donut',
-        groupBy: 'grade',
+        groupBy: 'sslState',
       },
       {
         title: 'Certificates by Issuer',
@@ -279,15 +292,15 @@ export const moduleViews: Record<string, ModuleViewSpec> = {
     ],
     table: {
       title: 'Certificate Details',
-      subtitle: 'Validity, expiry countdown and configuration grade',
-      searchPlaceholder: 'Search certificates…',
+      subtitle: 'SSL protection, validity and expiry countdown',
+      searchPlaceholder: 'Search domain…',
       columns: [
         alertId,
-        col('domain', 'Domain', 'domain'),
-        col('issuer', 'Issuer', 'text'),
-        col('expiration', 'Expiration', 'date'),
-        col('daysLeft', 'Days left', 'days'),
-        col('grade', 'Grade', 'grade'),
+        { ...col('domain', 'Domain', 'domain'), subKey: 'summary' },
+        { ...col('ssl', 'SSL', 'ssl'), sortable: false },
+        { ...col('issuer', 'Issuer', 'text'), sortable: false },
+        { ...col('expiration', 'Expiration', 'date'), sortable: false },
+        { ...col('daysLeft', 'Days left', 'days'), sortable: false },
         status,
         actions,
       ],
@@ -371,39 +384,41 @@ export const moduleViews: Record<string, ModuleViewSpec> = {
       ],
     },
   },
+  // IP Tracking (code historic-ip): one row per host with its current address; the row opens the IP history.
   'infrasight/historic-ip': {
     idPrefix: 'IS-HI',
     kpis: [
-      distinct('Hosts tracked', 'host', 'Live hosts with history'),
-      where('Previous IPs', 'ipState', 'Previous', 'cyan', 'Addresses used before'),
-      distinct('Hosting countries', 'country', 'Where the hosts run'),
+      distinct('Domains tracked', 'host', 'Live hosts monitored'),
+      distinct('Previous IPs', 'previousIp', 'Addresses used before'),
+      distinct('Hosting countries', 'country', 'Where the hosts run now'),
       where('Origin exposed', 'exposure', 'Exposed', 'critical', 'CDN/WAF can be bypassed'),
     ],
     charts: [
       {
         title: 'Hosting Locations',
-        subtitle: 'Addresses per country',
+        subtitle: 'Hosts per country of their current IP',
         kind: 'bar',
         groupBy: 'country',
       },
       {
-        title: 'Address History',
-        subtitle: 'Current and previous addresses',
+        title: 'IP Change Status',
+        subtitle: 'Hosts by address changes',
         kind: 'donut',
-        groupBy: 'ipState',
+        groupBy: 'ipChange',
       },
     ],
     table: {
-      title: 'Detailed Asset History',
-      subtitle: 'IP address changes for monitored hosts – click a row for the evidence',
+      title: 'Tracked Domains',
+      subtitle: 'Current IP, network and location of each host – click a row for its IP history',
       searchPlaceholder: 'Search domain…',
       columns: [
         alertId,
-        { ...col('domain', 'Domain name', 'domain'), subKey: 'summary' },
+        { ...col('domain', 'Domain', 'domain'), subKey: 'summary' },
         { ...col('ip', 'IP address', 'mono'), sortable: false },
-        { ...col('location', 'Current location', 'text'), subKey: 'provider', sortable: false },
-        { ...col('firstSeen', 'First seen', 'date', true), sortable: false },
-        { ...col('lastSeen', 'Last changed', 'date'), sortable: false },
+        { ...col('ipVersion', 'IP version', 'text'), sortable: false },
+        { ...col('asn', 'ASN', 'mono'), sortable: false },
+        { ...col('provider', 'Network', 'text'), sortable: false },
+        { ...col('location', 'Location', 'text'), sortable: false },
         severity(),
         status,
         detected(),

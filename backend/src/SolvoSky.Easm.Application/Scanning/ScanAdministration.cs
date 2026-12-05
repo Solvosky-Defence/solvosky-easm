@@ -109,7 +109,7 @@ public static class ScanSkipMessages
         ScanSkipReasons.OrganizationCannotScan => "Scans need an active organization with scanning enabled and a Trial or Active subscription within its dates.",
         ScanSkipReasons.ModuleNotInPlan => "This module is not part of the organization's subscription.",
         ScanSkipReasons.ModuleNotScannable => "This module has no scanner yet.",
-        ScanSkipReasons.NoVerifiedIdentifiers => "The organization has no verified identifier this module can scan. Verify a domain first.",
+        ScanSkipReasons.NoVerifiedIdentifiers => "The organization has no verified identifier this module can scan. Add a domain, subdomain or IP address first.",
         ScanSkipReasons.DailyLimit => "The daily limit of manual scans for this module is reached. Try again tomorrow.",
         _ => "The scan could not be started.",
     };

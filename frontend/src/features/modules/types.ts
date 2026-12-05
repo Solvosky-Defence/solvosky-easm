@@ -20,6 +20,7 @@ export type FindingStatus = (typeof FINDING_STATUSES)[number]
  * - check: result pill (Email Security), coloured by the row's `<key>Tone` (good / warn / bad / neutral)
  * - privacy: WHOIS privacy as an eye icon (hidden / public) with a tooltip
  * - verdict: overall verdict with a shield icon (Spoof-protected / Spoofable …), coloured the same way
+ * - hostList: host names stacked one per line as small mono chips ("—" when none)
  */
 export const CELL_KINDS = [
   'id',
@@ -45,6 +46,7 @@ export const CELL_KINDS = [
   'check',
   'verdict',
   'privacy',
+  'hostList',
 ] as const
 
 export type CellKind = (typeof CELL_KINDS)[number]
