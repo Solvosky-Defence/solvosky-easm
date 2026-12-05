@@ -29,6 +29,12 @@ public sealed class ScanningOptions
     /// <summary>How often the Worker queues Auto scans (hours between runs of a module set to Auto).</summary>
     public int AutoScanIntervalHours { get; set; } = 24;
 
+    /// <summary>
+    /// Queue scans by schedule: daily Auto scans and catch-up first scans. Default on. Off = only scans someone
+    /// requested (Scan now, or a first scan queued when an identifier is verified) are run.
+    /// </summary>
+    public bool AutoScans { get; set; } = true;
+
     /// <summary>Optional Cert Spotter API key for higher limits. Secret store / user-secrets only, never appsettings.</summary>
     public string? CertSpotterApiKey { get; set; }
 

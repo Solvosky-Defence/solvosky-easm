@@ -1,19 +1,23 @@
-# Render Blueprint – SolvoSky EASM production (docs/deployment-render.md). Deploys from the main branch.
+# Render Blueprint – SolvoSky EASM on Render's FREE plans (docs/deployment-render.md). Deploys from the main branch.
+# Free limits: the service sleeps after 15 idle minutes, the database is deleted after 30 days (test data only).
+# Render has no free background worker, so the API service also runs the scanner Worker as a second process
+# (backend/Dockerfile.render): onboarding first scans and Scan now run there; daily Auto scans and IP location
+# lookups are off. A paid worker or the VPS later uses Dockerfile.api + Dockerfile.worker instead.
 # Region Singapore (Render has no India region). The frontend is on Vercel (frontend/vercel.json): the browser
 # only talks to the Vercel address and /api/* is passed on to this API, so cookies and the CSRF check stay same-origin.
 #
 # Values marked sync: false are entered in the Render dashboard when the Blueprint is created – never in git.
 
 services:
-  # API – ASP.NET Core (backend/Dockerfile.api)
+  # API + Worker – ASP.NET Core API and the scan Worker in one container (backend/Dockerfile.render)
   - type: web
     name: solvosky-easm-api
     runtime: docker
     region: singapore
-    plan: starter # always on (the free plan sleeps after 15 minutes and pauses background e-mails)
+    plan: free # sleeps after 15 idle minutes; "starter" (paid) keeps it awake
     branch: main
     dockerContext: ./backend
-    dockerfilePath: ./backend/Dockerfile.api
+    dockerfilePath: ./backend/Dockerfile.render
     autoDeploy: true
     envVars:
       - key: PORT
@@ -45,25 +49,15 @@ services:
       # Users reach the API through the frontend proxy (shared addresses), so allow a few more sign-ins per minute.
       - key: RateLimiting__Auth__PermitLimit
         value: "20"
-
-  # Worker – scans (backend/Dockerfile.worker). Workers have no free plan on Render.
-  - type: worker
-    name: solvosky-easm-worker
-    runtime: docker
-    region: singapore
-    plan: starter
-    branch: main
-    dockerContext: ./backend
-    dockerfilePath: ./backend/Dockerfile.worker
-    autoDeploy: true
-    envVars:
-      - key: ConnectionStrings__Postgres
-        sync: false
-      - key: ConnectionStrings__Redis
-        sync: false
-      # One scan at a time on the smallest worker (512 MB); raise with a larger plan.
+      # Worker (same container): only requested scans, one at a time, sized for the free plan's 512 MB.
+      - key: Scanning__AutoScans
+        value: "false"
+      - key: Scanning__GeoLocation
+        value: "false"
       - key: Scanning__MaxParallelScans
         value: "1"
+      - key: Scanning__MaxSubdomainsPerDomain
+        value: "1000"
 
   # Redis-compatible cache (internal only: no address outside Render can connect)
   - type: keyvalue
@@ -73,11 +67,11 @@ services:
     ipAllowList: []
 
 databases:
-  # Paid plan (no plan line = Render's smallest paid size): free databases are deleted after 30 days.
-  # Paid plans include daily backups / point-in-time recovery.
+  # FREE: 1 GB, deleted 30 days after creation (14-day grace to upgrade). Test data only – no backups.
   - name: solvosky-easm-db
     region: singapore
+    plan: free
     databaseName: solvosky_easm
-    # Only these addresses may connect from outside Render (for running migrations from your laptop).
-    # Add your office/home IP in the dashboard; keep it empty otherwise.
+    # Only these addresses may connect from outside Render: add your computer's IP in the dashboard while you
+    # run migrations or the Worker (scripts/db-remote.ps1, scripts/run-worker.ps1); remove it afterwards.
     ipAllowList: []

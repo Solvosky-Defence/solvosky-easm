@@ -104,6 +104,7 @@ free Cert Spotter key and store it: `dotnet user-secrets set "Scanning:CertSpott
 | `GeoLocation` / `GeoLookupsPerRun` | `true` / 60 | IP location lookups for the Global Threat Map (Worker, every 15 min, 1 per second) |
 | `GeoApiKey` | – | optional ipapi.co key for production volume; **user-secrets / secret store only** |
 | `AutoScanIntervalHours` | 24 | 6–168 |
+| `AutoScans` | `true` | `false` = no scheduled scans (daily Auto scans, catch-up first scans); only Scan now and the first scans queued when an identifier is verified run |
 | `CertSpotterApiKey` | – | optional; **user-secrets / secret store only** |
 
 **Discovery sources (Subdomain Mapper).** Certificate Transparency: crt.sh (full history; after two failures
