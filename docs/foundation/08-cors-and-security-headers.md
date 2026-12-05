@@ -12,7 +12,7 @@ The Vite dev server **proxies** `/api` and `/hubs` to the API (`https://localhos
 ## HTTPS
 - `UseHttpsRedirection()` everywhere; local dev certificate trusted (done in setup).
 - **HSTS** (`max-age=31536000; includeSubDomains`) in Staging/Production only.
-- Behind a reverse proxy: `ForwardedHeaders` configured with the proxy's IPs only (needed for correct client IP in rate limiting and audit logs).
+- Behind a reverse proxy: `ForwardedHeaders` configured with the proxy's IPs only (needed for correct client IP in rate limiting and audit logs). Platforms whose load-balancer addresses change (Render) use `ForwardedHeaders:KnownNetworks` with a private CIDR (e.g. `10.0.0.0/8`); public ranges are refused at startup.
 
 ## Security headers (API responses)
 | Header | Value |
