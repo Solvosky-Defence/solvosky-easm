@@ -1,0 +1,38 @@
+# API + Worker in ONE container, for Render's free plan (no free background workers).
+# The two stay separate .NET processes (each with its own settings and tenant handling); the API serves the
+# website, the Worker runs the queued scans (onboarding first scans and Scan now). See docs/deployment-render.md.
+# For a server with room for both (VPS) use Dockerfile.api and Dockerfile.worker instead.
+# Build context: the backend folder.  docker build -f Dockerfile.render -t solvosky-easm-render .
+
+FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+WORKDIR /src
+
+COPY Directory.Build.props Directory.Packages.props ./
+COPY src/SolvoSky.Easm.Domain/SolvoSky.Easm.Domain.csproj src/SolvoSky.Easm.Domain/
+COPY src/SolvoSky.Easm.Application/SolvoSky.Easm.Application.csproj src/SolvoSky.Easm.Application/
+COPY src/SolvoSky.Easm.Infrastructure/SolvoSky.Easm.Infrastructure.csproj src/SolvoSky.Easm.Infrastructure/
+COPY src/SolvoSky.Easm.Api/SolvoSky.Easm.Api.csproj src/SolvoSky.Easm.Api/
+COPY src/SolvoSky.Easm.Worker/SolvoSky.Easm.Worker.csproj src/SolvoSky.Easm.Worker/
+RUN dotnet restore src/SolvoSky.Easm.Api/SolvoSky.Easm.Api.csproj \
+ && dotnet restore src/SolvoSky.Easm.Worker/SolvoSky.Easm.Worker.csproj
+
+COPY src/ src/
+RUN dotnet publish src/SolvoSky.Easm.Api/SolvoSky.Easm.Api.csproj -c Release --no-restore -o /app/api /p:UseAppHost=false \
+ && dotnet publish src/SolvoSky.Easm.Worker/SolvoSky.Easm.Worker.csproj -c Release --no-restore -o /app/worker /p:UseAppHost=false
+
+FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS final
+WORKDIR /app
+ENV DOTNET_ENVIRONMENT=Production \
+    ASPNETCORE_ENVIRONMENT=Production \
+    DOTNET_gcServer=0 \
+    DOTNET_GCConserveMemory=5 \
+    ASPNETCORE_HTTP_PORTS=8080
+COPY --from=build /app/api ./api
+COPY --from=build /app/worker ./worker
+COPY render-start.sh ./render-start.sh
+RUN chmod 0555 ./render-start.sh \
+ && mkdir -p /app/api/logs /app/worker/logs \
+ && chown $APP_UID /app/api/logs /app/worker/logs
+USER $APP_UID
+EXPOSE 8080
+ENTRYPOINT ["./render-start.sh"]
