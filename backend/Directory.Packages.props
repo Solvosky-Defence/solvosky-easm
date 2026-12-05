@@ -68,7 +68,7 @@
       Remove a pin once the parent package depends on a patched version (check with the command "dotnet list package" using the vulnerable and include-transitive options).
     -->
     <!-- GHSA-846f-f764-76mx (DoS in SignedCms.CheckSignature), via Microsoft.EntityFrameworkCore.Design. Patched: 10.0.13 (kept in line with the other 10.0.15 packages) -->
-    <PackageVersion Include="System.Security.Cryptography.Pkcs" Version="10.0.15" />
+    <PackageVersion Include="System.Security.Cryptography.Pkcs" Version="11.0.0" />
     <!-- GHSA-mggc-4xg6-vcxf, GHSA-q939-rpr3-3284 (SCP command injection / path traversal), via Testcontainers. Patched: 2026.0.0 -->
     <PackageVersion Include="SSH.NET" Version="2026.0.0" />
   </ItemGroup>
