@@ -181,8 +181,11 @@ describe('ModuleTable in server mode', () => {
 
   it('opens a discovered subdomain in a new tab, safely', () => {
     renderServer(1)
-    const link = screen.getByRole('link', { name: /shop\.example\.com/ })
-    expect(link.getAttribute('href')).toBe('https://shop.example.com/')
+    // Found by its exact address (an unanchored host pattern was flagged by code scanning).
+    const link = screen
+      .getAllByRole('link')
+      .find((a) => a.getAttribute('href') === 'https://shop.example.com/')
+    if (!link) throw new Error('subdomain link not found')
     expect(link.getAttribute('target')).toBe('_blank')
     expect(link.getAttribute('rel')).toContain('noopener')
     expect(link.getAttribute('rel')).toContain('noreferrer')
