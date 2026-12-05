@@ -54,7 +54,7 @@
 
   <ItemGroup Label="E-mail">
     <!-- SMTP client (Brevo / Mailpit). Brings MimeKit, which builds the message and encodes headers. -->
-    <PackageVersion Include="MailKit" Version="4.18.2" />
+    <PackageVersion Include="MailKit" Version="5.0.0" />
   </ItemGroup>
 
   <ItemGroup Label="Health checks">
