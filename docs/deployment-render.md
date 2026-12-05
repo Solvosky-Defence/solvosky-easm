@@ -1,22 +1,21 @@
-# Deployment – Render (production)
+# Deployment – Vercel (frontend) + Render free (API + Worker, database)
 
-Production runs on Render and deploys from the **main** branch. Region: Singapore (Render has no India region –
+The frontend runs on Vercel, everything else on Render; both deploy from the **main** branch. Region: Singapore (Render has no India region –
 check that customers accept their data being stored there).
 
 ```
-Browser ──► https://solvosky-easm-web.onrender.com   (static site: React frontend)
-               │  /api/*  is passed through (render.yaml routes)
+Browser ──► https://<project>.vercel.app            (Vercel: React frontend)
+               │  /api/*  is passed through (frontend/vercel.json)
                ▼
             https://solvosky-easm-api.onrender.com   (API, Docker)
                │ private network
-               ├── solvosky-easm-worker   (scanner, Docker)
-               ├── solvosky-easm-db       (Render Postgres, paid – daily backups)
+               ├── Worker (scanner) – second process in the API container (Dockerfile.render)
+               ├── solvosky-easm-db       (Render Postgres, free – 30 days)
                └── solvosky-easm-cache    (Render Key Value)
 ```
 
 The browser only ever talks to the frontend address: sign-in cookies, the CSRF check and the frontend's Content
 Security Policy (`connect-src 'self'`) all stay same-origin, exactly as in local development.
-(`frontend/vercel.json` holds the same rules for Vercel, if the frontend ever moves there on a Pro plan.)
 
 ## Files
 
@@ -24,18 +23,21 @@ Security Policy (`connect-src 'self'`) all stay same-origin, exactly as in local
 |---|---|
 | `backend/Dockerfile.api` | API image (.NET 10, non-root, HTTP on 8080 behind the platform's HTTPS) |
 | `backend/Dockerfile.worker` | Worker (scanner) image |
-| `render.yaml` | Render Blueprint: frontend, API, Worker, database and cache (branch `main`) |
+| `render.yaml` | Render Blueprint: API, database and cache – free plans (branch `main`) |
+| `backend/Dockerfile.render` + `backend/render-start.sh` | Free plan: API and Worker in one container (two processes) |
+| `scripts/run-worker.ps1` | Optional: run an extra Worker on your computer against the Render database |
+| `frontend/vercel.json` | Vercel: `/api/*` → Render API, page routes → `index.html`, security headers |
 | `scripts/db-remote.ps1` | Run migrations (and create the first Super Admin) against the Render database from your laptop |
 
-## Plans (check current prices on render.com/pricing)
+## Plans – all free
 
-| Service | Plan | Why |
+| Part | Where | Free limit |
 |---|---|---|
-| Frontend | Free static site | |
-| API | Starter | Always on; the free plan sleeps and pauses background e-mails |
-| Worker | Starter (512 MB) | Workers have no free plan; one scan at a time – move up a size if it runs out of memory |
-| Database | Smallest paid plan | Free databases are deleted after 30 days; paid plans have backups |
-| Cache | Free | A cache only; losing it is harmless |
+| Frontend | Vercel Hobby | Free while the repository is public; Hobby is for non-commercial use |
+| API + Worker | Render free web service (one container) | 512 MB, small CPU share; sleeps after 15 idle minutes – queued scans and e-mails wait until the next visit wakes it, and a scan cut off by sleep is retried |
+| Database | Render free Postgres | 1 GB, **deleted 30 days after creation** (14-day grace), no backups – test data only |
+| Cache | Render free Key Value | 25 MB, not persisted |
+| Scans | In the API container | Only requested scans: onboarding first scans and **Scan now**. Daily Auto scans and IP location lookups are off (`Scanning__AutoScans`, `Scanning__GeoLocation`); one scan at a time |
 
 ## Rules
 
@@ -46,53 +48,69 @@ Security Policy (`connect-src 'self'`) all stay same-origin, exactly as in local
 
 ## One-time setup
 
-### 1. Cloudflare Turnstile keys (sign-in CAPTCHA)
-1. Cloudflare dashboard → Turnstile → Add widget. Hostname: `solvosky-easm-web.onrender.com`.
-2. Keep the **site key** (public, for the frontend) and the **secret key** (for the API).
+### 1. Vercel (frontend) – first, to get its address
+1. vercel.com → Sign up with GitHub → **Add New → Project** → **Import** `Solvosky-Defence/solvosky-easm`
+   (use *Import*, not the *Clone* screen).
+2. Root Directory `frontend`, Framework Vite, Build `npm run build`, Output `dist`. Deploy.
+3. Note the address, e.g. `https://solvosky-easm.vercel.app` (Project → Domains). Settings → Git → Production
+   Branch: `main`.
+4. If Render gives the API another address than `solvosky-easm-api.onrender.com`, change it in
+   `frontend/vercel.json` and redeploy.
 
-### 2. Render
-1. Render dashboard → **New → Blueprint** → choose the `solvosky-easm` repository, branch `main`.
-   Render reads `render.yaml` and lists five items (web, api, worker, db, cache).
+### 2. Cloudflare Turnstile keys (sign-in CAPTCHA)
+1. Cloudflare dashboard → Turnstile → Add widget. Hostname: your Vercel host (e.g. `solvosky-easm.vercel.app`).
+2. Site key → Vercel: Settings → Environment Variables → `VITE_TURNSTILE_SITE_KEY`, then redeploy.
+   Secret key → Render (next step).
+
+### 3. Render (API, database, cache)
+1. Render dashboard → **New → Blueprint** → repository `solvosky-easm`, branch `main`. Render lists four items
+   (api, db, cache).
 2. Fill in the values it asks for:
 
    | Key | Value |
    |---|---|
-   | `VITE_TURNSTILE_SITE_KEY` (web) | Turnstile site key |
+   | `Cors__AllowedOrigins__0` (api) | `https://<project>.vercel.app` (no slash at the end) |
+   | `App__PublicBaseUrl` (api) | `https://<project>.vercel.app` |
    | `Turnstile__SecretKey` (api) | Turnstile secret key |
-   | `ConnectionStrings__Postgres` (api, worker) | `temp` for now – set in step 3 |
-   | `ConnectionStrings__Redis` (api, worker) | `temp` for now – set in step 3 |
+   | `Turnstile__AllowedHostnames__0` (api) | `<project>.vercel.app` |
+   | `ConnectionStrings__Postgres` (api) | `temp` for now – set in step 3 |
+   | `ConnectionStrings__Redis` (api) | `temp` for now – set in step 3 |
 
-3. Connection strings, for **both** the API and the Worker (Environment tab):
+3. Connection strings for the API (Environment tab):
    - Database → *solvosky-easm-db* → **Connections**: take Hostname, Port, Database, Username, Password of the
      **internal** connection and set
      `ConnectionStrings__Postgres` = `Host=<hostname>;Port=5432;Database=<database>;Username=<username>;Password=<password>`
    - Key Value → *solvosky-easm-cache* → **Internal Key Value URL** is `redis://red-xxxx:6379`; set
      `ConnectionStrings__Redis` = `red-xxxx:6379`
-4. Addresses: if Render gave a service another address than `solvosky-easm-web.onrender.com` /
-   `solvosky-easm-api.onrender.com` (name already taken), update `render.yaml` (API `Cors__AllowedOrigins__0`,
-   `App__PublicBaseUrl`, `Turnstile__AllowedHostnames__0`, `AllowedHosts`; the web `/api/*` route) and the
-   Turnstile hostname to match.
+4. If the API address is not `solvosky-easm-api.onrender.com`, change `AllowedHosts` on the API to match (and
+   `frontend/vercel.json`, step 1.4).
 
-### 3. Create the tables and the first Super Admin (from your laptop)
+### 4. Create the tables and the first Super Admin (from your laptop)
 1. Render → database → **Access Control** → add your current public IP (search "what is my IP").
 2. From the repository folder:
    ```powershell
    pwsh ./scripts/db-remote.ps1 -CreateSuperAdmin -Email you@solvosky.in -Name "Your Name"
    ```
    Paste the **External Database URL** when asked (it is not shown or saved).
-3. Remove your IP from Access Control again, then restart the API and the Worker.
+3. Remove your IP from Access Control again, then restart the API service.
 4. Run `pwsh ./scripts/db-remote.ps1` (without the Super Admin part) after every release that adds a migration.
 
-### 4. Check
-- `https://solvosky-easm-web.onrender.com/api/v1/catalog/modules` answers 401 (API reached, sign-in required).
+### 5. Scans
+Nothing to start: the Worker runs inside the API container. Scans queued by onboarding or **Scan now** start
+within seconds while the service is awake. Keep the CPanel open while a scan runs (the free service sleeps after
+15 minutes without visits; an interrupted scan is retried when it wakes up).
+`scripts/run-worker.ps1` can add a second Worker on your computer if scans queue up.
+
+### 6. Check
+- `https://<project>.vercel.app/api/v1/catalog/modules` answers 401 (API reached, sign-in required).
 - `/admin/login` → sign in as the Super Admin, set up the authenticator. If sign-in fails after a correct
-  password, the static site's `/api` pass-through is not keeping the cookies – report it (fallback: serve the
+  password, Vercel's `/api` pass-through is not keeping the cookies – report it (fallback: serve the
   frontend from the API container).
-- Create a test organisation, add `solvosky.in`, run *Scan now* for one module, watch the Worker logs.
-- securityheaders.com on the frontend address.
+- Create a test organisation, add `solvosky.in`, run *Scan now* for one module, watch the API service logs (Worker lines have `"Application":"Worker"`).
+- securityheaders.com on the Vercel address.
 
 ## Watching deployments
-- Every merge into `main` deploys the frontend, API and Worker on their own (`autoDeploy`).
+- Every merge into `main` deploys the frontend (Vercel) and the API + Worker (Render) on their own.
 - Each service → **Events**: every deploy with its commit, status (Live / Failed / Canceled) and time.
 - Click a deploy → **build log** (Docker build or `npm run build`); service → **Logs**: live application logs
   (search and filter). API and Worker logs are structured JSON with a correlation ID per request.
@@ -102,11 +120,11 @@ Security Policy (`connect-src 'self'`) all stay same-origin, exactly as in local
 - Notifications (e-mail / Slack) for failed deploys: Workspace → Settings → Notifications.
 
 ## Updates
-Merging into `main` redeploys the frontend, API and Worker. When a release adds a
-migration, run `pwsh ./scripts/db-remote.ps1` (step 3) **before** the new API starts using the new columns.
+Merging into `main` redeploys the frontend and the API + Worker. When a release adds a
+migration, run `pwsh ./scripts/db-remote.ps1` (step 4) **before** the new API starts using the new columns.
 
 ## Known limits
-- **Client IP for rate limits**: requests reach the API through the static site's proxy, so users may share a few addresses;
+- **Client IP for rate limits**: requests reach the API through Vercel's servers, so users may share a few addresses;
   the sign-in limit is raised to 20/min on Render for that reason. A VPS setup would see real client addresses.
 - **Least-privilege database roles**: Render's database has one user, so the API and Worker use the owner account
   (the `easm_app` / `easm_owner` split of foundation 12 applies on a self-managed server). The append-only rules for the audit

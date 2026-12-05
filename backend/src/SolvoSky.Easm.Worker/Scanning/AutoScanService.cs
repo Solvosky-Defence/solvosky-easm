@@ -17,8 +17,9 @@ internal sealed partial class AutoScanService(
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        if (!options.Value.ProcessScans)
+        if (!options.Value.ProcessScans || !options.Value.AutoScans)
         {
+            LogOff(logger);
             return;
         }
 
@@ -48,6 +49,9 @@ internal sealed partial class AutoScanService(
             // Shutting down.
         }
     }
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Automatic scans are switched off (Scanning:ProcessScans / Scanning:AutoScans); only requested scans run")]
+    private static partial void LogOff(ILogger logger);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Queued {Count} automatic scan(s)")]
     private static partial void LogQueued(ILogger logger, int count);
