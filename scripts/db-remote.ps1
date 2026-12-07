@@ -12,12 +12,15 @@
 .EXAMPLE
     pwsh ./scripts/db-remote.ps1
     pwsh ./scripts/db-remote.ps1 -CreateSuperAdmin -Email admin@solvosky.in -Name "Uttam Kumar"
+    pwsh ./scripts/db-remote.ps1 -CreateSuperAdmin -Additional -Email backup@solvosky.in -Name "Backup Admin"
 #>
 [CmdletBinding()]
 param(
     [switch] $CreateSuperAdmin,
     [string] $Email,
-    [string] $Name
+    [string] $Name,
+    # A Super Admin already exists and another one is wanted on purpose (e.g. a backup account).
+    [switch] $Additional
 )
 $ErrorActionPreference = 'Stop'
 
@@ -57,7 +60,9 @@ try {
         # Only for this command: the API process uses the hosted database instead of the local one.
         $env:ConnectionStrings__Postgres = $connection
         try {
-            dotnet run --project src/SolvoSky.Easm.Api -- create-super-admin --email $Email --name $Name
+            $cliArgs = @('create-super-admin', '--email', $Email, '--name', $Name)
+            if ($Additional) { $cliArgs += '--additional' }
+            dotnet run --project src/SolvoSky.Easm.Api -- @cliArgs
             if ($LASTEXITCODE -ne 0) { throw 'Creating the Super Admin failed – see the error above.' }
         }
         finally {

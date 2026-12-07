@@ -35,6 +35,7 @@ import type {
 import { useAuth } from '../../features/auth/auth-context'
 import { Turnstile } from '../../features/auth/Turnstile'
 import { toApiError } from '../../lib/api/errors'
+import { wakeServer } from '../../lib/api/wake'
 import { cn } from '../../lib/cn'
 import { inputClass, messageFor, PASSWORD_MIN_LENGTH } from './auth-helpers'
 import { ErrorBox, Field, IconInput, NewPasswordFields, SubmitButton } from './auth-ui'
@@ -82,6 +83,11 @@ export function LoginPage({ surface }: { surface: LoginSurface }) {
   )
 
   const restart = useCallback(() => setStep({ kind: 'credentials' }), [])
+
+  // Start the API while the person types, in case it was asleep (free hosting sleeps after 15 quiet minutes).
+  useEffect(() => {
+    wakeServer()
+  }, [])
 
   // Already signed in on the matching surface (and not in the middle of showing recovery codes).
   if (

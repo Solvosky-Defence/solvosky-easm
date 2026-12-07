@@ -22,6 +22,7 @@ Environments: `Development`, `Staging`, `Production` (`ASPNETCORE_ENVIRONMENT` /
 | `Jwt` (Phase B) | `Issuer`, `Audience`, `SigningKey`, lifetimes | `SigningKey` **yes** |
 | `Email` (Phase B) | SMTP host/port/user/password, from address | password **yes** |
 | `App` | `PublicBaseUrl`, `DefaultTimeZone` (`Asia/Kolkata`) | No |
+| `DataProtection` | `KeyCertificate` (base64 PFX), `KeyCertificatePassword` – encrypt the key ring at rest (`scripts/new-dataprotection-cert.ps1`) | **Yes** |
 
 ## Options pattern
 - Each section maps to a class in the layer that uses it, e.g. `CorsOptions`, `RateLimitingOptions`.
@@ -57,3 +58,4 @@ The Worker gets the same secrets (its own `user-secrets init`).
 | Version | Date | Change |
 |---|---|---|
 | 0.1 | 2026-11-28 | Initial draft |
+| 0.2 | 2026-12-07 | `DataProtection` certificate for encrypting the key ring at rest |
