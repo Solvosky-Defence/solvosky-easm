@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
@@ -295,9 +297,26 @@ public sealed partial class MfaSignInHandler(
                 LogRecoveryCodeUsed(logger, user.Id);
             }
         }
-        else if (Totp.TryVerify(secrets.Unprotect(user.MfaSecretProtected!), command.Code, now, out var step))
+        else
         {
-            accepted = user.TryAcceptTotpStep(step);
+            var secret = secrets.Unprotect(user.MfaSecretProtected!, out var encryptedWithOlderKey);
+            try
+            {
+                if (Totp.TryVerify(secret, command.Code, now, out var step) && user.TryAcceptTotpStep(step))
+                {
+                    accepted = true;
+                    if (encryptedWithOlderKey)
+                    {
+                        // Key rotation (SEC-DATA-04): same authenticator, its secret encrypted again with the current key.
+                        user.ReprotectMfaSecret(secrets.Protect(secret));
+                        LogSecretReprotected(logger, user.Id);
+                    }
+                }
+            }
+            finally
+            {
+                CryptographicOperations.ZeroMemory(secret);
+            }
         }
 
         if (!accepted)
@@ -314,4 +333,7 @@ public sealed partial class MfaSignInHandler(
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Recovery code used by user {UserId}")]
     private static partial void LogRecoveryCodeUsed(ILogger logger, Guid userId);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Authenticator secret of user {UserId} encrypted again with the current key")]
+    private static partial void LogSecretReprotected(ILogger logger, Guid userId);
 }

@@ -124,3 +124,35 @@ public sealed class EmailOtpTests
         Should.Throw<ArgumentException>(() => MfaCodeEmail.Render(new MfaCodeEmailModel("x", "a@b.io", "12ab56", DateTimeOffset.UtcNow, null)));
     }
 }
+
+public sealed class UserMfaReprotectTests
+{
+    private static readonly DateTimeOffset Now = new(2026, 12, 7, 6, 0, 0, TimeSpan.Zero);
+
+    [Fact]
+    public void Reprotect_KeepsTheAuthenticator_AndTheSessions()
+    {
+        var user = User.InviteSuperAdmin(EmailAddress.Create("ana@example.com"), "Ana");
+        user.IssueInvitation("temp-hash", Now, TimeSpan.FromHours(24));
+        user.StartActivation();
+        user.SetPassword("password-hash", Now);
+        user.BeginMfaEnrolment("secret-old-key");
+        user.CompleteActivation(42, Now);
+        var stamp = user.SecurityStamp;
+
+        user.ReprotectMfaSecret("secret-new-key");
+
+        user.MfaSecretProtected.ShouldBe("secret-new-key");
+        user.HasMfa.ShouldBeTrue();
+        user.LastTotpTimeStep.ShouldBe(42L); // replay protection unchanged
+        user.SecurityStamp.ShouldBe(stamp); // nobody is signed out
+    }
+
+    [Fact]
+    public void Reprotect_OnlyForAnExistingAuthenticator()
+    {
+        var invited = User.InviteSuperAdmin(EmailAddress.Create("new@example.com"), "New");
+
+        Should.Throw<InvalidOperationException>(() => invited.ReprotectMfaSecret("secret"));
+    }
+}

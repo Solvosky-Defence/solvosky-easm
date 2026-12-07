@@ -104,6 +104,16 @@ public interface IMfaSecretProtector
     string Protect(byte[] secret);
 
     byte[] Unprotect(string protectedSecret);
+
+    /// <summary>
+    /// As <see cref="Unprotect(string)"/>. <paramref name="encryptedWithOlderKey"/> is true when the secret was
+    /// encrypted with an older key than the current one and should be encrypted again (key rotation, SEC-DATA-04).
+    /// </summary>
+    byte[] Unprotect(string protectedSecret, out bool encryptedWithOlderKey)
+    {
+        encryptedWithOlderKey = false;
+        return Unprotect(protectedSecret);
+    }
 }
 
 /// <summary>Server-side Cloudflare Turnstile verification (SEC-AUTH-13). Fails closed.</summary>
