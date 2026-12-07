@@ -33,6 +33,9 @@ internal sealed partial class HeaderHealthScanner(
     private const string FindingType = "header";
     private const int FetchParallelism = 8;
 
+    /// <summary>Scan step note "sites_not_checked_{count}" (the CPanel shows it in plain words).</summary>
+    public const string NotCheckedCode = "sites_not_checked_";
+
     public string ModuleCode => ScanModules.SurfaceWatch;
 
     public string SubModuleCode => ScanModules.HeaderHealth;
@@ -75,13 +78,18 @@ internal sealed partial class HeaderHealthScanner(
             var opened = 0;
             var resolved = 0;
             var analysed = 0;
+            var notChecked = new SortedDictionary<string, int>(StringComparer.Ordinal);
             for (var i = 0; i < live.Count; i++)
             {
                 var asset = live[i].Asset;
                 var report = HeaderRules.Evaluate(asset.Value, pages[i]);
                 if (!report.Evaluated)
                 {
-                    continue; // unreachable, error page or off-host redirect: keep the last result
+                    // Unreachable, blocked (bot protection / login), error page or redirect to another host: the headers
+                    // seen are not the site's own, so the last real result is kept. Counted so the scan shows it.
+                    var reason = report.SkipReason ?? "unreachable";
+                    notChecked[reason] = notChecked.GetValueOrDefault(reason) + 1;
+                    continue;
                 }
 
                 analysed++;
@@ -101,12 +109,20 @@ internal sealed partial class HeaderHealthScanner(
             }
 
             run.Job.Count(0, opened, resolved);
-            HostScope.Step(db, run, SubModuleCode, target.Value, ScanStepStatus.Succeeded, analysed, watch, null);
+            var skipped = notChecked.Values.Sum();
+            HostScope.Step(db, run, SubModuleCode, target.Value, ScanStepStatus.Succeeded, analysed, watch, skipped > 0 ? $"{NotCheckedCode}{skipped}" : null);
             await HostScope.FinishTargetAsync(db, run, cancellationToken).ConfigureAwait(false);
             LogChecked(logger, run.Job.Id, target.Value, analysed, live.Count);
+            if (skipped > 0)
+            {
+                LogNotChecked(logger, run.Job.Id, target.Value, skipped, string.Join(", ", notChecked.Select(r => $"{r.Key}={r.Value}")));
+            }
         }
     }
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Scan {ScanId}: Header Health {Domain} – {Analysed} of {Hosts} live sites analysed")]
     private static partial void LogChecked(ILogger logger, Guid scanId, string domain, int analysed, int hosts);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Scan {ScanId}: Header Health {Domain} – {Skipped} sites not checked, earlier results kept ({Reasons})")]
+    private static partial void LogNotChecked(ILogger logger, Guid scanId, string domain, int skipped, string reasons);
 }

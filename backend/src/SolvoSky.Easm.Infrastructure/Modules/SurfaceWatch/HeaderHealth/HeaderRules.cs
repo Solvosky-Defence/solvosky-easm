@@ -47,6 +47,9 @@ internal static partial class HeaderRules
     public const string Weak = "Weak";
     public const string Pass = "Pass";
 
+    /// <summary>Meta tags looked at for a CSP (the home page's head).</summary>
+    private const int MaxMetaTags = 100;
+
     /// <summary>HSTS shorter than 180 days protects too little (and is below the preload minimum of one year).</summary>
     private const long MinHstsSeconds = 15_552_000;
 
@@ -58,8 +61,16 @@ internal static partial class HeaderRules
         "x_powered_by", "server", AllSetKey,
     ];
 
-    [GeneratedRegex("""<meta\s[^>]{0,300}http-equiv\s*=\s*["']?content-security-policy["']?[^>]{0,300}content\s*=\s*["']([^"']{1,4000})["']""", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 200)]
-    private static partial Regex MetaCspRegex();
+    /// <summary>A meta tag (CSP values never contain '&gt;').</summary>
+    [GeneratedRegex(@"<meta\b[^>]{1,4500}>", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 200)]
+    private static partial Regex MetaTagRegex();
+
+    [GeneratedRegex("""(?<![\w-])http-equiv\s*=\s*["']?\s*content-security-policy\s*["'\s/>]""", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 200)]
+    private static partial Regex CspHttpEquivRegex();
+
+    /// <summary>The content attribute, up to the SAME quote that opened it ('self' inside "…" must not end it).</summary>
+    [GeneratedRegex("""(?<![\w-])content\s*=\s*(?:"([^"]{1,4000})"|'([^']{1,4000})')""", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 200)]
+    private static partial Regex ContentAttributeRegex();
 
     [GeneratedRegex(@"\d", RegexOptions.CultureInvariant)]
     private static partial Regex DigitRegex();
@@ -80,7 +91,7 @@ internal static partial class HeaderRules
 
         if (status is < 200 or >= 400)
         {
-            return Skipped(site, "error_page");
+            return Skipped(site, SkipReason(status));
         }
 
         var headers = page.Headers;
@@ -89,12 +100,14 @@ internal static partial class HeaderRules
         var issues = new List<HeaderIssue>();
 
         CheckHsts(issues, headers, https);
-        var csp = Header(headers, "content-security-policy") ?? (html ? MetaCsp(page.Html) : null);
+        var headerCsp = Header(headers, "content-security-policy");
+        var csp = headerCsp ?? (html ? MetaCsp(page.Html) : null);
         var directives = csp is null ? new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal) : ParseCsp(csp);
         if (html)
         {
             CheckCsp(issues, csp, directives, Header(headers, "content-security-policy-report-only") is not null);
-            CheckFraming(issues, headers, directives);
+            // frame-ancestors works only in a CSP sent as a header: browsers ignore it in a <meta> tag.
+            CheckFraming(issues, headers, headerCsp is not null && directives.ContainsKey("frame-ancestors"));
             CheckPermissionsPolicy(issues, headers);
             CheckOpenerPolicy(issues, headers);
         }
@@ -174,6 +187,25 @@ internal static partial class HeaderRules
 
     private static HeaderReport Skipped(string site, string reason) => new(site, false, reason, 0, "-", []);
 
+    /// <summary>
+    /// Why a page with this status is not judged: the headers of a block page (bot protection, login wall), a rate
+    /// limit or an error page are those of the gateway, not of the site, so judging them would give false results.
+    /// </summary>
+    internal static string SkipReason(int status) => status switch
+    {
+        401 or 403 => "blocked",
+        429 => "rate_limited",
+        >= 500 => "server_error",
+        _ => "error_page",
+    };
+
+    /// <summary>
+    /// The first value when a header was sent more than once (the probe joins repeats with ", "): browsers use the
+    /// first Strict-Transport-Security and X-Content-Type-Options value. Neither value ever contains a comma.
+    /// </summary>
+    private static string? FirstValue(string? value) =>
+        value?.Split(',', 2)[0].Trim() is { Length: > 0 } first ? first : null;
+
     private static int Penalty(FindingSeverity severity) => severity switch
     {
         FindingSeverity.Critical => 30,
@@ -198,7 +230,7 @@ internal static partial class HeaderRules
             return;
         }
 
-        var value = Header(headers, "strict-transport-security");
+        var value = FirstValue(Header(headers, "strict-transport-security"));
         if (value is null)
         {
             issues.Add(new HeaderIssue(Key, Name, Missing, FindingSeverity.High,
@@ -251,8 +283,22 @@ internal static partial class HeaderRules
 
         try
         {
-            var match = MetaCspRegex().Match(html);
-            return match.Success ? OutboundSafety.CleanText(System.Net.WebUtility.HtmlDecode(match.Groups[1].Value), 4096) : null;
+            foreach (Match tag in MetaTagRegex().Matches(html).Take(MaxMetaTags))
+            {
+                if (!CspHttpEquivRegex().IsMatch(tag.Value))
+                {
+                    continue;
+                }
+
+                var content = ContentAttributeRegex().Match(tag.Value);
+                if (content.Success)
+                {
+                    var value = content.Groups[1].Success ? content.Groups[1].Value : content.Groups[2].Value;
+                    return OutboundSafety.CleanText(System.Net.WebUtility.HtmlDecode(value), 4096);
+                }
+            }
+
+            return null;
         }
         catch (RegexMatchTimeoutException)
         {
@@ -300,7 +346,11 @@ internal static partial class HeaderRules
 
         var problems = new List<string>();
         var hasNonceOrHash = scripts.Any(s => s.StartsWith("'nonce-", StringComparison.Ordinal) || s.StartsWith("'sha256-", StringComparison.Ordinal) || s.StartsWith("'sha384-", StringComparison.Ordinal) || s.StartsWith("'sha512-", StringComparison.Ordinal));
-        if (scripts.Contains("'unsafe-inline'") && !hasNonceOrHash && !scripts.Contains("'strict-dynamic'"))
+
+        // With 'strict-dynamic', browsers ignore host and scheme sources and 'unsafe-inline' (the recommended "strict CSP"
+        // lists https: and 'unsafe-inline' only as a fallback for old browsers), so they do not open the policy.
+        var strictDynamic = scripts.Contains("'strict-dynamic'");
+        if (scripts.Contains("'unsafe-inline'") && !hasNonceOrHash && !strictDynamic)
         {
             problems.Add("allows inline scripts ('unsafe-inline')");
         }
@@ -310,7 +360,7 @@ internal static partial class HeaderRules
             problems.Add("allows eval ('unsafe-eval')");
         }
 
-        if (scripts.Any(s => s is "*" or "http:" or "https:" or "data:"))
+        if (!strictDynamic && scripts.Any(s => s is "*" or "http:" or "https:" or "data:"))
         {
             problems.Add("allows scripts from any site");
         }
@@ -321,31 +371,38 @@ internal static partial class HeaderRules
         }
     }
 
-    private static void CheckFraming(List<HeaderIssue> issues, IReadOnlyDictionary<string, string> headers, IReadOnlyDictionary<string, IReadOnlyList<string>> directives)
+    private static void CheckFraming(List<HeaderIssue> issues, IReadOnlyDictionary<string, string> headers, bool frameAncestorsHeader)
     {
         const string Key = "x_frame_options";
         const string Name = "X-Frame-Options";
-        const string Recommended = "Send X-Frame-Options: DENY (or SAMEORIGIN), or the CSP directive frame-ancestors 'none' / 'self'.";
-        if (directives.ContainsKey("frame-ancestors"))
+        const string Recommended = "Send X-Frame-Options: DENY (or SAMEORIGIN), or the CSP directive frame-ancestors 'none' / 'self' in the Content-Security-Policy header.";
+        if (frameAncestorsHeader)
         {
-            return; // CSP frame-ancestors replaces X-Frame-Options
+            return; // CSP frame-ancestors (header) replaces X-Frame-Options
         }
 
         var value = Header(headers, "x-frame-options");
         if (value is null)
         {
             issues.Add(new HeaderIssue(Key, Name, Missing, FindingSeverity.Medium, "The page can be framed by other sites, enabling clickjacking.", null, Recommended));
+            return;
         }
-        else if (!value.Equals("DENY", StringComparison.OrdinalIgnoreCase) && !value.Equals("SAMEORIGIN", StringComparison.OrdinalIgnoreCase))
+
+        // Sent more than once: the same value counts once; different values are invalid and browsers ignore them.
+        var values = value.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(v => v.ToUpperInvariant())
+            .Distinct(StringComparer.Ordinal)
+            .ToList();
+        if (values is not ["DENY"] and not ["SAMEORIGIN"])
         {
-            issues.Add(new HeaderIssue(Key, Name, Weak, FindingSeverity.Medium, "The value is not DENY or SAMEORIGIN (ALLOW-FROM is ignored by browsers), so framing is not blocked.", value, Recommended));
+            issues.Add(new HeaderIssue(Key, Name, Weak, FindingSeverity.Medium, "The value is not DENY or SAMEORIGIN (ALLOW-FROM and conflicting values are ignored by browsers), so framing is not blocked.", value, Recommended));
         }
     }
 
     private static void CheckNoSniff(List<HeaderIssue> issues, IReadOnlyDictionary<string, string> headers)
     {
         var value = Header(headers, "x-content-type-options");
-        if (value is null || !value.Equals("nosniff", StringComparison.OrdinalIgnoreCase))
+        if (value is null || !string.Equals(FirstValue(value), "nosniff", StringComparison.OrdinalIgnoreCase))
         {
             issues.Add(new HeaderIssue("x_content_type_options", "X-Content-Type-Options", value is null ? Missing : Weak, FindingSeverity.Low,
                 "Browsers may guess content types (MIME sniffing) and run uploaded files as scripts.", value, "Send X-Content-Type-Options: nosniff."));
