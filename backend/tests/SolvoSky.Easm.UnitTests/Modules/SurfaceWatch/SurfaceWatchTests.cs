@@ -23,8 +23,8 @@ public sealed class SurfaceWatchTests
         ["server"] = "nginx",
     };
 
-    private static PageResult Page(Dictionary<string, string> headers, string url = "https://www.example.com/", int? status = 200, string? redirectsTo = null) =>
-        new(new Uri(url), status, headers, [], "<html></html>", redirectsTo, null, null);
+    private static PageResult Page(Dictionary<string, string> headers, string url = "https://www.example.com/", int? status = 200, string? redirectsTo = null, string html = "<html></html>") =>
+        new(new Uri(url), status, headers, [], html, redirectsTo, null, null);
 
     private static Dictionary<string, string> With(params (string Name, string? Value)[] changes)
     {
@@ -114,6 +114,75 @@ public sealed class SurfaceWatchTests
         HeaderRules.Evaluate("www.example.com", Page(GoodHeaders, status: 302, redirectsTo: "login.other.com")).Evaluated.ShouldBeFalse();
         HeaderRules.Evaluate("www.example.com", PageResult.Failed("timeout")).Evaluated.ShouldBeFalse();
         HeaderRules.Outcomes(HeaderRules.Evaluate("www.example.com", PageResult.Failed("timeout"))).ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void HeaderHealth_StrictCsp_WithStrictDynamic_Passes()
+    {
+        // The recommended "strict CSP": https: and 'unsafe-inline' are only a fallback for old browsers.
+        var strict = HeaderRules.Evaluate("www.example.com", Page(With(
+            ("content-security-policy", "object-src 'none'; script-src 'nonce-r4nd0m' 'strict-dynamic' https: 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'"))));
+        strict.Issues.ShouldBeEmpty();
+
+        // Without 'strict-dynamic' the same https: source allows scripts from any site.
+        var open = HeaderRules.Evaluate("www.example.com", Page(With(
+            ("content-security-policy", "default-src 'self'; script-src 'self' https:; frame-ancestors 'none'"))));
+        open.Issues.Single(i => i.Key == "content_security_policy").Impact.ShouldContain("any site");
+    }
+
+    [Fact]
+    public void HeaderHealth_MetaCsp_IsReadWithQuotes_ButFrameAncestorsThereDoesNotProtect()
+    {
+        var html = """<html><head><meta content="default-src 'self'; script-src 'self'; frame-ancestors 'none'" http-equiv="Content-Security-Policy"></head></html>""";
+        var report = HeaderRules.Evaluate("www.example.com", Page(With(("content-security-policy", null), ("x-frame-options", null)), html: html));
+        var issues = report.Issues.ToDictionary(i => i.Key, StringComparer.Ordinal);
+
+        issues.ContainsKey("content_security_policy").ShouldBeFalse(); // 'self' inside the quotes is read correctly
+        issues["x_frame_options"].Check.ShouldBe(HeaderRules.Missing); // browsers ignore frame-ancestors in <meta>
+    }
+
+    [Fact]
+    public void HeaderHealth_MetaCsp_SingleQuotedAndReportOnlyTags()
+    {
+        var single = """<meta http-equiv='content-security-policy' content='default-src "self"'>""";
+        HeaderRules.Evaluate("www.example.com", Page(With(("content-security-policy", null)), html: single))
+            .Issues.ShouldNotContain(i => i.Key == "content_security_policy" && i.Check == HeaderRules.Missing);
+
+        var reportOnly = """<meta http-equiv="Content-Security-Policy-Report-Only" content="default-src 'self'">""";
+        HeaderRules.Evaluate("www.example.com", Page(With(("content-security-policy", null)), html: reportOnly))
+            .Issues.Single(i => i.Key == "content_security_policy").Check.ShouldBe(HeaderRules.Missing);
+    }
+
+    [Fact]
+    public void HeaderHealth_RepeatedHeaders_AreReadLikeBrowsers()
+    {
+        var repeated = HeaderRules.Evaluate("www.example.com", Page(With(
+            ("strict-transport-security", "max-age=31536000; includeSubDomains, max-age=31536000"),
+            ("x-content-type-options", "nosniff, nosniff"),
+            ("content-security-policy", "default-src 'self'"),
+            ("x-frame-options", "DENY, deny"))));
+        repeated.Issues.ShouldBeEmpty();
+
+        var conflicting = HeaderRules.Evaluate("www.example.com", Page(With(
+            ("content-security-policy", "default-src 'self'"),
+            ("x-frame-options", "DENY, SAMEORIGIN"))));
+        conflicting.Issues.Single(i => i.Key == "x_frame_options").Check.ShouldBe(HeaderRules.Weak);
+    }
+
+    [Theory]
+    [InlineData(401, "blocked")]
+    [InlineData(403, "blocked")]
+    [InlineData(429, "rate_limited")]
+    [InlineData(404, "error_page")]
+    [InlineData(502, "server_error")]
+    [InlineData(503, "server_error")]
+    public void HeaderHealth_BlockAndErrorPages_AreNotJudged_WithTheReason(int status, string reason)
+    {
+        var report = HeaderRules.Evaluate("www.example.com", Page(GoodHeaders, status: status));
+
+        report.Evaluated.ShouldBeFalse();
+        report.SkipReason.ShouldBe(reason);
+        HeaderRules.Outcomes(report).ShouldBeEmpty();
     }
 
     [Theory]

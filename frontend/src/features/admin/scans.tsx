@@ -52,6 +52,10 @@ export function scanReason(code: string | null | undefined): string {
   if (!code) return '—'
   if (REASONS[code]) return REASONS[code]
   if (code.startsWith('source_')) return 'A discovery source did not answer completely'
+  if (code.startsWith('sites_not_checked_')) {
+    const count = Number(code.slice('sites_not_checked_'.length))
+    return `${count} site${count === 1 ? '' : 's'} not checked (blocked, error page or redirect to another site); earlier results kept`
+  }
   if (code.startsWith('whois_') || code.startsWith('rdap_')) return 'Registry did not answer'
   return code.replaceAll('_', ' ')
 }
