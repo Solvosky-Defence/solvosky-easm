@@ -55,6 +55,9 @@ services:
       # E-mail: Render's free plan blocks SMTP ports – use Brevo's HTTPS API. Add these in the dashboard
       # (docs/email.md, Option A2): Email__Enabled=true, Email__Transport=BrevoApi, Email__BrevoApi__ApiKey,
       # Email__FromAddress. Without them e-mail stays off and invitations show the temporary password once.
+      # Data Protection key encryption (SEC-DATA-04): add in the dashboard DataProtection__KeyCertificate and
+      # DataProtection__KeyCertificatePassword (scripts/new-dataprotection-cert.ps1, docs/deployment-render.md).
+      # Without them the API logs a warning at every start and the keys stay unencrypted in the database.
       # Worker (same container): only requested scans, one at a time, sized for the free plan's 512 MB.
       - key: Scanning__AutoScans
         value: "false"

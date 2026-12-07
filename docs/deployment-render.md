@@ -85,6 +85,22 @@ Security Policy (`connect-src 'self'`) all stay same-origin, exactly as in local
 4. If the API address is not `solvosky-easm-api.onrender.com`, change `AllowedHosts` on the API to match (and
    `frontend/vercel.json`, step 1.4).
 
+### 3b. Encrypt the Data Protection keys (authenticator secrets)
+The keys that encrypt the authenticator secrets and the sign-in step tokens are stored in the database. A
+certificate encrypts them there, so a copy of the database alone cannot decrypt the authenticator secrets
+(SEC-DATA-04). Without it the API logs `Data Protection keys are stored WITHOUT encryption` at every start.
+1. On your laptop: `pwsh ./scripts/new-dataprotection-cert.ps1`. It writes, outside the repository
+   (`%USERPROFILE%\SolvoSky-secrets` by default), the `.pfx` file and a `.render.txt` file with two values.
+2. Put the `.pfx` and its password into the password manager. **If the certificate is lost, everyone must set up
+   the authenticator again.**
+3. Render → API → **Environment** → add `DataProtection__KeyCertificate` and `DataProtection__KeyCertificatePassword`
+   from the `.render.txt` file → Save (the API redeploys). Then delete the `.render.txt` file.
+4. The log shows `new encrypted key … is used from now on` once. Existing authenticators keep working; each
+   secret is encrypted again with the new key at its owner's next sign-in.
+5. A wrong value stops the API with `DataProtection:KeyCertificate is set but cannot be used` – fix the value
+   (the password is never shown in the log).
+6. Keep the same certificate when moving to the VPS: the database's keys can only be read with it.
+
 ### 4. Create the tables and the first Super Admin (from your laptop)
 1. Render → database → **Access Control** → add your current public IP (search "what is my IP").
 2. From the repository folder:

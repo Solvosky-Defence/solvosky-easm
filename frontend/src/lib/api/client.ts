@@ -21,7 +21,9 @@ declare module 'axios' {
  */
 export const apiClient = axios.create({
   baseURL: '/api/v1',
-  timeout: 15_000,
+  // The hosted API sleeps when nobody uses it and needs up to about a minute to start again; Vercel's proxy waits
+  // up to 120 s. Waiting as long keeps the first sign-in after a quiet period from failing.
+  timeout: 120_000,
   withCredentials: true,
   headers: { Accept: 'application/json' },
 })
