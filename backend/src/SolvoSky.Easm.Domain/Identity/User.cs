@@ -350,6 +350,21 @@ public sealed class User : Entity
         LastTotpTimeStep = null;
     }
 
+    /// <summary>
+    /// The same authenticator secret, encrypted again with the current Data Protection key (key rotation,
+    /// SEC-DATA-04). Nothing else changes: the authenticator app keeps working and sessions stay valid.
+    /// </summary>
+    public void ReprotectMfaSecret(string protectedSecret)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(protectedSecret);
+        if (!HasMfa)
+        {
+            throw new InvalidOperationException("Only an existing authenticator secret can be encrypted again.");
+        }
+
+        MfaSecretProtected = protectedSecret;
+    }
+
     /// <summary>A valid code for the new secret was entered: MFA is on and the account becomes (or stays) Active.</summary>
     public void CompleteActivation(long acceptedTimeStep, DateTimeOffset now)
     {
