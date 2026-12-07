@@ -23,6 +23,9 @@ export function messageFor(error: unknown): string {
       ? `Too many attempts. Try again in ${apiError.retryAfterSeconds} seconds.`
       : 'Too many attempts. Please wait a moment and try again.'
   }
+  if (apiError.code === 'timeout' || [502, 503, 504].includes(apiError.status)) {
+    return 'The server is starting up. Please wait a moment and try again.'
+  }
   if (apiError.status === 0) return 'Cannot reach the server. Check your connection and try again.'
   if (apiError.status >= 500) return 'Something went wrong on our side. Please try again.'
   return apiError.detail ?? apiError.title
