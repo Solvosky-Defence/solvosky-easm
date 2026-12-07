@@ -117,11 +117,21 @@ public static class DependencyInjection
         services.AddScoped<IPermissionReader, PermissionReader>();
         services.AddScoped<IWorkspaceQueries, WorkspaceQueries>();
 
-        // Key ring in the database so every API instance shares it (SEC-DATA-04).
-        // Production: also encrypt keys at rest with a certificate or KMS (Phase K).
-        services.AddDataProtection()
+        // Key ring in the database so every API instance and the Worker share it (SEC-DATA-04), encrypted at rest with
+        // the certificate from the secret store when one is configured (DataProtection:KeyCertificate).
+        var dataProtection = services.AddDataProtection()
             .SetApplicationName("SolvoSky.Easm")
             .PersistKeysToDbContext<EasmDbContext>();
+        var keyCertificate = DataProtectionKeyEncryption.LoadCertificate(
+            configuration[DataProtectionKeyEncryption.CertificateSetting],
+            configuration[DataProtectionKeyEncryption.PasswordSetting]);
+        if (keyCertificate is not null)
+        {
+            dataProtection.ProtectKeysWithCertificate(keyCertificate);
+        }
+
+        services.AddSingleton(new DataProtectionKeyEncryptionState(keyCertificate is not null));
+        services.AddHostedService<DataProtectionKeyEncryptionCheck>();
         services.AddSingleton<IStepTokenProtector, DataProtectionStepTokenProtector>();
         services.AddSingleton<IMfaSecretProtector, DataProtectionMfaSecretProtector>();
 

@@ -56,6 +56,24 @@ internal sealed class DataProtectionMfaSecretProtector(IDataProtectionProvider p
     public string Protect(byte[] secret) => Convert.ToBase64String(_protector.Protect(secret));
 
     public byte[] Unprotect(string protectedSecret) => _protector.Unprotect(Convert.FromBase64String(protectedSecret));
+
+    /// <summary>
+    /// Also reports whether the secret was encrypted with a key other than the current default key (Data Protection's
+    /// "requires migration"), so the caller can encrypt it again with the current key. Revoked keys are still refused.
+    /// </summary>
+    public byte[] Unprotect(string protectedSecret, out bool encryptedWithOlderKey)
+    {
+        var data = Convert.FromBase64String(protectedSecret);
+        if (_protector is IPersistedDataProtector persisted)
+        {
+            var secret = persisted.DangerousUnprotect(data, ignoreRevocationErrors: false, out var requiresMigration, out _);
+            encryptedWithOlderKey = requiresMigration;
+            return secret;
+        }
+
+        encryptedWithOlderKey = false;
+        return _protector.Unprotect(data);
+    }
 }
 
 /// <summary>

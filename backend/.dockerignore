@@ -5,3 +5,12 @@ tests/
 **/*.user
 **/appsettings.Development.json
 **/.vs/
+# Secrets never go into an image (defence in depth: they belong in the server's secret store)
+**/.env
+**/.env.*
+**/secrets.json
+**/*.secrets.json
+**/*.pfx
+**/*.p12
+**/*.pem
+**/*.key
