@@ -1,3 +1,5 @@
+using System.Net.Sockets;
+
 using SolvoSky.Easm.Domain.Results;
 using SolvoSky.Easm.Infrastructure.Modules.SurfaceWatch.CertPulse;
 using SolvoSky.Easm.Infrastructure.Modules.SurfaceWatch.HeaderHealth;
@@ -247,5 +249,19 @@ public sealed class SurfaceWatchTests
         outcome.Rule.Severity.ShouldBe(FindingSeverity.High);
         outcome.Evidence.Facets!["certState"].ShouldBe([CertRules.Invalid]);
         outcome.Evidence.Columns["expiration"].Text.ShouldBe("—");
+    }
+
+    [Fact]
+    public void CertPulse_OnlyARefusedConnection_MeansNoHttps()
+    {
+        var refused = new SocketException((int)SocketError.ConnectionRefused);
+        TlsInspector.IsRefused(refused).ShouldBeTrue();
+        TlsInspector.IsRefused(new HttpRequestException("connect failed", refused)).ShouldBeTrue();
+
+        // Slow or unreachable sites keep their last result.
+        TlsInspector.IsRefused(new SocketException((int)SocketError.TimedOut)).ShouldBeFalse();
+        TlsInspector.IsRefused(new SocketException((int)SocketError.HostUnreachable)).ShouldBeFalse();
+        TlsInspector.IsRefused(new TaskCanceledException("timeout")).ShouldBeFalse();
+        TlsInspector.IsRefused(new IOException("reset")).ShouldBeFalse();
     }
 }

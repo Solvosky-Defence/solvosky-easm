@@ -21,7 +21,8 @@ namespace SolvoSky.Easm.Infrastructure.Modules.SurfaceWatch.OpenPorts;
 /// subdomain, the live hosts AssetScope found are resolved again on both resolvers; their public addresses (and IP
 /// address identifiers) are checked on the curated port list (<see cref="PortCatalog"/>) with a plain connect – see
 /// <see cref="PortProbe"/> – paced for the whole scan. CDN / WAF edge addresses (by CNAME or network owner) are the
-/// provider's servers and are not scanned. An address shared by several identifiers is scanned once per run. One
+/// provider's servers and are not scanned; ports earlier scans reported on such an address resolve after two scans.
+/// An address shared by several identifiers is scanned once per run. One
 /// finding per address and open port; a port found closed later resolves on its own, but an address where nothing
 /// answered at all keeps its last result (it may be down or blocking the scanner).
 /// </summary>
@@ -52,6 +53,7 @@ internal sealed partial class OpenPortsScanner(
         using var connectPacer = new Pacer(settings.SafePortProbeRate);
         var dns = new DnsVerifier(doh, dnsPacer);
         var scannedThisRun = new HashSet<string>(StringComparer.Ordinal);
+        var retiredThisRun = new HashSet<string>(StringComparer.Ordinal);
         var allKeys = PortCatalog.Ports.Select(p => (string?)OpenPortsRules.Key(p.Port)).ToList();
 
         foreach (var target in run.Targets)
@@ -70,7 +72,7 @@ internal sealed partial class OpenPortsScanner(
             var addresses = await AddressesAsync(live, cancellationToken).ConfigureAwait(false);
             var skippedEdge = addresses.Count(a => a.Value.Edge);
             var toScan = addresses
-                .Where(a => !a.Value.Edge && scannedThisRun.Add(a.Key))
+                .Where(a => !a.Value.Edge && !retiredThisRun.Contains(a.Key) && scannedThisRun.Add(a.Key))
                 .Take(settings.SafeSurfaceWatchMaxHosts)
                 .ToList();
 
@@ -78,6 +80,15 @@ internal sealed partial class OpenPortsScanner(
             var resolved = 0;
             var openPorts = 0;
             var silent = 0;
+            var answersAll = 0;
+
+            // A CDN / WAF edge address is the provider's server, not the customer's: open ports an earlier scan
+            // reported there (before the address was known as an edge) resolve after two scans. No asset is added.
+            foreach (var ip in addresses.Where(a => a.Value.Edge).Select(a => a.Key).Where(edgeIp => !scannedThisRun.Contains(edgeIp) && retiredThisRun.Add(edgeIp)).ToList())
+            {
+                resolved += await RetireEdgeAsync(ip, allKeys, cancellationToken).ConfigureAwait(false);
+            }
+
             foreach (var (ip, info) in toScan)
             {
                 cancellationToken.ThrowIfCancellationRequested();
@@ -91,10 +102,18 @@ internal sealed partial class OpenPortsScanner(
                         results[i] = await PortProbe.CheckAsync(info.Address, PortCatalog.Ports[i].Port, ct).ConfigureAwait(false);
                     }).ConfigureAwait(false);
 
+                var open = results.Where(r => r.Open).OrderBy(r => r.Port).ToList();
+                if (OpenPortsRules.AnswersOnEveryPort(open.Count))
+                {
+                    // A firewall or tarpit accepting every connection: these "open" ports are not real services.
+                    // Nothing is opened or closed for the address – its earlier results stay.
+                    answersAll++;
+                    continue;
+                }
+
                 var asset = await AddressAssets.GetOrAddAsync(db, run.Job.OrganizationId, ip, target.IdentifierId, clock.UtcNow, cancellationToken).ConfigureAwait(false);
                 await findings.PreloadAsync(ModuleCode, SubModuleCode, FindingType, [asset], _ => allKeys, cancellationToken).ConfigureAwait(false);
 
-                var open = results.Where(r => r.Open).OrderBy(r => r.Port).ToList();
                 var hostNames = info.Hosts.Order(StringComparer.Ordinal).ToList();
                 foreach (var result in open)
                 {
@@ -122,13 +141,46 @@ internal sealed partial class OpenPortsScanner(
             }
 
             run.Job.Count(0, opened, resolved);
-            HostScope.Step(db, run, SubModuleCode, target.Value, ScanStepStatus.Succeeded, openPorts, watch, skippedEdge > 0 ? $"cdn_addresses_skipped_{skippedEdge}" : null);
+            var notes = new List<string>();
+            if (skippedEdge > 0)
+            {
+                notes.Add($"cdn_addresses_skipped_{skippedEdge}");
+            }
+
+            if (answersAll > 0)
+            {
+                notes.Add($"{OpenPortsRules.AnswersAllCode}{answersAll}");
+            }
+
+            HostScope.Step(db, run, SubModuleCode, target.Value, ScanStepStatus.Succeeded, openPorts, watch, notes.Count > 0 ? string.Join(';', notes) : null);
             await HostScope.FinishTargetAsync(db, run, cancellationToken).ConfigureAwait(false);
             LogChecked(logger, run.Job.Id, target.Value, toScan.Count, openPorts, skippedEdge, silent);
+            if (answersAll > 0)
+            {
+                LogAnswersAll(logger, run.Job.Id, target.Value, answersAll, OpenPortsRules.AnswersAllThreshold);
+            }
         }
     }
 
     private sealed record AddressInfo(IPAddress Address, HashSet<string> Hosts, bool Edge);
+
+    /// <summary>Marks every port finding of an edge address as missing (each resolves after two scans).</summary>
+    private async Task<int> RetireEdgeAsync(string ip, IReadOnlyList<string?> keys, CancellationToken cancellationToken)
+    {
+        if (await AddressAssets.FindAsync(db, ip, cancellationToken).ConfigureAwait(false) is not { } asset)
+        {
+            return 0;
+        }
+
+        await findings.PreloadAsync(ModuleCode, SubModuleCode, FindingType, [asset], _ => keys, cancellationToken).ConfigureAwait(false);
+        var resolved = 0;
+        foreach (var key in keys.OfType<string>())
+        {
+            resolved += await findings.MissingAsync(ModuleCode, SubModuleCode, FindingType, asset, key, cancellationToken).ConfigureAwait(false);
+        }
+
+        return resolved;
+    }
 
     /// <summary>Public addresses of the live hosts with the host names on each; edge = a CDN / WAF server.</summary>
     private async Task<Dictionary<string, AddressInfo>> AddressesAsync(IReadOnlyList<ScopeHost> live, CancellationToken cancellationToken)
@@ -140,11 +192,12 @@ internal sealed partial class OpenPortsScanner(
             foreach (var address in host.Addresses.Where(IpRanges.IsPublic))
             {
                 var ip = address.ToString();
+                var edge = behindEdge || EdgeNetworks.IsEdgeAddress(address);
                 if (!map.TryGetValue(ip, out var info))
                 {
-                    map[ip] = info = new AddressInfo(address, new HashSet<string>(StringComparer.Ordinal), behindEdge);
+                    map[ip] = info = new AddressInfo(address, new HashSet<string>(StringComparer.Ordinal), edge);
                 }
-                else if (behindEdge && !info.Edge)
+                else if (edge && !info.Edge)
                 {
                     map[ip] = info = info with { Edge = true };
                 }
@@ -179,4 +232,7 @@ internal sealed partial class OpenPortsScanner(
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Scan {ScanId}: Open Ports {Domain} – {Addresses} addresses checked, {Open} open ports, {Edge} CDN addresses skipped, {Silent} silent")]
     private static partial void LogChecked(ILogger logger, Guid scanId, string domain, int addresses, int open, int edge, int silent);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Scan {ScanId}: Open Ports {Domain} – {Count} addresses answered on {Threshold} or more ports (firewall); not reported, earlier results kept")]
+    private static partial void LogAnswersAll(ILogger logger, Guid scanId, string domain, int count, int threshold);
 }
