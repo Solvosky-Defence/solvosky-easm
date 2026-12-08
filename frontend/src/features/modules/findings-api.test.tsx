@@ -6,6 +6,7 @@ import type { ModuleTableQuery } from './ModuleTable'
 import {
   SORTABLE_KEYS,
   changedFields,
+  sortableKeysFor,
   toActivity,
   toApiSeverity,
   toApiStatus,
@@ -97,6 +98,12 @@ describe('findings API mapping', () => {
   it('only offers sorting the API supports', () => {
     expect(SORTABLE_KEYS.has('remainingDays')).toBe(true)
     expect(SORTABLE_KEYS.has('ip')).toBe(false)
+  })
+
+  it('sorts "state" on the server only for Subdomain Mapper (asset state)', () => {
+    expect(sortableKeysFor('assetscope/subdomain-mapper').has('state')).toBe(true)
+    expect(sortableKeysFor('surfacewatch/subdomain-takeover').has('state')).toBe(false)
+    expect(sortableKeysFor('surfacewatch/subdomain-takeover').has('subdomain')).toBe(true)
   })
 })
 

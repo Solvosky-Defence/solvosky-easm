@@ -11,7 +11,11 @@ internal delegate Task<TextLookup> TextLookupFn(string name, CancellationToken c
 
 internal sealed record SpfResult(string Status, string Tone, string? Record, IReadOnlyList<string> Includes, int Lookups, bool Enforces, bool Unverified, IReadOnlyList<string> Notes);
 
-internal sealed record DmarcResult(string Status, string Tone, string? Record, string? Policy, int Percent, string? SubdomainPolicy, string? Reports, bool Enforces, bool Unverified);
+/// <param name="PolicySource">
+/// The parent domain whose record applies when the checked name has none of its own (RFC 7489 §6.6.3, DMARCbis tree
+/// walk): its sp= policy (or p= when sp is absent) protects the name. Null when the record is the name's own.
+/// </param>
+internal sealed record DmarcResult(string Status, string Tone, string? Record, string? Policy, int Percent, string? SubdomainPolicy, string? Reports, bool Enforces, bool Unverified, string? PolicySource = null);
 
 internal sealed record DkimKey(string Selector, string? Target, string Record, string Status, int? Bits);
 
@@ -49,7 +53,7 @@ internal static class SpfCheck
         var includes = new List<string>();
         var notes = new List<string>();
         var state = new Walk();
-        await WalkAsync(record, domain, lookup, state, includes, notes, depth: 0, cancellationToken).ConfigureAwait(false);
+        await WalkAsync(record, domain, lookup, state, includes, notes, depth: 0, topLevel: true, cancellationToken).ConfigureAwait(false);
 
         var all = AllQualifier(record) ?? state.RedirectAll;
         var (status, tone, enforces) = state.Lookups > LookupLimit
@@ -77,7 +81,11 @@ internal static class SpfCheck
         public bool Unverified { get; set; }
     }
 
-    private static async Task WalkAsync(string record, string domain, TextLookupFn lookup, Walk state, List<string> includes, List<string> notes, int depth, CancellationToken cancellationToken)
+    /// <param name="topLevel">
+    /// The record is the domain's own, or reached from it only through redirect=: its "all" (or its redirect's) is the
+    /// domain's policy. A redirect inside an include decides only the include's result, never the domain's policy.
+    /// </param>
+    private static async Task WalkAsync(string record, string domain, TextLookupFn lookup, Walk state, List<string> includes, List<string> notes, int depth, bool topLevel, CancellationToken cancellationToken)
     {
         foreach (var raw in record.Split(' ', StringSplitOptions.RemoveEmptyEntries).Skip(1))
         {
@@ -132,12 +140,13 @@ internal static class SpfCheck
                 continue;
             }
 
-            if (term.StartsWith("redirect=", StringComparison.Ordinal))
+            var redirect = term.StartsWith("redirect=", StringComparison.Ordinal);
+            if (redirect && topLevel)
             {
                 state.RedirectAll = AllQualifier(childRecord);
             }
 
-            await WalkAsync(childRecord, next, lookup, state, includes, notes, depth + 1, cancellationToken).ConfigureAwait(false);
+            await WalkAsync(childRecord, next, lookup, state, includes, notes, depth + 1, redirect && topLevel, cancellationToken).ConfigureAwait(false);
         }
     }
 
@@ -165,7 +174,65 @@ internal static class SpfCheck
 /// <summary>DMARC (RFC 7489) at _dmarc.domain: policy, percentage, subdomain policy and reporting.</summary>
 internal static class DmarcCheck
 {
+    /// <summary>Parent domains asked when a name has no record of its own (at most this many).</summary>
+    private const int MaxParents = 7;
+
+    /// <summary>
+    /// The DMARC policy that protects <paramref name="domain"/>: its own record, or – when it has none – the record of
+    /// the closest parent that has one (a subdomain identifier such as mail.example.com is protected by
+    /// _dmarc.example.com and its sp= tag; RFC 7489 §6.6.3, DMARCbis tree walk). Top-level labels are never asked.
+    /// </summary>
     public static async Task<DmarcResult> RunAsync(string domain, TextLookupFn lookup, CancellationToken cancellationToken)
+    {
+        var own = await OwnAsync(domain, lookup, cancellationToken).ConfigureAwait(false);
+        if (own.Status != "Missing")
+        {
+            return own;
+        }
+
+        foreach (var parent in Parents(domain))
+        {
+            var found = await OwnAsync(parent, lookup, cancellationToken).ConfigureAwait(false);
+            if (found.Status == "Missing")
+            {
+                continue;
+            }
+
+            return found.Unverified ? found : Inherit(found, parent);
+        }
+
+        return own;
+    }
+
+    /// <summary>a.b.example.com → b.example.com, example.com (never the top-level label).</summary>
+    internal static IReadOnlyList<string> Parents(string domain)
+    {
+        var labels = domain.Trim().TrimEnd('.').Split('.', StringSplitOptions.RemoveEmptyEntries);
+        var parents = new List<string>();
+        for (var count = labels.Length - 1; count >= 2 && parents.Count < MaxParents; count--)
+        {
+            parents.Add(string.Join('.', labels[^count..]));
+        }
+
+        return parents;
+    }
+
+    /// <summary>The policy a parent's record gives its subdomains: sp= when present, else p=.</summary>
+    internal static DmarcResult Inherit(DmarcResult parentRecord, string parent)
+    {
+        if (parentRecord.Policy is not ("none" or "quarantine" or "reject"))
+        {
+            return parentRecord with { PolicySource = parent };
+        }
+
+        string policy = (parentRecord.SubdomainPolicy is "none" or "quarantine" or "reject" ? parentRecord.SubdomainPolicy : parentRecord.Policy)!;
+        var enforces = policy is "quarantine" or "reject" && parentRecord.Percent == 100;
+        var label = CultureInfo.InvariantCulture.TextInfo.ToTitleCase(policy) + (parentRecord.Percent < 100 && policy != "none" ? $" ({parentRecord.Percent}%)" : string.Empty);
+        var tone = policy == "none" ? Tone.Warn : enforces ? Tone.Good : Tone.Warn;
+        return parentRecord with { Status = label, Tone = tone, Policy = policy, SubdomainPolicy = null, Enforces = enforces, PolicySource = parent };
+    }
+
+    private static async Task<DmarcResult> OwnAsync(string domain, TextLookupFn lookup, CancellationToken cancellationToken)
     {
         var found = await lookup("_dmarc." + domain, cancellationToken).ConfigureAwait(false);
         if (found.Kind == RecordLookupKind.Unconfirmed)

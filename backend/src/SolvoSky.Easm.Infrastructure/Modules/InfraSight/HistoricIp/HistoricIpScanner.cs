@@ -382,6 +382,7 @@ internal sealed partial class HistoricIpScanner(
 
         var candidates = facts.Addresses
             .Where(a => !facts.Current.Contains(a.Ip)
+                && !EdgeNetworks.IsEdgeAddress(IPAddress.Parse(a.Ip))
                 && facts.Places.TryGetValue(a.Ip, out var place) && place.Network is not null && !HistoricIpRules.IsEdgeNetwork(place.Network))
             .Take(MaxOriginChecksPerHost);
         foreach (var candidate in candidates)

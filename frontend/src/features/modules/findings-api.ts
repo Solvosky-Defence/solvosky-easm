@@ -218,6 +218,18 @@ export const SORTABLE_KEYS = new Set([
   'issuedBy',
 ])
 
+/**
+ * Sort keys the API accepts for one sub-module page. "state" sorts by the asset's inventory state (New / Active),
+ * which is the State column of Subdomain Mapper only; elsewhere a State column (e.g. Subdomain Takeover: Vulnerable /
+ * Dangling / Safe) comes from the scan evidence and cannot be sorted on the server.
+ */
+export function sortableKeysFor(viewKey: string): ReadonlySet<string> {
+  if (viewKey === 'assetscope/subdomain-mapper') return SORTABLE_KEYS
+  const keys = new Set(SORTABLE_KEYS)
+  keys.delete('state')
+  return keys
+}
+
 /** A table row: column values plus the Alert ID, severity, status and the finding's ID for API calls. */
 export function toResultRow(finding: FindingRow): ResultRow {
   const values: Record<string, string | number | string[]> = {}

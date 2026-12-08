@@ -73,6 +73,48 @@ public sealed class EmailSecurityChecksTests
     }
 
     [Fact]
+    public async Task Dmarc_SubdomainWithoutItsOwnRecord_IsProtectedByItsParent()
+    {
+        var zone = new Dictionary<string, string[]>(StringComparer.Ordinal)
+        {
+            ["_dmarc.example.com"] = ["v=DMARC1; p=none; sp=reject; rua=mailto:d@example.com"],
+        };
+
+        var result = await DmarcCheck.RunAsync("mail.shop.example.com", Dns(zone), default);
+
+        result.Status.ShouldBe("Reject");
+        result.Enforces.ShouldBeTrue();
+        result.PolicySource.ShouldBe("example.com");
+
+        // No sp=: the parent's p= applies; its own record always wins.
+        zone["_dmarc.example.com"] = ["v=DMARC1; p=quarantine"];
+        (await DmarcCheck.RunAsync("shop.example.com", Dns(zone), default)).Status.ShouldBe("Quarantine");
+        zone["_dmarc.shop.example.com"] = ["v=DMARC1; p=none"];
+        var own = await DmarcCheck.RunAsync("shop.example.com", Dns(zone), default);
+        own.Status.ShouldBe("None");
+        own.PolicySource.ShouldBeNull();
+
+        DmarcCheck.Parents("a.b.example.com").ShouldBe(["b.example.com", "example.com"]);
+        DmarcCheck.Parents("example.com").ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task Spf_RedirectInsideAnInclude_DoesNotDecideTheDomainPolicy()
+    {
+        var zone = new Dictionary<string, string[]>(StringComparer.Ordinal)
+        {
+            ["example.com"] = ["v=spf1 include:_spf.provider.test"],
+            ["_spf.provider.test"] = ["v=spf1 redirect=_spf2.provider.test"],
+            ["_spf2.provider.test"] = ["v=spf1 ip4:192.0.2.0/24 -all"],
+        };
+
+        (await SpfCheck.RunAsync("example.com", Dns(zone), default)).Status.ShouldBe("No all mechanism");
+
+        zone["example.com"] = ["v=spf1 redirect=_spf.provider.test"];
+        (await SpfCheck.RunAsync("example.com", Dns(zone), default)).Status.ShouldBe("Hard fail");
+    }
+
+    [Fact]
     public void MtaSts_PolicyIsParsed_AndWildcardsCoverOneLabel()
     {
         var policy = MtaStsPolicy.Parse("version: STSv1\r\nmode: enforce\r\nmx: *.mail.protection.outlook.com\r\nmx: mx1.example.com\r\nmax_age: 604800\r\n");
