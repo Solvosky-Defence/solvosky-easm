@@ -18,8 +18,12 @@ namespace SolvoSky.Easm.Infrastructure.Modules.InfraSight.TechStack;
 
 /// <summary>
 /// InfraSight › Tech Stack: which software runs on each live host. One read-only page request per host (pinned to
-/// proven public addresses, size-capped), matched against our signature set; versions are checked against
-/// public end-of-life data. One finding per host.
+/// proven public addresses, size-capped); a redirect to another host inside the scanned domain (example.com →
+/// www.example.com) is followed once that host is proven by both resolvers. The page's headers, cookies, HTML, links
+/// (own page types, public CDN libraries, third-party services) and generator tag are matched against our own signature
+/// set, and the domain's DNS records (MX, SPF, TXT, NS) are added to the domain's own row. Versions are checked against
+/// public end-of-life data. One finding per host. Redirects that cannot be followed, block pages, rate limits and
+/// error pages are not fingerprinted: the host keeps its last real result and the scan step counts it as not checked.
 /// </summary>
 internal sealed partial class TechStackScanner(
     EasmDbContext db,
@@ -33,6 +37,9 @@ internal sealed partial class TechStackScanner(
 {
     private const string FindingType = "tech-stack";
     private const int FetchParallelism = 8;
+
+    /// <summary>Scan step note "sites_not_checked_{count}" (the CPanel shows it in plain words).</summary>
+    public const string NotCheckedCode = "sites_not_checked_";
 
     public string ModuleCode => ScanModules.InfraSight;
 
@@ -55,6 +62,28 @@ internal sealed partial class TechStackScanner(
             var hosts = await InfraSightScope.HostsAsync(db, run, target, webOnly: true, settings.SafeInfraSightMaxHosts, clock.UtcNow, cancellationToken).ConfigureAwait(false);
             var live = await InfraSightScope.ResolveAsync(hosts, dns, cancellationToken).ConfigureAwait(false);
 
+            // Redirects are followed only inside the scanned domain, to a host both resolvers confirm.
+            var domain = target.Kind == ScanTargetKind.IpAddress ? null : target.Value.ToLowerInvariant();
+            RedirectHostProof? followRedirect = null;
+            if (domain is not null)
+            {
+                string root = domain;
+                followRedirect = async (host, ct) =>
+                {
+                    if (!InDomain(host, root))
+                    {
+                        return null;
+                    }
+
+                    var resolution = await dns.ResolveAsync(host, ct).ConfigureAwait(false);
+                    return resolution.Kind == ResolutionKind.Resolved ? resolution.Addresses : null;
+                };
+            }
+
+            IReadOnlyList<DetectedTech> dnsTechs = target.Kind == ScanTargetKind.Domain
+                ? await DnsTechnologiesAsync(dns, target.Value, cancellationToken).ConfigureAwait(false)
+                : [];
+
             // Fetch pages in parallel (paced by the probe); evaluate and write one by one.
             var pages = new PageResult[live.Count];
             using (var probe = new SafeHttpProbe(settings.SafeUserAgent, settings.SafeHttpRate))
@@ -62,21 +91,31 @@ internal sealed partial class TechStackScanner(
                 await Parallel.ForEachAsync(
                     Enumerable.Range(0, live.Count),
                     new ParallelOptions { MaxDegreeOfParallelism = FetchParallelism, CancellationToken = cancellationToken },
-                    async (i, ct) => pages[i] = await probe.FetchPageAsync(live[i].Asset.Value, live[i].Addresses, ct).ConfigureAwait(false)).ConfigureAwait(false);
+                    async (i, ct) => pages[i] = await probe.FetchPageAsync(live[i].Asset.Value, live[i].Addresses, followRedirect, ct).ConfigureAwait(false)).ConfigureAwait(false);
             }
 
             var today = IstCalendar.Today(clock);
             var opened = 0;
             var fingerprinted = 0;
+            var notChecked = new SortedDictionary<string, int>(StringComparer.Ordinal);
             for (var i = 0; i < live.Count; i++)
             {
                 var page = pages[i];
-                if (page.Status is null)
+                if (page.NotOwnPageReason is { } reason)
                 {
-                    continue; // unreachable now: keep the last result
+                    // Unreachable, redirect not followed, block page, rate limit or error page: not the site's own page,
+                    // so it is not fingerprinted and the host keeps its last real result.
+                    notChecked[reason] = notChecked.GetValueOrDefault(reason) + 1;
+                    continue;
                 }
 
-                var technologies = TechDetector.Detect(page, live[i].CnameChain);
+                var technologies = TechDetector.Detect(page, live[i].CnameChain, domain);
+                if (dnsTechs.Count > 0 && string.Equals(live[i].Asset.Value, target.Value, StringComparison.OrdinalIgnoreCase))
+                {
+                    var names = technologies.Select(t => t.Name).ToHashSet(StringComparer.Ordinal);
+                    technologies = [.. technologies, .. dnsTechs.Where(t => !names.Contains(t.Name))];
+                }
+
                 if (technologies.Count == 0)
                 {
                     continue;
@@ -91,7 +130,7 @@ internal sealed partial class TechStackScanner(
                     verdicts.Add((tech, EndOfLifeCatalog.Evaluate(tech.Version, cycles, today)));
                 }
 
-                var outcome = TechStackRules.Evaluate(page, verdicts);
+                var outcome = TechStackRules.Evaluate(page, verdicts, live[i].Asset.Value);
                 var asset = live[i].Asset;
                 await InfraSightScope.RecordAsync(db, observations, asset, SubModuleCode, outcome.Evidence.Columns, cancellationToken).ConfigureAwait(false);
                 opened += await findings.UpsertAsync(ModuleCode, SubModuleCode, FindingType, asset, key: null, asset.Value, outcome.Rule, outcome.Evidence, cancellationToken).ConfigureAwait(false);
@@ -99,14 +138,38 @@ internal sealed partial class TechStackScanner(
             }
 
             run.Job.Count(0, opened, 0);
-            InfraSightScope.Step(db, run, SubModuleCode, target.Value, ScanStepStatus.Succeeded, fingerprinted, watch, null);
+            var skipped = notChecked.Values.Sum();
+            InfraSightScope.Step(db, run, SubModuleCode, target.Value, ScanStepStatus.Succeeded, fingerprinted, watch, skipped > 0 ? $"{NotCheckedCode}{skipped}" : null);
             await InfraSightScope.FinishTargetAsync(db, run, cancellationToken).ConfigureAwait(false);
             LogChecked(logger, run.Job.Id, target.Value, fingerprinted, live.Count);
+            if (skipped > 0)
+            {
+                LogNotChecked(logger, run.Job.Id, target.Value, skipped, string.Join(", ", notChecked.Select(r => $"{r.Key}={r.Value}")));
+            }
         }
+    }
+
+    /// <summary>The host is the scanned domain or a name below it.</summary>
+    internal static bool InDomain(string host, string domain) =>
+        host.Equals(domain, StringComparison.OrdinalIgnoreCase) || host.EndsWith("." + domain, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Email provider, sending services, DNS host and verified services from the domain's MX, TXT and NS records.</summary>
+    private static async Task<IReadOnlyList<DetectedTech>> DnsTechnologiesAsync(DnsVerifier dns, string domain, CancellationToken cancellationToken)
+    {
+        var mx = await dns.LookupMxAsync(domain, cancellationToken).ConfigureAwait(false);
+        var txt = await dns.LookupTextAsync(domain, cancellationToken).ConfigureAwait(false);
+        var ns = await dns.LookupNamesAsync(domain, DnsRecordType.NS, cancellationToken).ConfigureAwait(false);
+        IReadOnlyList<string> mxHosts = mx.Kind == RecordLookupKind.Found
+            ? mx.Hosts.Select(h => h.Host).Where(h => h != DohParser.NullMx).ToList()
+            : [];
+        return TechDns.Detect(mxHosts, txt.Kind == RecordLookupKind.Found ? txt.Records : [], ns);
     }
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Scan {ScanId}: Tech Stack {Domain} – {Fingerprinted} of {Hosts} live hosts fingerprinted")]
     private static partial void LogChecked(ILogger logger, Guid scanId, string domain, int fingerprinted, int hosts);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Scan {ScanId}: Tech Stack {Domain} – {Skipped} sites not checked, earlier results kept ({Reasons})")]
+    private static partial void LogNotChecked(ILogger logger, Guid scanId, string domain, int skipped, string reasons);
 }
 
 /// <summary>Result of one host: severity and note, and the evidence for the table and the detail cards.</summary>
@@ -120,7 +183,8 @@ internal static class TechStackRules
 {
     private const int MaxCards = 20;
 
-    public static TechOutcome Evaluate(PageResult page, IReadOnlyList<(DetectedTech Tech, VersionVerdict Verdict)> techs)
+    /// <param name="site">The host scanned; when the page came from a followed redirect, the evidence says so.</param>
+    public static TechOutcome Evaluate(PageResult page, IReadOnlyList<(DetectedTech Tech, VersionVerdict Verdict)> techs, string? site = null)
     {
         ArgumentNullException.ThrowIfNull(page);
         ArgumentNullException.ThrowIfNull(techs);
@@ -172,7 +236,7 @@ internal static class TechStackRules
             ["technology"] = techs.Select(t => t.Tech.Name).ToList(),
         };
 
-        var cards = new List<EvidenceCard> { ResponseCard(page) };
+        var cards = new List<EvidenceCard> { ResponseCard(page, site) };
         cards.AddRange(techs.Take(MaxCards).Select(t => TechCard(t.Tech, t.Verdict)));
 
         var note = endOfLife.Count > 0 ? summary : outdated.Count > 0 ? summary : null;
@@ -190,9 +254,14 @@ internal static class TechStackRules
         _ => $"{string.Join(", ", items.Take(items.Count - 1))} and {items[^1]}",
     };
 
-    private static EvidenceCard ResponseCard(PageResult page)
+    private static EvidenceCard ResponseCard(PageResult page, string? site)
     {
         var lines = new List<string> { $"Checked {page.Url} · HTTP {page.Status}" };
+        if (site is not null && page.Url is { } url && !url.Host.Equals(site, StringComparison.OrdinalIgnoreCase))
+        {
+            lines.Add($"{site} redirects to {url.Host}; the technologies are those of that page.");
+        }
+
         if (page.Headers.TryGetValue("server", out var server))
         {
             lines.Add($"Server: {server}");
