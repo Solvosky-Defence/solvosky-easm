@@ -61,8 +61,10 @@ services:
       # Worker (same container): only requested scans, one at a time, sized for the free plan's 512 MB.
       - key: Scanning__AutoScans
         value: "false"
+      # IP location lookups (ASN, network owner, city/country for IP Tracking, WHOIS Location and the threat map):
+      # free HTTPS services, at most 120 per 15 minutes plus 25 after a scan, cached for 30 days.
       - key: Scanning__GeoLocation
-        value: "false"
+        value: "true"
       - key: Scanning__MaxParallelScans
         value: "1"
       - key: Scanning__MaxSubdomainsPerDomain
