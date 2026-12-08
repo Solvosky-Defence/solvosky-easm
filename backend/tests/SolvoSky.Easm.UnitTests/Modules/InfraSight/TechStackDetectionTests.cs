@@ -38,6 +38,72 @@ public sealed class TechStackDetectionTests
     }
 
     [Fact]
+    public void BankFooterScripts_AreRecognisedByFileName_EvenWithoutTheJsEnding()
+    {
+        // The real footer of bsbl.bank.in (7 Dec 2026): jQuery is linked without ".js".
+        var html = """
+            <script src="https://www.bsbl.bank.in/js/vendor/jquery-3.7.1.min"></script>
+            <script src="https://www.bsbl.bank.in/js/bootstrap.min.js"></script>
+            <script src="https://www.bsbl.bank.in/js/owl.carousel.min.js"></script>
+            <script src="https://www.bsbl.bank.in/js/jquery.stellar.min.js"></script>
+            <script src="https://www.bsbl.bank.in/js/Chart.bundle.min.js"></script>
+            <script src="https://www.bsbl.bank.in/js/Chart.js"></script>
+            <script src="https://www.bsbl.bank.in/js/magnific.min.js"></script>
+            <script src="https://www.bsbl.bank.in/js/wow.min.js"></script>
+            <script src="https://www.bsbl.bank.in/js/jquery.meanmenu.js"></script>
+            <script src="https://www.bsbl.bank.in/js/form-validator.min.js"></script>
+            <script src="https://www.bsbl.bank.in/js/plugins.js"></script>
+            <script src="https://www.bsbl.bank.in/js/main.js"></script>
+            """;
+
+        var techs = TechDetector.Detect(Page(html), [], "bsbl.bank.in").ToDictionary(t => t.Name, StringComparer.Ordinal);
+
+        techs["jQuery"].Version.ShouldBe("3.7.1");
+        string[] expected = ["Bootstrap", "Owl Carousel", "Stellar.js", "Chart.js", "Magnific Popup", "WOW.js", "meanMenu", "jQuery Form Validator"];
+        foreach (var name in expected)
+        {
+            techs.ContainsKey(name).ShouldBeTrue($"{name} was not detected");
+        }
+
+        techs.Keys.ShouldNotContain("main"); // the site's own scripts are never listed
+        techs.Keys.ShouldNotContain("plugins");
+    }
+
+    [Theory]
+    [InlineData("https://x.in/js/vendor/jquery-3.7.1.min", "jquery", "3.7.1")]
+    [InlineData("https://x.in/js/owl.carousel.min.js", "owl.carousel", null)]
+    [InlineData("https://x.in/js/Chart.bundle.min.js", "chart", null)]
+    [InlineData("https://x.in/css/bootstrap-4.6.2.min.css", "bootstrap", "4.6.2")]
+    [InlineData("https://x.in/js/jquery-ui.min.js", "jquery-ui", null)]
+    [InlineData("https://x.in/js/react-dom.production.min.js", "react-dom", null)]
+    public void FileNames_GiveTheLibraryAndVersion(string url, string name, string? version)
+    {
+        TechLinks.FileLibrary(new Uri(url)).ShouldBe((name, version));
+    }
+
+    [Theory]
+    [InlineData("https://x.in/about-us.php")]
+    [InlineData("https://x.in/images/logo.png")]
+    [InlineData("https://x.in/js/")]
+    public void OtherLinks_AreNotLibraryFiles(string url)
+    {
+        TechLinks.FileLibrary(new Uri(url)).ShouldBeNull();
+    }
+
+    [Fact]
+    public void Evidence_SaysHowMuchOfThePageWasRead()
+    {
+        var apache = new DetectedTech("Apache HTTP Server", TechSignatures.WebServer, null, "Server header", "Server: Apache", "apache-http-server");
+        var verdict = EndOfLifeCatalog.Evaluate(null, null, new DateOnly(2026, 12, 8));
+
+        var whole = TechStackRules.Evaluate(Page("<html></html>"), [(apache, verdict)]);
+        var cut = TechStackRules.Evaluate(Page("<html></html>") with { HtmlTruncated = true }, [(apache, verdict)]);
+
+        whole.Evidence.Checks[0].Lines.ShouldContain("Read the whole page (1 KB of HTML).");
+        cut.Evidence.Checks[0].Lines.ShouldContain("Read the first 1 KB of the page; the rest was not read.");
+    }
+
+    [Fact]
     public void LinksToOtherSites_DoNotCountAsTheSitesOwnTechnology()
     {
         var html = """<a href="https://partner.example.org/form.php">Partner</a><a href="https://evilbsbl.bank.in/x.aspx">x</a>""";

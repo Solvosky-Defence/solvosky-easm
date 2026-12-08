@@ -47,7 +47,7 @@ public sealed class FindingHistoryTests
         Finding.NormalizeKey(" CVE-2024-1234 ").ShouldBe("cve-2024-1234");
         Finding.NormalizeKey(null).ShouldBe(string.Empty);
         Should.Throw<ArgumentException>(() => Finding.NormalizeKey(new string('x', Finding.KeyMaxLength + 1)));
-        Should.Throw<ArgumentException>(() => Finding.NormalizeKey("tcp/22\n"));
+        Should.Throw<ArgumentException>(() => Finding.NormalizeKey("tcp/\n22")); // a control character inside the key (ends are trimmed)
     }
 
     [Fact]
