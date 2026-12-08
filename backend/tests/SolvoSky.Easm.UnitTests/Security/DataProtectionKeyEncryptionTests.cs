@@ -85,7 +85,7 @@ public sealed class DataProtectionKeyEncryptionTests
         }
         finally
         {
-            keys.Delete(recursive: true);
+            DeleteQuietly(keys);
         }
     }
 
@@ -119,7 +119,32 @@ public sealed class DataProtectionKeyEncryptionTests
         }
         finally
         {
-            keys.Delete(recursive: true);
+            DeleteQuietly(keys);
+        }
+    }
+
+    /// <summary>
+    /// Removes the temporary key folder. On Windows a virus scanner may still hold a just-written key file; the folder
+    /// is then left in the temp directory rather than failing a test whose checks all passed.
+    /// </summary>
+    private static void DeleteQuietly(DirectoryInfo folder)
+    {
+        for (var attempt = 0; attempt < 5; attempt++)
+        {
+            try
+            {
+                folder.Refresh();
+                if (folder.Exists)
+                {
+                    folder.Delete(recursive: true);
+                }
+
+                return;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                Thread.Sleep(100);
+            }
         }
     }
 

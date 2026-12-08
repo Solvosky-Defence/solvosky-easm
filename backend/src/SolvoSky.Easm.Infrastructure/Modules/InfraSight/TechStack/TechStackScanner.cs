@@ -262,6 +262,13 @@ internal static class TechStackRules
             lines.Add($"{site} redirects to {url.Host}; the technologies are those of that page.");
         }
 
+        var kilobytes = (System.Text.Encoding.UTF8.GetByteCount(page.Html) + 1023) / 1024;
+        lines.Add(page.Html.Length == 0
+            ? "The response had no HTML (only headers were checked)."
+            : page.HtmlTruncated
+                ? $"Read the first {kilobytes} KB of the page; the rest was not read."
+                : $"Read the whole page ({kilobytes} KB of HTML).");
+
         if (page.Headers.TryGetValue("server", out var server))
         {
             lines.Add($"Server: {server}");
