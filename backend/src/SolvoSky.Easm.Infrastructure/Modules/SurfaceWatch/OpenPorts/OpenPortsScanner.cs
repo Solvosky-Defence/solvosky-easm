@@ -38,6 +38,12 @@ internal sealed partial class OpenPortsScanner(
     private const string FindingType = "port";
     private const int PortParallelism = 16;
 
+    /// <summary>
+    /// Addresses probed at the same time. Each waits up to 3 s on a filtered port, so one at a time made a domain with
+    /// 25 addresses take minutes; the connect rate for the whole scan stays limited by <c>PortProbesPerSecond</c>.
+    /// </summary>
+    private const int AddressParallelism = 5;
+
     public string ModuleCode => ScanModules.SurfaceWatch;
 
     public string SubModuleCode => ScanModules.OpenPorts;
@@ -89,20 +95,21 @@ internal sealed partial class OpenPortsScanner(
                 resolved += await RetireEdgeAsync(ip, allKeys, cancellationToken).ConfigureAwait(false);
             }
 
-            foreach (var (ip, info) in toScan)
+            // Network checks for several addresses at once; the database work below stays one address at a time.
+            var probed = new List<PortResult>[toScan.Count];
+            await Parallel.ForEachAsync(
+                Enumerable.Range(0, toScan.Count),
+                new ParallelOptions { MaxDegreeOfParallelism = AddressParallelism, CancellationToken = cancellationToken },
+                async (a, ct) =>
+                {
+                    probed[a] = await OpenPortsAsync(toScan[a].Value.Address, connectPacer, ct).ConfigureAwait(false);
+                }).ConfigureAwait(false);
+
+            for (var a = 0; a < toScan.Count; a++)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                var results = new PortResult[PortCatalog.Ports.Count];
-                await Parallel.ForEachAsync(
-                    Enumerable.Range(0, PortCatalog.Ports.Count),
-                    new ParallelOptions { MaxDegreeOfParallelism = PortParallelism, CancellationToken = cancellationToken },
-                    async (i, ct) =>
-                    {
-                        await connectPacer.WaitAsync(ct).ConfigureAwait(false);
-                        results[i] = await PortProbe.CheckAsync(info.Address, PortCatalog.Ports[i].Port, ct).ConfigureAwait(false);
-                    }).ConfigureAwait(false);
-
-                var open = results.Where(r => r.Open).OrderBy(r => r.Port).ToList();
+                var (ip, info) = toScan[a];
+                var open = probed[a];
                 if (OpenPortsRules.AnswersOnEveryPort(open.Count))
                 {
                     // A firewall or tarpit accepting every connection: these "open" ports are not real services.
@@ -163,6 +170,22 @@ internal sealed partial class OpenPortsScanner(
     }
 
     private sealed record AddressInfo(IPAddress Address, HashSet<string> Hosts, bool Edge);
+
+    /// <summary>The catalog ports open on one address, in port order (16 connects at a time, paced for the scan).</summary>
+    private static async Task<List<PortResult>> OpenPortsAsync(IPAddress address, Pacer connectPacer, CancellationToken cancellationToken)
+    {
+        var results = new PortResult[PortCatalog.Ports.Count];
+        await Parallel.ForEachAsync(
+            Enumerable.Range(0, PortCatalog.Ports.Count),
+            new ParallelOptions { MaxDegreeOfParallelism = PortParallelism, CancellationToken = cancellationToken },
+            async (i, ct) =>
+            {
+                await connectPacer.WaitAsync(ct).ConfigureAwait(false);
+                results[i] = await PortProbe.CheckAsync(address, PortCatalog.Ports[i].Port, ct).ConfigureAwait(false);
+            }).ConfigureAwait(false);
+
+        return results.Where(r => r.Open).OrderBy(r => r.Port).ToList();
+    }
 
     /// <summary>Marks every port finding of an edge address as missing (each resolves after two scans).</summary>
     private async Task<int> RetireEdgeAsync(string ip, IReadOnlyList<string?> keys, CancellationToken cancellationToken)
