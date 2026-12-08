@@ -40,6 +40,9 @@ internal sealed record PageResult(
     public static PageResult Failed(string error) =>
         new(null, null, new Dictionary<string, string>(StringComparer.Ordinal), [], string.Empty, null, null, error);
 
+    /// <summary>The HTML was longer than the read limit: only its first part is in <see cref="Html"/>.</summary>
+    public bool HtmlTruncated { get; init; }
+
     /// <summary>
     /// Why this response is not the site's own page, or null when it is (a 2xx answer): unreachable, a redirect that
     /// was not followed, a block page (bot protection, login wall), a rate limit or an error page. The headers and
@@ -79,7 +82,11 @@ internal delegate Task<IReadOnlyList<IPAddress>?> RedirectHostProof(string host,
 internal sealed partial class SafeHttpProbe : IDisposable
 {
     private const int MaxBodyBytes = 64 * 1024;
-    private const int MaxPageBytes = 512 * 1024;
+    /// <summary>
+    /// Most HTML read from one page. Library scripts are often at the very end of large pages, so the limit is
+    /// generous; it is still a hard cap, whatever the server claims about the length.
+    /// </summary>
+    private const int MaxPageBytes = 2 * 1024 * 1024;
     private const int MaxHeaders = 80;
     private const int MaxCookies = 30;
     private const int MaxRedirects = 3;
@@ -286,10 +293,10 @@ internal sealed partial class SafeHttpProbe : IDisposable
                     return Read(response, uri, string.Empty, target);
                 }
 
-                var html = response.Content.Headers.ContentType?.MediaType is "text/html" or "application/xhtml+xml"
-                    ? await ReadTextAsync(response.Content, MaxPageBytes, timeout.Token).ConfigureAwait(false)
-                    : string.Empty;
-                return Read(response, uri, html, null);
+                var (html, truncated) = response.Content.Headers.ContentType?.MediaType is "text/html" or "application/xhtml+xml"
+                    ? await ReadPageAsync(response.Content, MaxPageBytes, timeout.Token).ConfigureAwait(false)
+                    : (string.Empty, false);
+                return Read(response, uri, html, null) with { HtmlTruncated = truncated };
             }
             catch (HttpRequestException exception) when (exception.InnerException is AuthenticationException)
             {
@@ -368,19 +375,26 @@ internal sealed partial class SafeHttpProbe : IDisposable
     private static int MaxHeaderLength(string name) =>
         name is "content-security-policy" or "content-security-policy-report-only" ? 4096 : 300;
 
-    private static async Task<string> ReadTextAsync(HttpContent content, int maxBytes, CancellationToken cancellationToken)
+    /// <summary>At most <paramref name="maxBytes"/> of the body as text, and whether the body was longer.</summary>
+    private static async Task<(string Text, bool Truncated)> ReadPageAsync(HttpContent content, int maxBytes, CancellationToken cancellationToken)
     {
-        // Read at most maxBytes, whatever the server claims about the length.
         await using var stream = await content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
-        var buffer = new byte[maxBytes];
-        var total = 0;
+        using var buffer = new MemoryStream();
+        var chunk = new byte[64 * 1024];
         int read;
-        while (total < buffer.Length && (read = await stream.ReadAsync(buffer.AsMemory(total), cancellationToken).ConfigureAwait(false)) > 0)
+        while ((read = await stream.ReadAsync(chunk, cancellationToken).ConfigureAwait(false)) > 0)
         {
-            total += read;
+            var room = maxBytes - (int)buffer.Length;
+            if (read > room)
+            {
+                buffer.Write(chunk, 0, room);
+                return (Encoding.UTF8.GetString(buffer.GetBuffer(), 0, (int)buffer.Length), true);
+            }
+
+            buffer.Write(chunk, 0, read);
         }
 
-        return Encoding.UTF8.GetString(buffer, 0, total);
+        return (Encoding.UTF8.GetString(buffer.GetBuffer(), 0, (int)buffer.Length), false);
     }
 
     public void Dispose()

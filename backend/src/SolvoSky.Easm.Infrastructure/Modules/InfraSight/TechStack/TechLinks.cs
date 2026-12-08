@@ -55,6 +55,19 @@ internal static partial class TechLinks
         ["jquery-validate"] = "jQuery Validation", ["jquery-validation"] = "jQuery Validation", ["js-cookie"] = "JavaScript Cookie",
         ["particles.js"] = "particles.js", ["wow"] = "WOW.js", ["wowjs"] = "WOW.js", ["waypoints"] = "Waypoints",
         ["magnific-popup.js"] = "Magnific Popup", ["magnific-popup"] = "Magnific Popup", ["slick"] = "Slick",
+
+        // Usual file names of the same libraries when a site hosts them itself
+        ["chart"] = "Chart.js", ["magnific"] = "Magnific Popup", ["jquery.magnific-popup"] = "Magnific Popup",
+        ["jquery.stellar"] = "Stellar.js", ["stellar"] = "Stellar.js", ["jquery.meanmenu"] = "meanMenu", ["meanmenu"] = "meanMenu",
+        ["form-validator"] = "jQuery Form Validator", ["jquery.form-validator"] = "jQuery Form Validator",
+        ["jquery.validate"] = "jQuery Validation", ["jquery.easing"] = "jQuery Easing", ["jquery.counterup"] = "Counter-Up",
+        ["jquery.waypoints"] = "Waypoints", ["jquery.scrollup"] = "scrollUp", ["isotope"] = "Isotope", ["imagesloaded"] = "imagesLoaded",
+        ["swiper-bundle"] = "Swiper", ["owl.carousel2"] = "Owl Carousel", ["jquery.fancybox"] = "Fancybox", ["popper"] = "Popper",
+        ["jquery.dataTables"] = "DataTables", ["dataTables.bootstrap"] = "DataTables", ["jquery.nicescroll"] = "NiceScroll",
+        ["jquery.sticky"] = "Sticky", ["jquery.nav"] = "jQuery One Page Nav", ["jquery.mixitup"] = "MixItUp", ["mixitup"] = "MixItUp",
+        ["jquery.cookie"] = "jQuery Cookie", ["jquery.lazyload"] = "jQuery Lazy Load", ["jquery.matchHeight"] = "jQuery matchHeight",
+        ["jquery.slimscroll"] = "SlimScroll", ["jquery.blockui"] = "BlockUI", ["jquery.inputmask"] = "Inputmask", ["inputmask"] = "Inputmask",
+        ["vue.global"] = "Vue.js", ["angular"] = "AngularJS",
     };
 
     /// <summary>Third-party services by the host a page loads them from (the host or any name below it).</summary>
@@ -153,6 +166,10 @@ internal static partial class TechLinks
     [GeneratedRegex(@"^/(?<p>bootstrap|font-awesome|twitter-bootstrap)/(?<v>\d[\d.]*)/", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex BootstrapCdnRegex();
 
+    /// <summary>A file name without its folder: "jquery-3.7.1.min", "owl.carousel.min.js", "bootstrap.bundle.min.css".</summary>
+    [GeneratedRegex(@"^(?<n>[a-z][\w.-]*?)(?:[.-]v?(?<v>\d+(?:\.\d+){1,3}))?(?:[.-](?:min|slim|bundle|pkgd|umd|esm|prod|production))*(?:\.(?:js|css|mjs))?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex FileNameRegex();
+
     [GeneratedRegex(@"<meta\b[^>]{1,600}>", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 200)]
     private static partial Regex MetaTagRegex();
 
@@ -241,7 +258,16 @@ internal static partial class TechLinks
             }
         }
 
-        // 3. Third-party services by the host the page loads them from.
+        // 3. Libraries the site hosts itself, by the script or stylesheet file name (jquery-3.7.1.min, owl.carousel.min.js).
+        foreach (var link in links)
+        {
+            if (FileLibrary(link.Url) is { } library && Packages.TryGetValue(library.Name, out var name))
+            {
+                found.Add(Known(name, library.Version, "script or stylesheet file name", link.Url.AbsolutePath));
+            }
+        }
+
+        // 4. Third-party services by the host the page loads them from.
         foreach (var link in links.Where(l => !l.Own))
         {
             var host = link.Url.Host;
@@ -257,7 +283,7 @@ internal static partial class TechLinks
             }
         }
 
-        // 4. The generator meta tag(s).
+        // 5. The generator meta tag(s).
         found.AddRange(Generators(page.Html));
         return found;
     }
@@ -289,6 +315,34 @@ internal static partial class TechLinks
 
         var version = match.Groups["v"].Value.TrimEnd('.', '-');
         return name.Length is > 0 and <= 60 && version.Length is > 0 and <= 20 ? (name, version) : null;
+    }
+
+    /// <summary>
+    /// Library name (lower case) and version (if any) from the last part of a script or stylesheet address, e.g.
+    /// "/js/vendor/jquery-3.7.1.min" → (jquery, 3.7.1), "/js/owl.carousel.min.js" → (owl.carousel, null). Only names in
+    /// <see cref="Packages"/> are reported, so a site's own "main.js" is never listed.
+    /// </summary>
+    internal static (string Name, string? Version)? FileLibrary(Uri url)
+    {
+        ArgumentNullException.ThrowIfNull(url);
+        var file = url.Segments.Length > 0 ? Uri.UnescapeDataString(url.Segments[^1]) : string.Empty;
+        if (file.Length is 0 or > 120 || file.EndsWith('/'))
+        {
+            return null;
+        }
+
+        // Only script and stylesheet files, or a ".min" file without its extension (jquery-3.7.1.min).
+        var isAsset = file.EndsWith(".js", StringComparison.OrdinalIgnoreCase)
+            || file.EndsWith(".mjs", StringComparison.OrdinalIgnoreCase)
+            || file.EndsWith(".css", StringComparison.OrdinalIgnoreCase)
+            || file.EndsWith(".min", StringComparison.OrdinalIgnoreCase);
+        if (!isAsset || FileNameRegex().Match(file) is not { Success: true } match)
+        {
+            return null;
+        }
+
+        var version = match.Groups["v"].Success ? match.Groups["v"].Value : null;
+        return (match.Groups["n"].Value.ToLowerInvariant(), version);
     }
 
     /// <summary>Generator meta tags ("WordPress 6.4.2", "Wix.com Website Builder", "Drupal 10 (https://…)").</summary>
