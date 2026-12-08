@@ -30,6 +30,16 @@ internal sealed record TlsObservation(
     public bool HasCertificate => NotAfter is not null;
 }
 
+/// <summary>One TLS check: what the handshake showed, or – when no connection was made – whether port 443 is closed.</summary>
+/// <param name="Closed">
+/// The connection was refused: nothing listens on port 443, so the site has no HTTPS now. A timeout or an unreachable
+/// address is NOT closed – the site may be slow or briefly down, and its last result must stay.
+/// </param>
+internal sealed record TlsProbe(TlsObservation? Observation, bool Closed)
+{
+    public static TlsProbe Of(TlsObservation observation) => new(observation, false);
+}
+
 /// <summary>
 /// Reads the certificate a site presents on port 443: TCP to the addresses both resolvers proved (public only, through
 /// <see cref="OutboundSafety"/>), a TLS handshake with the host name (SNI), then the connection is closed – no HTTP
@@ -43,8 +53,8 @@ internal static class TlsInspector
     private const int MaxDnsNames = 50;
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(10);
 
-    /// <summary>The observation, or null when nothing listens on port 443 (no HTTPS site there).</summary>
-    public static async Task<TlsObservation?> InspectAsync(string host, IReadOnlyList<IPAddress> addresses, CancellationToken cancellationToken)
+    /// <summary>The observation, or why there is none (port 443 refused, or no answer in time).</summary>
+    public static async Task<TlsProbe> InspectAsync(string host, IReadOnlyList<IPAddress> addresses, CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(host);
         ArgumentNullException.ThrowIfNull(addresses);
@@ -59,7 +69,7 @@ internal static class TlsInspector
         catch (Exception exception) when (exception is HttpRequestException or SocketException or IOException
             || (exception is OperationCanceledException && !cancellationToken.IsCancellationRequested))
         {
-            return null;
+            return new TlsProbe(null, IsRefused(exception));
         }
 
         var errors = SslPolicyErrors.None;
@@ -105,16 +115,30 @@ internal static class TlsInspector
                 catch (Exception exception) when (exception is AuthenticationException or IOException
                     || (exception is OperationCanceledException && !cancellationToken.IsCancellationRequested))
                 {
-                    return Observe(certificate, false, null, errors, chainFlags);
+                    return TlsProbe.Of(Observe(certificate, false, null, errors, chainFlags));
                 }
 
-                return Observe(certificate, true, Protocol(tls.SslProtocol), errors, chainFlags);
+                return TlsProbe.Of(Observe(certificate, true, Protocol(tls.SslProtocol), errors, chainFlags));
             }
         }
         finally
         {
             certificate?.Dispose();
         }
+    }
+
+    /// <summary>True when the connection was actively refused (somewhere in the exception chain).</summary>
+    internal static bool IsRefused(Exception exception)
+    {
+        for (var current = exception; current is not null; current = current.InnerException)
+        {
+            if (current is SocketException { SocketErrorCode: SocketError.ConnectionRefused })
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static TlsObservation Observe(X509Certificate2? certificate, bool completed, string? protocol, SslPolicyErrors errors, X509ChainStatusFlags flags)

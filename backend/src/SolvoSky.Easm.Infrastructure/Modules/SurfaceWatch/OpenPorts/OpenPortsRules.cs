@@ -52,7 +52,19 @@ internal static class OpenPortsRules
     /// <summary>Host names kept per row for the expanded table (the evidence stays well under its size limit).</summary>
     public const int MaxDetailHosts = 500;
 
+    /// <summary>
+    /// An address that accepts connections on this many catalog ports or more is a firewall or "tarpit" answering on
+    /// every port, not that many real services (a busy hosting server has about 17). Its ports are not reported.
+    /// </summary>
+    public const int AnswersAllThreshold = 25;
+
+    /// <summary>Scan step note "addresses_answer_all_ports_{count}" (the CPanel shows it in plain words).</summary>
+    public const string AnswersAllCode = "addresses_answer_all_ports_";
+
     public static string Key(int port) => $"tcp/{port.ToString(CultureInfo.InvariantCulture)}";
+
+    /// <summary>True when the address answered on so many ports that they cannot be real services.</summary>
+    public static bool AnswersOnEveryPort(int openPorts) => openPorts >= AnswersAllThreshold;
 
     /// <param name="openOnAddress">All ports found open on the address in this scan (this one included).</param>
     public static PortOutcome Evaluate(string ip, PortResult result, IReadOnlyList<string> hosts, IReadOnlyList<PortResult>? openOnAddress = null)

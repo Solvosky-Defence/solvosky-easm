@@ -110,7 +110,22 @@ public sealed class DataProtectionKeyEncryptionTests
             var now = DateTimeOffset.UtcNow;
             provider.GetRequiredService<IKeyManager>().CreateNewKey(now, now.AddDays(90));
 
-            protector.Unprotect(original, out olderKey).ShouldBe(secret); // still readable
+            // The key ring is refreshed in the background (.NET 9 and later): the first reads after a new key may still
+            // use the cached ring. Wait (at most 10 s) until the new key is the current one – the old secret must stay
+            // readable on every read.
+            var deadline = DateTime.UtcNow.AddSeconds(10);
+            do
+            {
+                protector.Unprotect(original, out olderKey).ShouldBe(secret);
+                if (olderKey)
+                {
+                    break;
+                }
+
+                Thread.Sleep(50);
+            }
+            while (DateTime.UtcNow < deadline);
+
             olderKey.ShouldBeTrue();
 
             var again = protector.Protect(secret);

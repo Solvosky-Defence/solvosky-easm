@@ -30,6 +30,9 @@ internal sealed partial class CertPulseScanner(
     private const string FindingType = "certificate";
     private const int HandshakeParallelism = 8;
 
+    /// <summary>Scan step note "sites_not_checked_{count}" (the CPanel shows it in plain words).</summary>
+    public const string NotCheckedCode = "sites_not_checked_";
+
     public string ModuleCode => ScanModules.SurfaceWatch;
 
     public string SubModuleCode => ScanModules.CertPulse;
@@ -52,7 +55,7 @@ internal sealed partial class CertPulseScanner(
             var hosts = await HostScope.HostsAsync(db, run, target, webOnly: true, settings.SafeSurfaceWatchMaxHosts, clock.UtcNow, cancellationToken).ConfigureAwait(false);
             var live = await HostScope.ResolveAsync(hosts, dns, cancellationToken).ConfigureAwait(false);
 
-            var results = new TlsObservation?[live.Count];
+            var results = new TlsProbe[live.Count];
             await Parallel.ForEachAsync(
                 Enumerable.Range(0, live.Count),
                 new ParallelOptions { MaxDegreeOfParallelism = HandshakeParallelism, CancellationToken = cancellationToken },
@@ -67,13 +70,23 @@ internal sealed partial class CertPulseScanner(
             var opened = 0;
             var resolved = 0;
             var checkedSites = 0;
+            var notChecked = 0;
             for (var i = 0; i < live.Count; i++)
             {
                 var asset = live[i].Asset;
-                if (results[i] is not { } tls)
+                if (results[i].Observation is not { } tls)
                 {
-                    // Nothing listens on 443 now: an earlier certificate finding resolves after two such scans.
-                    resolved += await findings.MissingAsync(ModuleCode, SubModuleCode, FindingType, asset, cancellationToken).ConfigureAwait(false);
+                    if (results[i].Closed)
+                    {
+                        // Port 443 refused: the site has no HTTPS now; an earlier finding resolves after two such scans.
+                        resolved += await findings.MissingAsync(ModuleCode, SubModuleCode, FindingType, asset, cancellationToken).ConfigureAwait(false);
+                    }
+                    else
+                    {
+                        // No answer in time or unreachable: never a reason to close a finding – keep the last result.
+                        notChecked++;
+                    }
+
                     continue;
                 }
 
@@ -84,12 +97,19 @@ internal sealed partial class CertPulseScanner(
             }
 
             run.Job.Count(0, opened, resolved);
-            HostScope.Step(db, run, SubModuleCode, target.Value, ScanStepStatus.Succeeded, checkedSites, watch, null);
+            HostScope.Step(db, run, SubModuleCode, target.Value, ScanStepStatus.Succeeded, checkedSites, watch, notChecked > 0 ? $"{NotCheckedCode}{notChecked}" : null);
             await HostScope.FinishTargetAsync(db, run, cancellationToken).ConfigureAwait(false);
             LogChecked(logger, run.Job.Id, target.Value, checkedSites, live.Count);
+            if (notChecked > 0)
+            {
+                LogNotChecked(logger, run.Job.Id, target.Value, notChecked);
+            }
         }
     }
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Scan {ScanId}: CertPulse {Domain} – {Sites} HTTPS sites of {Hosts} live hosts")]
     private static partial void LogChecked(ILogger logger, Guid scanId, string domain, int sites, int hosts);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Scan {ScanId}: CertPulse {Domain} – {Count} sites did not answer on port 443 in time; earlier results kept")]
+    private static partial void LogNotChecked(ILogger logger, Guid scanId, string domain, int count);
 }

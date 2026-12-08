@@ -1,3 +1,4 @@
+using System.Net;
 using System.Text;
 
 using SolvoSky.Easm.Application.Scanning;
@@ -102,4 +103,27 @@ public sealed class OpenPortsTests
         ScanModules.ReferencePrefix(ScanModules.OpenPorts).ShouldBe("SW-OP");
         ScanModules.IdentifierTypes[ScanModules.SurfaceWatch].ShouldContain(ScanModules.IpAddressType);
     }
+
+    [Theory]
+    [InlineData("104.16.1.1", true)]
+    [InlineData("172.67.1.1", true)]
+    [InlineData("162.159.200.1", true)]
+    [InlineData("2606:4700::1", true)]
+    [InlineData("::ffff:104.16.1.1", true)]
+    [InlineData("8.8.8.8", false)]
+    [InlineData("103.149.127.149", false)]
+    [InlineData("2001:4860:4860::8888", false)]
+    public void Cloudflare_addresses_are_edge_addresses(string address, bool edge) =>
+        EdgeNetworks.IsEdgeAddress(IPAddress.Parse(address)).ShouldBe(edge);
+
+    [Fact]
+    public void Unknown_address_is_not_an_edge_address() => EdgeNetworks.IsEdgeAddress(null).ShouldBeFalse();
+
+    [Theory]
+    [InlineData(0, false)]
+    [InlineData(24, false)]
+    [InlineData(25, true)]
+    [InlineData(40, true)]
+    public void Addresses_answering_on_every_port_are_skipped(int openPorts, bool skipped) =>
+        OpenPortsRules.AnswersOnEveryPort(openPorts).ShouldBe(skipped);
 }
