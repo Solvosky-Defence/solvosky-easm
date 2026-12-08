@@ -19,6 +19,8 @@ public static class ScanModules
     public const string CertPulse = "certpulse";
 
     public const string OpenPorts = "open-ports";
+    public const string SubdomainTakeover = "subdomain-takeover";
+    public const string Waflyzer = "waflyzer";
 
     public const string InfraSight = "infrasight";
     public const string TechStack = "tech-stack";
@@ -50,7 +52,7 @@ public static class ScanModules
         AssetScope => [SubdomainMapper, WhoisWatchGuard],
         MailShield => [EmailSpoofing, MailSecurity, BimiRecords],
         InfraSight => [TechStack, HistoricIp],
-        SurfaceWatch => [HeaderHealth, CertPulse, OpenPorts],
+        SurfaceWatch => [HeaderHealth, CertPulse, OpenPorts, SubdomainTakeover, Waflyzer],
         _ => [],
     };
 
@@ -69,6 +71,8 @@ public static class ScanModules
         HeaderHealth => "SW-HH",
         CertPulse => "SW-CP",
         OpenPorts => "SW-OP",
+        SubdomainTakeover => "SW-TK",
+        Waflyzer => "SW-WF",
         _ => throw new ArgumentOutOfRangeException(nameof(subModuleCode), "No reference prefix for this sub-module."),
     };
 }
