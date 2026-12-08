@@ -39,7 +39,30 @@ internal sealed record PageResult(
 {
     public static PageResult Failed(string error) =>
         new(null, null, new Dictionary<string, string>(StringComparer.Ordinal), [], string.Empty, null, null, error);
+
+    /// <summary>
+    /// Why this response is not the site's own page, or null when it is (a 2xx answer): unreachable, a redirect that
+    /// was not followed, a block page (bot protection, login wall), a rate limit or an error page. The headers and
+    /// HTML of such a response belong to a gateway or an error handler, so judging them gives false results.
+    /// </summary>
+    public string? NotOwnPageReason => Status switch
+    {
+        null => Error ?? "unreachable",
+        _ when RedirectsTo is not null => "redirects_to_other_host",
+        >= 300 and < 400 => "redirect_not_followed",
+        401 or 403 => "blocked",
+        429 => "rate_limited",
+        >= 500 => "server_error",
+        >= 400 => "error_page",
+        _ => null,
+    };
 }
+
+/// <summary>
+/// Proves a host a page redirects to: returns its public addresses when the scanner allows following the redirect
+/// (e.g. the organisation's own domain) and BOTH resolvers confirm the name, else null (the redirect is not followed).
+/// </summary>
+internal delegate Task<IReadOnlyList<IPAddress>?> RedirectHostProof(string host, CancellationToken cancellationToken);
 
 /// <summary>
 /// Light, read-only check of a proven host (SRS FR-AS-SD-05): one GET to http://host/ and one to https://host/,
@@ -65,6 +88,9 @@ internal sealed partial class SafeHttpProbe : IDisposable
 
     private readonly ConcurrentDictionary<string, IReadOnlyList<IPAddress>> pinned = new(StringComparer.Ordinal);
 
+    /// <summary>Hosts proven because a page redirected to them (<see cref="RedirectHostProof"/>); kept for the probe's life.</summary>
+    private readonly ConcurrentDictionary<string, IReadOnlyList<IPAddress>> followed = new(StringComparer.Ordinal);
+
     /// <summary>Issuer and expiry of the TLS certificate each host presented (read during the normal handshake).</summary>
     private readonly ConcurrentDictionary<string, (string? Issuer, DateTimeOffset NotAfter)> certificates = new(StringComparer.Ordinal);
     private readonly HttpClient client;
@@ -86,7 +112,7 @@ internal sealed partial class SafeHttpProbe : IDisposable
             ConnectCallback = (context, cancellationToken) =>
             {
                 var host = PinKey(context.DnsEndPoint.Host);
-                return pinned.TryGetValue(host, out var addresses)
+                return pinned.TryGetValue(host, out var addresses) || followed.TryGetValue(host, out addresses)
                     ? OutboundSafety.ConnectPublicAsync(context.DnsEndPoint, AllowedPorts, addresses, cancellationToken)
                     : throw new HttpRequestException(HttpRequestError.ConnectionError, "Host was not proven by the scanner.");
             },
@@ -175,7 +201,15 @@ internal sealed partial class SafeHttpProbe : IDisposable
     /// followed only on the same host (at most 3); an off-host redirect is reported, not followed. Same safety rules
     /// as <see cref="ProbeAsync"/>: pinned public addresses, valid certificates, no cookies sent, size-capped.
     /// </summary>
-    public async Task<PageResult> FetchPageAsync(string host, IReadOnlyList<IPAddress> addresses, CancellationToken cancellationToken)
+    public Task<PageResult> FetchPageAsync(string host, IReadOnlyList<IPAddress> addresses, CancellationToken cancellationToken) =>
+        FetchPageAsync(host, addresses, null, cancellationToken);
+
+    /// <summary>
+    /// As <see cref="FetchPageAsync(string, IReadOnlyList{IPAddress}, CancellationToken)"/>; a redirect to another host is
+    /// followed when <paramref name="followRedirect"/> proves that host (same safety rules: proven public addresses only,
+    /// ports 80/443, at most 3 redirects in all). <see cref="PageResult.Url"/> is then the page actually read.
+    /// </summary>
+    public async Task<PageResult> FetchPageAsync(string host, IReadOnlyList<IPAddress> addresses, RedirectHostProof? followRedirect, CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(host);
         ArgumentNullException.ThrowIfNull(addresses);
@@ -191,10 +225,10 @@ internal sealed partial class SafeHttpProbe : IDisposable
         pinned[key] = publicAddresses;
         try
         {
-            var page = await FollowAsync(new Uri($"https://{host}/"), host, cancellationToken).ConfigureAwait(false);
+            var page = await FollowAsync(new Uri($"https://{host}/"), host, followRedirect, cancellationToken).ConfigureAwait(false);
             if (page.Status is null)
             {
-                var plain = await FollowAsync(new Uri($"http://{host}/"), host, cancellationToken).ConfigureAwait(false);
+                var plain = await FollowAsync(new Uri($"http://{host}/"), host, followRedirect, cancellationToken).ConfigureAwait(false);
                 if (plain.Status is not null)
                 {
                     page = plain;
@@ -222,7 +256,7 @@ internal sealed partial class SafeHttpProbe : IDisposable
     /// <summary>Key of the pinned addresses: lower-case host, an IPv6 address without brackets.</summary>
     private static string PinKey(string host) => host.Trim('[', ']').ToLowerInvariant();
 
-    private async Task<PageResult> FollowAsync(Uri start, string host, CancellationToken cancellationToken)
+    private async Task<PageResult> FollowAsync(Uri start, string host, RedirectHostProof? followRedirect, CancellationToken cancellationToken)
     {
         var uri = start;
         for (var hop = 0; ; hop++)
@@ -239,7 +273,10 @@ internal sealed partial class SafeHttpProbe : IDisposable
                 if (status is >= 300 and < 400 && location is not null && location.Scheme is "http" or "https")
                 {
                     var sameHost = string.Equals(location.Host, host, StringComparison.OrdinalIgnoreCase) && location.IsDefaultPort;
-                    if (sameHost && hop < MaxRedirects)
+                    var hostReached = location.IsDefaultPort && string.Equals(location.Host, uri.Host, StringComparison.OrdinalIgnoreCase);
+                    if (hop < MaxRedirects
+                        && (sameHost || hostReached || (followRedirect is not null && location.IsDefaultPort
+                            && await ProveRedirectAsync(location.Host, followRedirect, cancellationToken).ConfigureAwait(false))))
                     {
                         uri = location;
                         continue;
@@ -264,6 +301,36 @@ internal sealed partial class SafeHttpProbe : IDisposable
                 return PageResult.Failed(exception is OperationCanceledException ? "timeout" : "unreachable");
             }
         }
+    }
+
+    /// <summary>A redirect target is reachable only after <paramref name="prove"/> confirmed it; bare IP addresses never are.</summary>
+    private async Task<bool> ProveRedirectAsync(string host, RedirectHostProof prove, CancellationToken cancellationToken)
+    {
+        var key = PinKey(host);
+        if (followed.ContainsKey(key))
+        {
+            return true;
+        }
+
+        if (pinned.TryGetValue(key, out var known))
+        {
+            followed.TryAdd(key, known);
+            return true;
+        }
+
+        if (IPAddress.TryParse(key, out _))
+        {
+            return false;
+        }
+
+        var addresses = (await prove(key, cancellationToken).ConfigureAwait(false))?.Where(IpRanges.IsPublic).ToList();
+        if (addresses is not { Count: > 0 })
+        {
+            return false;
+        }
+
+        followed.TryAdd(key, addresses);
+        return true;
     }
 
     private static PageResult Read(HttpResponseMessage response, Uri url, string html, string? redirectsTo)

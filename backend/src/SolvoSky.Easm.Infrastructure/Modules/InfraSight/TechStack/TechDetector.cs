@@ -9,12 +9,19 @@ namespace SolvoSky.Easm.Infrastructure.Modules.InfraSight.TechStack;
 /// <param name="Snippet">The exact evidence (header line, cookie name, HTML fragment), cleaned and clipped.</param>
 internal sealed record DetectedTech(string Name, string Category, string? Version, string FoundIn, string? Snippet, string? EolProduct);
 
-/// <summary>Matches a fetched page (and the host's CNAME chain) against <see cref="TechSignatures"/>.</summary>
+/// <summary>
+/// Matches a fetched page (and the host's CNAME chain) against <see cref="TechSignatures"/>, then adds what the page's
+/// links and generator tag reveal (<see cref="TechLinks"/>) and the technologies implied by those found.
+/// </summary>
 internal static class TechDetector
 {
     private const int MaxSnippet = 160;
 
-    public static IReadOnlyList<DetectedTech> Detect(PageResult page, IReadOnlyList<string> cnameChain)
+    /// <summary>Most technologies listed per host (the table and evidence stay readable).</summary>
+    public const int MaxTechnologies = 60;
+
+    /// <param name="organisationDomain">The scanned domain: links inside it count as the site's own (page types).</param>
+    public static IReadOnlyList<DetectedTech> Detect(PageResult page, IReadOnlyList<string> cnameChain, string? organisationDomain = null)
     {
         ArgumentNullException.ThrowIfNull(page);
         ArgumentNullException.ThrowIfNull(cnameChain);
@@ -43,6 +50,15 @@ internal static class TechDetector
             }
         }
 
+        // What the links (own page types, public CDN packages, third-party services) and the generator tag show.
+        foreach (var detected in TechLinks.Detect(page, organisationDomain))
+        {
+            if (!found.TryGetValue(detected.Name, out var existing) || (existing.Version is null && detected.Version is not null))
+            {
+                found[detected.Name] = detected;
+            }
+        }
+
         // Technologies implied by what was found (WordPress runs on PHP), without a version.
         foreach (var tech in found.Values.ToList())
         {
@@ -58,6 +74,7 @@ internal static class TechDetector
         return found.Values
             .OrderBy(t => Array.IndexOf(TechSignatures.CategoryPriority, t.Category) is var i && i >= 0 ? i : int.MaxValue)
             .ThenBy(t => t.Name, StringComparer.Ordinal)
+            .Take(MaxTechnologies)
             .ToList();
     }
 
