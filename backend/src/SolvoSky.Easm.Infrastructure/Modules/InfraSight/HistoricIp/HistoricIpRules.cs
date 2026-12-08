@@ -120,6 +120,13 @@ internal static partial class HistoricIpRules
             };
         }
 
+        // Proxied through Cloudflare without a CNAME: known by Cloudflare's published address ranges, also when the
+        // location lookup has no network name (lookups off or rate-limited).
+        if (facts.Current.Count > 0 && facts.Current.All(ip => IPAddress.TryParse(ip, out var address) && EdgeNetworks.IsEdgeAddress(address)))
+        {
+            return "Cloudflare";
+        }
+
         var networks = facts.Current
             .Select(ip => facts.Places.TryGetValue(ip, out var place) ? place.Network : null)
             .ToList();

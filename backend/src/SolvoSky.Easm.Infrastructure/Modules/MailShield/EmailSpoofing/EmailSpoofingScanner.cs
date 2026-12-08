@@ -99,8 +99,18 @@ internal static class EmailSpoofingRules
 
     private static EvidenceCard DmarcCard(string domain, DmarcResult d)
     {
-        var lines = new List<string> { $"Policy source: _dmarc.{domain}." };
-        if (d.Policy is not null)
+        var lines = new List<string> { $"Policy source: _dmarc.{d.PolicySource ?? domain}." };
+        if (d.PolicySource is not null)
+        {
+            lines.Add($"{domain} has no DMARC record of its own; the subdomain policy of {d.PolicySource} applies to it.");
+        }
+
+        if (d.Policy is not null && d.PolicySource is not null)
+        {
+            lines.Add($"Policy for {domain}: {d.Policy}" + (d.Percent < 100 ? $", pct={d.Percent}" : string.Empty) + ".");
+            lines.Add(d.Reports is null ? "No aggregate reports (rua) are requested." : $"Aggregate reports go to {d.Reports}.");
+        }
+        else if (d.Policy is not null)
         {
             lines.Add($"Published policy: p={d.Policy}" + (d.Percent < 100 ? $", pct={d.Percent}" : string.Empty) + ".");
             lines.Add(d.SubdomainPolicy is null ? "Subdomains follow the domain policy." : $"Subdomain policy: sp={d.SubdomainPolicy}.");
