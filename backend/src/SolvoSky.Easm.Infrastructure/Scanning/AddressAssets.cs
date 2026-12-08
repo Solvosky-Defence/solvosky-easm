@@ -25,10 +25,7 @@ internal static class AddressAssets
     /// </summary>
     public static async Task<Asset> GetOrAddAsync(EasmDbContext db, Guid organizationId, string ip, Guid identifierId, DateTimeOffset now, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(db);
-        ArgumentException.ThrowIfNullOrWhiteSpace(ip);
-        var asset = db.Assets.Local.FirstOrDefault(a => a.Kind == AssetKind.IpAddress && a.Value == ip)
-            ?? await db.Assets.SingleOrDefaultAsync(a => a.Kind == AssetKind.IpAddress && a.Value == ip, cancellationToken).ConfigureAwait(false);
+        var asset = await FindAsync(db, ip, cancellationToken).ConfigureAwait(false);
         if (asset is null)
         {
             asset = Asset.Discover(organizationId, AssetKind.IpAddress, ip, ip, identifierId, baseline: true, now);
@@ -36,5 +33,14 @@ internal static class AddressAssets
         }
 
         return asset;
+    }
+
+    /// <summary>The existing asset of an address, or null – never adds one.</summary>
+    public static async Task<Asset?> FindAsync(EasmDbContext db, string ip, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(db);
+        ArgumentException.ThrowIfNullOrWhiteSpace(ip);
+        return db.Assets.Local.FirstOrDefault(a => a.Kind == AssetKind.IpAddress && a.Value == ip)
+            ?? await db.Assets.SingleOrDefaultAsync(a => a.Kind == AssetKind.IpAddress && a.Value == ip, cancellationToken).ConfigureAwait(false);
     }
 }

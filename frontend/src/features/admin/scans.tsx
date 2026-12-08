@@ -48,16 +48,34 @@ const REASONS: Record<string, string> = {
   registry_dns_disagree: 'Registry and DNS disagree; previous data kept',
 }
 
-export function scanReason(code: string | null | undefined): string {
-  if (!code) return '—'
+/** Number at the end of a "prefix_N" note, with the singular or plural noun. */
+function counted(code: string, prefix: string, one: string, many = `${one}s`): string {
+  const count = Number(code.slice(prefix.length))
+  return `${count} ${count === 1 ? one : many}`
+}
+
+function oneReason(code: string): string {
   if (REASONS[code]) return REASONS[code]
   if (code.startsWith('source_')) return 'A discovery source did not answer completely'
   if (code.startsWith('sites_not_checked_')) {
-    const count = Number(code.slice('sites_not_checked_'.length))
-    return `${count} site${count === 1 ? '' : 's'} not checked (blocked, error page or redirect to another site); earlier results kept`
+    return `${counted(code, 'sites_not_checked_', 'site')} not checked (no answer, blocked, error page or redirect to another site); earlier results kept`
+  }
+  if (code.startsWith('cdn_addresses_skipped_')) {
+    return `${counted(code, 'cdn_addresses_skipped_', 'CDN address', 'CDN addresses')} skipped (shared CDN edge, not your server)`
+  }
+  if (code.startsWith('addresses_answer_all_ports_')) {
+    return `${counted(code, 'addresses_answer_all_ports_', 'address', 'addresses')} skipped (answers on every port: firewall or proxy, not real services)`
   }
   if (code.startsWith('whois_') || code.startsWith('rdap_')) return 'Registry did not answer'
   return code.replaceAll('_', ' ')
+}
+
+/** Plain words for a scan step note; a step can carry several notes joined with ';'. */
+export function scanReason(code: string | null | undefined): string {
+  if (!code) return '—'
+  const parts = code.split(';').filter((part) => part.length > 0)
+  if (parts.length === 0) return '—'
+  return parts.map(oneReason).join('; ')
 }
 
 /** A due scan waiting longer than this means no Worker is picking scans up. */
