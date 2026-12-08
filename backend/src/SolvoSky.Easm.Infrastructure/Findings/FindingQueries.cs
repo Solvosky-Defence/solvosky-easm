@@ -168,6 +168,14 @@ internal sealed class FindingQueries(EasmDbContext db) : IFindingQueries
             case ScanModules.OpenPorts:
                 await AddEvidenceGroupsAsync(groups, findings, OpenPortsColumns.Groups, cancellationToken).ConfigureAwait(false);
                 break;
+
+            case ScanModules.SubdomainTakeover:
+                await AddEvidenceGroupsAsync(groups, findings, SubdomainTakeoverColumns.Groups, cancellationToken).ConfigureAwait(false);
+                break;
+
+            case ScanModules.Waflyzer:
+                await AddEvidenceGroupsAsync(groups, findings, WaflyzerColumns.Groups, cancellationToken).ConfigureAwait(false);
+                break;
         }
 
         var lastScan = (await RecentScansAsync(moduleCode, 1, cancellationToken).ConfigureAwait(false)).FirstOrDefault();

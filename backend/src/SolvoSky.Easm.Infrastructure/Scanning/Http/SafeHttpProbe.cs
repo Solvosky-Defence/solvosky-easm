@@ -252,6 +252,94 @@ internal sealed partial class SafeHttpProbe : IDisposable
     }
 
     /// <summary>
+    /// One GET of <paramref name="pathAndQuery"/> on a proven host (SurfaceWatch Subdomain Takeover and WAFlyzer): HTTPS
+    /// first, then HTTP when HTTPS gives no answer. No redirect is followed – a redirect is returned as it is (with the
+    /// other host in <see cref="PageResult.RedirectsTo"/>). Same safety rules as <see cref="ProbeAsync"/>: pinned public
+    /// addresses, ports 80/443, valid certificates only, no cookies sent. Any text body is read (HTML, plain text, XML,
+    /// JSON – provider error pages are often not HTML), at most 64 KB.
+    /// </summary>
+    /// <param name="pathAndQuery">Starts with "/"; built by our own code, never taken from a server.</param>
+    public async Task<PageResult> FetchOnceAsync(string host, IReadOnlyList<IPAddress> addresses, string pathAndQuery, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(host);
+        ArgumentNullException.ThrowIfNull(addresses);
+        ArgumentException.ThrowIfNullOrWhiteSpace(pathAndQuery);
+        if (!pathAndQuery.StartsWith('/') || pathAndQuery.StartsWith("//", StringComparison.Ordinal))
+        {
+            throw new ArgumentException("A path on the same host is required.", nameof(pathAndQuery));
+        }
+
+        var publicAddresses = addresses.Where(IpRanges.IsPublic).ToList();
+        if (publicAddresses.Count == 0)
+        {
+            return PageResult.Failed("no_public_address");
+        }
+
+        var key = PinKey(host);
+        host = UriHost(host);
+        pinned[key] = publicAddresses;
+        try
+        {
+            var page = await SendOnceAsync(new Uri($"https://{host}{pathAndQuery}"), host, cancellationToken).ConfigureAwait(false);
+            if (page.Status is null)
+            {
+                var plain = await SendOnceAsync(new Uri($"http://{host}{pathAndQuery}"), host, cancellationToken).ConfigureAwait(false);
+                if (plain.Status is not null)
+                {
+                    page = plain;
+                }
+            }
+
+            return page;
+        }
+        finally
+        {
+            pinned.TryRemove(key, out _);
+        }
+    }
+
+    private async Task<PageResult> SendOnceAsync(Uri uri, string host, CancellationToken cancellationToken)
+    {
+        await pacer.WaitAsync(cancellationToken).ConfigureAwait(false);
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeout.CancelAfter(RequestTimeout);
+        try
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Get, uri);
+            using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token).ConfigureAwait(false);
+            var status = (int)response.StatusCode;
+            var location = response.Headers.Location is { } l ? (l.IsAbsoluteUri ? l : new Uri(uri, l)) : null;
+            if (status is >= 300 and < 400)
+            {
+                var other = location is not null && !string.Equals(location.Host, host.Trim('[', ']'), StringComparison.OrdinalIgnoreCase)
+                    ? OutboundSafety.CleanText(location.Host.ToLowerInvariant(), 253)
+                    : null;
+                return Read(response, uri, string.Empty, other);
+            }
+
+            var mediaType = response.Content.Headers.ContentType?.MediaType;
+            var text = mediaType is null
+                || mediaType.StartsWith("text/", StringComparison.OrdinalIgnoreCase)
+                || mediaType.EndsWith("/xml", StringComparison.OrdinalIgnoreCase)
+                || mediaType.EndsWith("+xml", StringComparison.OrdinalIgnoreCase)
+                || mediaType.EndsWith("/json", StringComparison.OrdinalIgnoreCase);
+            var (body, truncated) = text
+                ? await ReadPageAsync(response.Content, MaxBodyBytes, timeout.Token).ConfigureAwait(false)
+                : (string.Empty, false);
+            return Read(response, uri, body, null) with { HtmlTruncated = truncated };
+        }
+        catch (HttpRequestException exception) when (exception.InnerException is AuthenticationException)
+        {
+            return PageResult.Failed("tls_invalid");
+        }
+        catch (Exception exception) when (exception is HttpRequestException or IOException
+            || (exception is OperationCanceledException && !cancellationToken.IsCancellationRequested))
+        {
+            return PageResult.Failed(exception is OperationCanceledException ? "timeout" : "unreachable");
+        }
+    }
+
+    /// <summary>
     /// The host as written in a URL: an IPv6 address in brackets (an IP address identifier is probed by its address,
     /// with no host name; such a site rarely has a certificate for its address, so HTTPS often stays unanswered).
     /// </summary>

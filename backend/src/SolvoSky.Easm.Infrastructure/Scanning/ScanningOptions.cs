@@ -26,6 +26,12 @@ public sealed class ScanningOptions
     /// <summary>HTTP/HTTPS probe of resolved subdomains (ports 80 and 443 only).</summary>
     public bool ProbeHttp { get; set; } = true;
 
+    /// <summary>
+    /// SurfaceWatch WAFlyzer: after the normal home-page request, one harmless request with attack-like text in an
+    /// unused query parameter shows whether a firewall blocks it. Off = headers, cookies and DNS only.
+    /// </summary>
+    public bool WafProbe { get; set; } = true;
+
     /// <summary>How often the Worker queues Auto scans (hours between runs of a module set to Auto).</summary>
     public int AutoScanIntervalHours { get; set; } = 24;
 

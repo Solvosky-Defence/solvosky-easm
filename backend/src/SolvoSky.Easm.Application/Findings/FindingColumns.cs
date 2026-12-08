@@ -82,6 +82,14 @@ public static class FindingColumns
                 OpenPortsColumns.Fill(data, row);
                 break;
 
+            case ScanModules.SubdomainTakeover:
+                SubdomainTakeoverColumns.Fill(data, row);
+                break;
+
+            case ScanModules.Waflyzer:
+                WaflyzerColumns.Fill(data, row);
+                break;
+
             default:
                 data["asset"] = row.AssetValue;
                 data["note"] = row.Note ?? string.Empty;
