@@ -18,7 +18,7 @@ import { FindingEvidence, FindingHistorySection } from '../../features/modules/F
 import { IpTrackingDetails } from '../../features/modules/IpTrackingDetails'
 import { OpenPortDetails } from '../../features/modules/OpenPortDetails'
 import {
-  SORTABLE_KEYS,
+  sortableKeysFor,
   downloadFindingsCsv,
   toActivity,
   toApiSeverity,
@@ -147,7 +147,9 @@ function ModuleView({
   const viewKey = subKey ? `${moduleKey}/${subKey}` : ''
   const ipTracking = viewKey === IP_TRACKING
   const openPorts = viewKey === OPEN_PORTS
-  const evidenceSource = PLAIN_ROWS.has(viewKey) ? undefined : EVIDENCE_SOURCES[moduleKey]
+  const evidenceSource = PLAIN_ROWS.has(viewKey)
+    ? undefined
+    : (EVIDENCE_VIEWS[viewKey] ?? EVIDENCE_SOURCES[moduleKey])
   const accent = moduleAccent(iconKey)
   const title = subName ?? moduleName
   const [openId, setOpenId] = useState<string | null>(null)
@@ -372,7 +374,7 @@ function ModuleView({
             server={{
               total: findings.data?.totalCount ?? 0,
               onQueryChange: setTableQuery,
-              sortableKeys: SORTABLE_KEYS,
+              sortableKeys: sortableKeysFor(viewKey),
             }}
           />
         </div>
@@ -480,6 +482,15 @@ function measureSummary(kpi: KpiSpec, summary: FindingSummary): number {
 const EVIDENCE_SOURCES: Record<string, string> = {
   mailshield: 'DNS evidence',
   infrasight: 'Scan evidence',
+}
+
+/**
+ * Sub-modules of other modules whose rows open evidence cards: Subdomain Takeover (CNAME chain, provider, DNS and page
+ * result) and WAFlyzer (vendor markers and the blocking test). Header Health and CertPulse rows stay plain (template).
+ */
+const EVIDENCE_VIEWS: Record<string, string> = {
+  'surfacewatch/subdomain-takeover': 'Scan evidence',
+  'surfacewatch/waflyzer': 'Scan evidence',
 }
 
 /** Informational sub-modules: the table row says it all, rows do not open detail cards. */
