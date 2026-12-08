@@ -159,7 +159,7 @@ otherwise the previous result is kept (step `dns_unconfirmed`).
 
 | Sub-module | Checks | Severity |
 |---|---|---|
-| Email Spoofing (`ES-SP`) | SPF (include/redirect chain, 10-lookup limit, all policy), DMARC (p, pct, sp, rua), DKIM keys at 34 common selectors (key size, revoked, test mode) | Spoofable without SPF Critical · Spoofable High · Partial protection Medium · Spoof-protected Low |
+| Email Spoofing (`ES-SP`) | SPF (include/redirect chain, 10-lookup limit, all policy), DMARC (p, pct, sp, rua; a name without its own record is protected by the closest parent that has one – its sp=, else p=, as receivers apply it), DKIM keys at 34 common selectors (key size, revoked, test mode) | Spoofable without SPF Critical · Spoofable High · Partial protection Medium · Spoof-protected Low |
 | Mail Security (`ES-MS`) | MX (incl. null MX), MTA-STS record + policy file over HTTPS, TLS-RPT, light STARTTLS test | STARTTLS not offered High · invalid certificate, policy error or no MX Medium · else Low |
 | BIMI Records (`ES-BI`) | `default._bimi` record, SVG Tiny PS logo (≤ 1 MB, never rendered), mark certificate (PEM, BIMI EKU, expiry), DMARC enforcement | broken setup Medium · else Low |
 
