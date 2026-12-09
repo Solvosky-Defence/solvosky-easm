@@ -31,20 +31,28 @@ internal static class CatalogSeed
 
     private sealed record Module(string Code, string Name, string Description, CatalogStatus Status, Sub[] SubModules);
 
+    /// <summary>
+    /// Modules in sidebar order (display_order 10, 20, …): BrandGuard, AssetScope, Email Security, InfraSight,
+    /// SurfaceWatch, RepuTrac, VulnIntel, Dark Web. Threat Intelligence and Supply Chain are kept but Hidden (not
+    /// planned now). A change of order or status needs a migration that updates catalog.module_definitions (see
+    /// 20261231000002_ModuleDisplayOrder).
+    /// </summary>
     private static readonly Module[] ModuleData =
     [
+        new("brandguard", "BrandGuard", "Brand impersonation, rogue apps and code exposure.", CatalogStatus.ComingSoon,
+        [
+            new("social-presence", "Social Presence"),
+            new("rogue-app-detection", "Rogue App Detection"),
+            new("domain-impersonation", "Domain Impersonation"),
+            new("fake-website-detection", "Fake Website Detection"),
+            new("code-exposure", "Code Exposure"),
+            new("brand-visibility", "Brand Visibility"),
+            new("brandmention-radar", "BrandMention Radar"),
+        ]),
         new("assetscope", "AssetScope", "Discovery of subdomains and domain registration data.", CatalogStatus.Active,
         [
             new("subdomain-mapper", "Subdomain Mapper"),
             new("whois-watchguard", "WHOIS WatchGuard"),
-        ]),
-        new("surfacewatch", "SurfaceWatch", "Exposed services, certificates and web security configuration.", CatalogStatus.Active,
-        [
-            new("open-ports", "Open Ports"),
-            new("subdomain-takeover", "Subdomain Takeover"),
-            new("header-health", "Header Health"),
-            new("certpulse", "CertPulse"),
-            new("waflyzer", "WAFlyzer"),
         ]),
         new("mailshield", "Email Security", "Email spoofing protection, mail transport security and BIMI brand records.", CatalogStatus.Active,
         [
@@ -57,32 +65,25 @@ internal static class CatalogSeed
             new("tech-stack", "Tech Stack"),
             new("historic-ip", "IP Tracking"),
         ]),
-        new("vulnintel", "VulnIntel", "Known vulnerabilities and exposed admin portals.", CatalogStatus.ComingSoon,
+        new("surfacewatch", "SurfaceWatch", "Exposed services, certificates and web security configuration.", CatalogStatus.Active,
         [
-            new("vulnerabilities", "Vulnerabilities"),
-            new("library-scanner", "Library Scanner"),
-            new("admin-portal", "Admin Portal"),
+            new("open-ports", "Open Ports"),
+            new("subdomain-takeover", "Subdomain Takeover"),
+            new("header-health", "Header Health"),
+            new("certpulse", "CertPulse"),
+            new("waflyzer", "WAFlyzer"),
         ]),
         new("reputrac", "RepuTrac", "IP and domain reputation.", CatalogStatus.ComingSoon,
         [
             new("ip-reputation", "IP Reputation"),
             new("domain-reputation", "Domain Reputation"),
         ]),
-        new("brandguard", "BrandGuard", "Brand impersonation, rogue apps and code exposure.", CatalogStatus.ComingSoon,
+        new("vulnintel", "VulnIntel", "Known vulnerabilities and exposed admin portals.", CatalogStatus.ComingSoon,
         [
-            new("social-presence", "Social Presence"),
-            new("rogue-app-detection", "Rogue App Detection"),
-            new("domain-impersonation", "Domain Impersonation"),
-            new("fake-website-detection", "Fake Website Detection"),
-            new("code-exposure", "Code Exposure"),
-            new("brand-visibility", "Brand Visibility"),
-            new("brandmention-radar", "BrandMention Radar"),
+            new("vulnerabilities", "Vulnerabilities"),
+            new("library-scanner", "Library Scanner"),
+            new("admin-portal", "Admin Portal"),
         ]),
-        new("threatintel", "Threat Intelligence", "External threat intelligence feed.", CatalogStatus.ComingSoon,
-        [
-            new("threat-feed", "Threat Feed"),
-        ]),
-        new("supplychain", "Supply Chain", "Third-party and supplier risk.", CatalogStatus.ComingSoon, []),
         new("darkweb", "Dark Web", "Leaked cards, customer, employee and third-party data.", CatalogStatus.Hidden,
         [
             new("card-leak", "Card Leak"),
@@ -90,6 +91,11 @@ internal static class CatalogSeed
             new("employee-leaks", "Employee Leaks"),
             new("third-party-leaks", "Third-Party Leaks"),
         ]),
+        new("threatintel", "Threat Intelligence", "External threat intelligence feed.", CatalogStatus.Hidden,
+        [
+            new("threat-feed", "Threat Feed"),
+        ]),
+        new("supplychain", "Supply Chain", "Third-party and supplier risk.", CatalogStatus.Hidden, []),
     ];
 
     public static object[] Modules() =>
