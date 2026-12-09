@@ -64,7 +64,9 @@ public sealed class DatabaseTests(PostgresApiFactory factory) : IClassFixture<Po
 
         var codes = modules.Select(m => m.GetProperty("code").GetString()).ToList();
         codes.ShouldNotContain("darkweb");
-        codes[0].ShouldBe("assetscope");
+        codes.ShouldNotContain("threatintel");
+        codes.ShouldNotContain("supplychain");
+        codes.Take(5).ShouldBe(["brandguard", "assetscope", "mailshield", "infrasight", "surfacewatch"]);
 
         var surfaceWatch = modules.Single(m => m.GetProperty("code").GetString() == "surfacewatch");
         surfaceWatch.GetProperty("status").GetString().ShouldBe(nameof(CatalogStatus.Active));
