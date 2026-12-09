@@ -23,6 +23,25 @@ describe('scanReason', () => {
     )
   })
 
+  it('explains IP Reputation notes', () => {
+    expect(scanReason('abuseipdb_off;blocklists_unavailable_1')).toBe(
+      'AbuseIPDB key not set: blocklists only; 1 reputation source did not answer (skipped this scan)',
+    )
+    expect(scanReason('addresses_not_checked_2;abuseipdb_limit')).toBe(
+      '2 addresses not checked (no reputation source answered); earlier results kept; AbuseIPDB daily limit reached: blocklists only for the rest',
+    )
+  })
+
+  it('explains Domain Reputation notes', () => {
+    expect(scanReason('domain_not_checked;blocklists_unavailable_2')).toBe(
+      'No reputation source answered; earlier result kept; 2 reputation sources did not answer (skipped this scan)',
+    )
+    expect(scanReason('urlhaus_off;phishing_list_unavailable')).toBe(
+      'abuse.ch key not set: URLhaus not checked; Phishing list could not be downloaded (skipped this scan)',
+    )
+    expect(scanReason('urlhaus_unavailable')).toBe('URLhaus did not answer (skipped this scan)')
+  })
+
   it('keeps the existing reasons', () => {
     expect(scanReason('no_verified_identifiers')).toBe(
       'No verified domain, subdomain or IP address to scan',

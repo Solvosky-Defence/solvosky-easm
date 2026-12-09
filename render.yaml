@@ -69,6 +69,13 @@ services:
         value: "1"
       - key: Scanning__MaxSubdomainsPerDomain
         value: "1000"
+      # RepuTrac keys (secrets: entered in the dashboard; leave empty to skip that source)
+      - key: Scanning__AbuseIpDbKey
+        sync: false
+      - key: Scanning__SpamhausDqsKey
+        sync: false
+      - key: Scanning__AbuseChAuthKey
+        sync: false
 
   # Redis-compatible cache (internal only: no address outside Render can connect)
   - type: keyvalue

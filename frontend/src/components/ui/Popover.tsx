@@ -48,20 +48,20 @@ export function IconPopover({
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
         className={cn(
-          'grid shrink-0 place-items-center rounded-full border border-border bg-surface text-muted-foreground transition-colors hover:border-primary/40 hover:text-primary',
+          'grid shrink-0 place-items-center rounded-full border border-border bg-surface text-muted-foreground shadow-xs transition duration-150 hover:-translate-y-px hover:border-primary/40 hover:bg-primary/5 hover:text-primary hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 active:translate-y-0',
           size === 'sm' ? 'size-8' : 'size-10',
-          open && 'border-primary/50 text-primary',
+          open && 'border-primary/50 bg-primary/10 text-primary ring-4 ring-primary/10',
         )}
       >
         {icon}
       </button>
       {badge !== undefined && (
-        <span className="pointer-events-none absolute -right-1 -top-1 grid size-4 place-items-center rounded-full bg-primary text-[9px] font-bold text-primary-foreground">
+        <span className="badge-pop pointer-events-none absolute -right-1 -top-1 grid size-4 place-items-center rounded-full bg-primary text-[9px] font-bold text-primary-foreground ring-2 ring-card">
           {badge}
         </span>
       )}
       {open && (
-        <div className="absolute right-0 z-30 mt-2 w-60 rounded-xl border border-border bg-popover p-2 text-popover-foreground shadow-2xl">
+        <div className="panel-in absolute right-0 z-30 mt-2 w-60 rounded-xl border border-border bg-popover p-2 text-popover-foreground shadow-2xl">
           {children}
         </div>
       )}

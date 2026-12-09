@@ -2208,7 +2208,7 @@ namespace SolvoSky.Easm.Infrastructure.Persistence.Migrations
                             Id = new Guid("d9a51bc2-9351-881a-bb0f-57de0f5761f1"),
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             DisplayOrder = 30,
-                            Header = "Blacklisted score",
+                            Header = "Reputation score",
                             IsOptional = false,
                             IsSortable = true,
                             IsVisible = true,
@@ -4144,7 +4144,7 @@ namespace SolvoSky.Easm.Infrastructure.Persistence.Migrations
                             IconKey = "reputrac",
                             Name = "RepuTrac",
                             RouteKey = "reputrac",
-                            Status = "ComingSoon",
+                            Status = "Active",
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
                         },
                         new

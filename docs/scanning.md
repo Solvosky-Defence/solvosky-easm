@@ -62,6 +62,8 @@ them in the CPanel starts the first scan of every module in the plan that works 
 | IP Tracking | ✓ one row per host | ✓ one row per host | ✓ one row: network, ASN, location, host names seen on it (passive DNS); network owner changed since the last scan = Medium |
 | Header Health · CertPulse (SurfaceWatch) | ✓ live web sites | ✓ live web sites | – (checked by name; IP addresses join with Open Ports) |
 | Subdomain Takeover · WAFlyzer (SurfaceWatch) | ✓ (Takeover: every host; WAFlyzer: live web sites) | ✓ | – (a CNAME and a site belong to a name) |
+| IP Reputation (RepuTrac) | ✓ addresses of live hosts | ✓ addresses of live hosts | ✓ the address itself |
+| Domain Reputation (RepuTrac) | ✓ | ✓ | – |
 
 A domain-type identifier can also be a host below a registered domain (`onlinesbi.sbi.bank.in`). Subdomain Mapper
 always shows the identifier itself as a row and everything found below it; WHOIS WatchGuard looks up the registered
@@ -103,6 +105,10 @@ free Cert Spotter key and store it: `dotnet user-secrets set "Scanning:CertSpott
 | `SurfaceWatchMaxHosts` | 150 | 10–1000 live web sites per verified domain for Header Health and CertPulse; also the most addresses per identifier for Open Ports |
 | `PortScan` | true | SurfaceWatch Open Ports connects to the curated port list; switch off where active checks are not allowed |
 | `PortProbesPerSecond` | 50 | 5–200 new TCP connections per second for the whole Open Ports scan |
+| `AbuseIpDbKey` | – (secret) | RepuTrac IP Reputation: AbuseIPDB key; without it the abuse score is not checked |
+| `SpamhausDqsKey` | – (secret) | RepuTrac: Spamhaus DQS key; Spamhaus ZEN (IP Reputation) and DBL (Domain Reputation) are checked only with it (the free DQS is for non-commercial use) |
+| `AbuseChAuthKey` | – (secret) | RepuTrac: abuse.ch Auth-Key – Domain Reputation asks URLhaus only with it; also sent with the Feodo Tracker download (the free community API is for non-commercial use) |
+| `ReputationMaxAddresses` | 100 | 10–500 public addresses checked per identifier by IP Reputation |
 | `GeoLocation` / `GeoLookupsPerRun` | `true` / 60 | IP location lookups for the Global Threat Map (Worker, every 15 min, 1 per second) |
 | `GeoApiKey` | – | optional ipapi.co key for production volume; **user-secrets / secret store only** |
 | `AutoScanIntervalHours` | 24 | 6–168 |
@@ -205,6 +211,14 @@ earlier results (it may be down or blocking the scanner). An Open Ports row expa
 service and how it was identified, the service greeting, the other ports open on that IP, and a searchable table of
 every domain on the IP (up to 500). Header Health, CertPulse, Subdomain Takeover and WAFlyzer rows expand into their evidence cards (value found, value to publish, certificate, CNAME chain, firewall markers), like Email Security and InfraSight; **View** on a long Impact or Issue text opens the same row details, not a popup. Headers that are fixed,
 and sites that stop serving HTTPS, resolve on their own after two scans.
+
+## RepuTrac (module code `reputrac`)
+IP and domain reputation from outside sources.
+
+| Sub-module | How | Severity |
+|---|---|---|
+| IP Reputation (`RT-IP`, one row per public IP address) | Addresses: the live hosts AssetScope found for each verified domain or subdomain (resolved again on both resolvers) and verified IP identifiers, at most `ReputationMaxAddresses` per identifier; CDN / WAF edge addresses are skipped (`cdn_addresses_skipped_N`), an address is checked once per scan. Sources (only the public address is sent): **AbuseIPDB** check API (abuse confidence score, country, reports in the last 90 days; key in the secret store, answers cached 24 h in Redis, stops for the scan when the daily limit is hit – `abuseipdb_limit`, no key – `abuseipdb_off`); **DNS blocklists** over DNS-over-HTTPS – SpamCop, PSBL and Spamhaus ZEN (only with a DQS key; the key never appears in evidence): the address's octets reversed in front of the zone, an answer in 127.0.0.0/8 = listed, "does not exist" = not listed; each list is tested once per scan with its test entry 127.0.0.2 and skipped when it fails (`blocklists_unavailable_N`); refusal codes (127.255.255.x) and answers outside 127/8 are never read as a listing; IPv4 only; **abuse.ch Feodo Tracker** botnet C&C list (CC0, downloaded, cached 15 min). Reputation score = 100 − risk: the AbuseIPDB score or the worst listing (botnet / Spamhaus DROP 100, Spamhaus SBL / CSS / XBL 70, community list 40), plus 10 per further list; Spamhaus PBL (end-user range) is shown but costs nothing. An address no source could check keeps its last result (`addresses_not_checked_N`). Rows expand into one row per source | Feodo Tracker, Spamhaus DROP or AbuseIPDB 75+ Critical · Spamhaus SBL / CSS / XBL, AbuseIPDB 25–74 or 2+ lists High · one community list or AbuseIPDB 1–24 Medium · clean Low |
+| Domain Reputation (`RT-DM`, one row per verified domain or subdomain) | **Domain blocklists** over DNS-over-HTTPS: SURBL multi (free for low volumes) and Spamhaus DBL (only with the DQS key; the key never appears in evidence) – the domain in front of the zone, an answer in 127.0.0.0/8 = listed; each list is tested once per scan with its test entry (`test.surbl.org`, `dbltest.com`) and skipped when it fails (`blocklists_unavailable_N`); SURBL 127.0.0.1 ("resolver blocked"), Spamhaus 127.0.1.255 / 127.255.255.x and answers outside 127/8 are never read as a listing. **abuse.ch URLhaus** host query (only with the abuse.ch Auth-Key, answers cached 6 h; `urlhaus_off` / `urlhaus_unavailable`): malware download URLs online now = critical, offline but added in the last 90 days = minor, older = history only (no cost). **phishunt.io** phishing domain list (CC0, downloaded, cached 1 h, nothing sent; the domain or a parent on the list = major, `phishing_list_unavailable` when it cannot be read). Plus results already in the database (no new lookups): the CertPulse certificate state, the WHOIS WatchGuard registration date and the Email Spoofing status. Trust score = 100 − the worst listing (phishing / malware / botnet / malware online on URLhaus 80, spam, compromised site or phishunt.io report 60, minor list or recent offline malware 30) − 10 per further source − certificate (expired / invalid 20, expiring 5) − domain age (under 30 days 15, under 180 days 5) − email (spoofable 15, partial 5). When no source answers, the last result is kept (`domain_not_checked`). Rows expand into one row per source | Phishing, malware or botnet listing, or malware online on URLhaus Critical · spam / compromised-site listing, phishunt.io report or trust under 50 High · minor listing or trust under 75 Medium · else Low |
 
 ## API
 Customer workspace (permission in brackets):

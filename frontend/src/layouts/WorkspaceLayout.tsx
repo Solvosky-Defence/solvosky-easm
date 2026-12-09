@@ -12,7 +12,7 @@ import {
 import { useState } from 'react'
 import { Outlet, useLocation } from 'react-router'
 import { NavSkeleton } from '../components/ui/Skeleton'
-import { moduleAccent, moduleIcon } from '../config/module-icons'
+import { moduleAccent, moduleIcon, subModuleIcon } from '../config/module-icons'
 import type { CatalogStatus, ModuleDefinition } from '../features/catalog/api'
 import { allowedItems, organisationStatus, PERMISSIONS } from '../features/workspace/access'
 import { useMe, useWorkspaceModules } from '../features/workspace/api'
@@ -104,7 +104,7 @@ export function WorkspaceLayout() {
   }
 
   return (
-    <div className="flex h-screen overflow-hidden">
+    <div className="flex h-screen gap-3 overflow-hidden bg-background p-3">
       <SidebarShell tagline="Defender" footer="SolvoSky Defender EASM · authorised use only">
         <NavSection title="Overview">
           {overviewItems.map((item) => (
@@ -139,7 +139,7 @@ export function WorkspaceLayout() {
         </NavSection>
       </SidebarShell>
 
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="app-canvas flex min-w-0 flex-1 flex-col overflow-hidden rounded-3xl border border-border bg-card shadow-[0_18px_40px_-28px_rgb(0_0_0/0.45)]">
         <AppHeader
           context={me?.organization?.name ?? 'Organisation workspace'}
           status={organisationStatus(me)}
@@ -175,7 +175,12 @@ function ModuleNav({
       onToggle={onToggle}
     >
       {module.subModules.length === 0 ? (
-        <SubNavLink to={`/app/m/${module.routeKey}`} label="Overview" accent={accent} />
+        <SubNavLink
+          to={`/app/m/${module.routeKey}`}
+          label="Overview"
+          icon={moduleIcon(module.iconKey)}
+          accent={accent}
+        />
       ) : (
         module.subModules.map((sub) => (
           <SubNavLink
@@ -183,6 +188,7 @@ function ModuleNav({
             to={`/app/m/${module.routeKey}/${sub.routeKey}`}
             label={sub.name}
             badge={statusBadge(sub.status)}
+            icon={subModuleIcon(sub.code)}
             accent={accent}
           />
         ))

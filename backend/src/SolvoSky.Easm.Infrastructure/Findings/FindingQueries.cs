@@ -7,6 +7,7 @@ using SolvoSky.Easm.Application.Common.Paging;
 using SolvoSky.Easm.Application.Findings;
 using SolvoSky.Easm.Application.Modules.InfraSight;
 using SolvoSky.Easm.Application.Modules.MailShield;
+using SolvoSky.Easm.Application.Modules.RepuTrac;
 using SolvoSky.Easm.Application.Modules.SurfaceWatch;
 using SolvoSky.Easm.Application.Scanning;
 using SolvoSky.Easm.Domain.Results;
@@ -175,6 +176,14 @@ internal sealed class FindingQueries(EasmDbContext db) : IFindingQueries
 
             case ScanModules.Waflyzer:
                 await AddEvidenceGroupsAsync(groups, findings, WaflyzerColumns.Groups, cancellationToken).ConfigureAwait(false);
+                break;
+
+            case ScanModules.IpReputation:
+                await AddEvidenceGroupsAsync(groups, findings, IpReputationColumns.Groups, cancellationToken).ConfigureAwait(false);
+                break;
+
+            case ScanModules.DomainReputation:
+                await AddEvidenceGroupsAsync(groups, findings, DomainReputationColumns.Groups, cancellationToken).ConfigureAwait(false);
                 break;
         }
 

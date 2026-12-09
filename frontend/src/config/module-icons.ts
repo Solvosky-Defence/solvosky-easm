@@ -1,30 +1,60 @@
 import {
+  AppWindow,
+  AtSign,
+  BadgeCheck,
+  BrickWall,
   Bug,
+  Building2,
+  CodeXml,
+  Copy,
+  CreditCard,
+  Eye,
+  FileBadge,
+  FileSearch,
+  Gauge,
   Globe,
+  HeartPulse,
+  History,
+  IdCard,
+  Image,
+  KeyRound,
   Layers,
-  Mail,
+  LockKeyhole,
+  MailCheck,
+  MailX,
+  MapPin,
   Network,
+  Package,
+  Plug,
   Radar,
+  Router,
+  Rss,
   ScanEye,
+  ScanSearch,
   Server,
-  ShieldAlert,
   Skull,
+  Smartphone,
+  TriangleAlert,
   Truck,
+  Unlink,
+  UserX,
+  Users,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 
 /**
  * The only module data the frontend owns: icon key → icon and accent colour (ADR 0002, foundation 15).
  * Names, order and status come from the API. Unknown keys fall back to a neutral icon and the primary accent.
+ * Every module has its own icon (none repeats a menu icon such as Findings), so the collapsed menu stays readable.
  */
 const moduleIcons: Record<string, LucideIcon> = {
+  brandguard: BadgeCheck,
   assetscope: Radar,
-  surfacewatch: Network,
-  mailshield: Mail,
+  mailshield: MailCheck,
   infrasight: Server,
+  surfacewatch: ScanSearch,
+  reputrac: Gauge,
   vulnintel: Bug,
-  reputrac: Globe,
-  brandguard: ShieldAlert,
   darkweb: Skull,
   threatintel: ScanEye,
   supplychain: Truck,
@@ -34,8 +64,56 @@ export function moduleIcon(iconKey: string): LucideIcon {
   return moduleIcons[iconKey] ?? Layers
 }
 
+/** Icon of each sub-module (by sub-module code), shown next to its name in the menu. */
+const subModuleIcons: Record<string, LucideIcon> = {
+  // BrandGuard
+  'social-presence': Users,
+  'rogue-app-detection': Smartphone,
+  'domain-impersonation': Copy,
+  'fake-website-detection': AppWindow,
+  'code-exposure': CodeXml,
+  'brand-visibility': Eye,
+  'brandmention-radar': AtSign,
+  // AssetScope
+  'subdomain-mapper': Network,
+  'whois-watchguard': FileSearch,
+  'ip-discovery': MapPin,
+  // Email Security
+  'email-spoofing': MailX,
+  'mail-security': LockKeyhole,
+  'bimi-records': Image,
+  // InfraSight
+  'tech-stack': Layers,
+  'historic-ip': History,
+  // SurfaceWatch
+  'open-ports': Plug,
+  'subdomain-takeover': Unlink,
+  'header-health': HeartPulse,
+  certpulse: FileBadge,
+  waflyzer: BrickWall,
+  // RepuTrac
+  'ip-reputation': Router,
+  'domain-reputation': Globe,
+  // VulnIntel
+  vulnerabilities: TriangleAlert,
+  'library-scanner': Package,
+  'admin-portal': KeyRound,
+  // Dark Web
+  'card-leak': CreditCard,
+  'customer-leaks': UserX,
+  'employee-leaks': IdCard,
+  'third-party-leaks': Building2,
+  // Threat Intelligence
+  'threat-feed': Rss,
+}
+
+/** The sub-module's icon; null for an unknown code (the menu then shows the name only). */
+export function subModuleIcon(code: string): LucideIcon | null {
+  return subModuleIcons[code] ?? null
+}
+
 export type Accent =
-  'primary' | 'cyan' | 'violet' | 'emerald' | 'amber' | 'critical' | 'high' | 'muted'
+  'primary' | 'cyan' | 'violet' | 'emerald' | 'amber' | 'critical' | 'high' | 'info' | 'muted'
 
 /** Full class names (Tailwind only generates classes it can see written out). */
 export interface AccentClasses {
@@ -70,6 +148,7 @@ export const accentClasses: Record<Accent, AccentClasses> = {
     bar: 'shadow-[inset_2px_0_0_0_var(--critical)]',
   },
   high: { text: 'text-high', soft: 'bg-high/12', bar: 'shadow-[inset_2px_0_0_0_var(--high)]' },
+  info: { text: 'text-info', soft: 'bg-info/12', bar: 'shadow-[inset_2px_0_0_0_var(--info)]' },
   muted: {
     text: 'text-muted-foreground',
     soft: 'bg-muted',
@@ -82,7 +161,7 @@ const moduleAccents: Record<string, Accent> = {
   assetscope: 'cyan',
   mailshield: 'amber',
   reputrac: 'emerald',
-  infrasight: 'primary',
+  infrasight: 'info',
   surfacewatch: 'high',
   vulnintel: 'critical',
   darkweb: 'violet',

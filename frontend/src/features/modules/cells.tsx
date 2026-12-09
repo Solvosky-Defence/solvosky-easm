@@ -52,7 +52,7 @@ export function StatusSelect({
       disabled={disabled}
       onChange={(event) => onChange(event.target.value as FindingStatus)}
       className={cn(
-        'h-7 min-w-28 cursor-pointer rounded-md border px-1.5 text-[11px] font-semibold disabled:cursor-not-allowed',
+        'h-8 min-w-28 cursor-pointer rounded-lg border px-2 text-[12px] font-semibold shadow-xs transition duration-150 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:cursor-not-allowed disabled:shadow-none',
         statusStyles[value],
       )}
     >
@@ -147,7 +147,7 @@ export function Cell({
           <button
             type="button"
             onClick={actions.onOpen}
-            className="whitespace-nowrap font-mono text-[11px] font-semibold text-cyan hover:underline"
+            className="whitespace-nowrap rounded font-mono text-[12px] font-semibold text-cyan underline-offset-4 transition-colors hover:text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
             aria-label={`Open details of ${text}`}
           >
             {text}
@@ -397,7 +397,9 @@ export function Cell({
                   ? 'text-emerald'
                   : sslTone === 'warn'
                     ? 'text-amber'
-                    : 'text-critical',
+                    : sslTone === 'neutral'
+                      ? 'text-muted-foreground'
+                      : 'text-critical',
               )}
               title={text}
             >
@@ -442,7 +444,7 @@ export function Cell({
                 type="button"
                 onClick={actions.onTakedown}
                 disabled={readOnly}
-                className="inline-flex h-7 items-center gap-1 rounded-md border border-critical/40 bg-critical/10 px-2 text-[11px] font-semibold text-critical hover:bg-critical/20 disabled:cursor-not-allowed disabled:opacity-50"
+                className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border bg-surface px-3 text-[12px] font-semibold text-foreground shadow-xs transition duration-150 hover:-translate-y-px hover:border-critical/50 hover:bg-critical/10 hover:text-critical hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-critical/40 active:translate-y-0 disabled:pointer-events-none disabled:opacity-50"
                 aria-label={`Request takedown for ${row.id}`}
               >
                 <ShieldOff className="size-3.5" aria-hidden="true" />
@@ -454,12 +456,16 @@ export function Cell({
                 type="button"
                 onClick={actions.onComments}
                 aria-label={`Comments for ${row.id}`}
-                className="relative grid size-7 place-items-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
+                title="Comments & History"
+                className="group/comment relative grid size-8 place-items-center rounded-lg border border-transparent text-muted-foreground transition duration-200 hover:-translate-y-px hover:border-primary/30 hover:bg-primary/10 hover:text-primary hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 active:translate-y-0 active:scale-90"
               >
-                <MessageSquare className="size-3.5" aria-hidden="true" />
+                <MessageSquare
+                  className="size-4 transition-transform duration-200 group-hover/comment:scale-110"
+                  aria-hidden="true"
+                />
                 {commentCount > 0 && (
-                  <span className="absolute -right-1 -top-1 grid size-4 place-items-center rounded-full bg-primary text-[9px] font-bold text-primary-foreground">
-                    {commentCount}
+                  <span className="badge-pop absolute -right-1 -top-1 grid h-4 min-w-4 place-items-center rounded-full bg-primary px-1 text-[9px] font-bold tabular-nums text-primary-foreground ring-2 ring-card">
+                    {commentCount > 99 ? '99+' : commentCount}
                   </span>
                 )}
               </button>

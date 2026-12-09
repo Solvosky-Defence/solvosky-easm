@@ -148,18 +148,18 @@ export function ModuleTable({
 
   return (
     <section className="panel flex flex-col overflow-hidden">
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border/70 px-4 py-3">
+      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border/70 px-5 py-4">
         <div className="min-w-0">
-          <h3 className="truncate text-sm font-semibold">{spec.title}</h3>
+          <h3 className="truncate text-[15px] font-bold">{spec.title}</h3>
           {spec.subtitle && (
             <p className="truncate text-xs text-muted-foreground">{spec.subtitle}</p>
           )}
         </div>
         <div className="flex items-center gap-2">
-          <label className="relative w-60">
+          <label className="relative w-72 max-w-full">
             <span className="sr-only">Search records</span>
             <Search
-              className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground"
+              className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
               aria-hidden="true"
             />
             <input
@@ -171,15 +171,11 @@ export function ModuleTable({
                 setPage(1)
               }}
               placeholder={spec.searchPlaceholder || 'Search records…'}
-              className="h-8 w-full rounded-full border border-input bg-surface pl-8 pr-3 text-xs placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-4 focus:ring-primary/10"
+              className="h-10 w-full rounded-full border border-input bg-surface pl-10 pr-4 text-[13px] shadow-xs transition-[border-color,box-shadow] duration-150 placeholder:text-muted-foreground hover:border-primary/40 focus:border-primary focus:outline-none focus:ring-4 focus:ring-primary/10"
             />
           </label>
 
-          <IconPopover
-            label="Toggle columns"
-            size="sm"
-            icon={<Eye className="size-3.5" aria-hidden="true" />}
-          >
+          <IconPopover label="Toggle columns" icon={<Eye className="size-4" aria-hidden="true" />}>
             <p className="px-2 pb-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
               Columns
             </p>
@@ -216,9 +212,8 @@ export function ModuleTable({
           {(hasStatus || hasSeverity) && (
             <IconPopover
               label="Filter table"
-              size="sm"
               badge={activeFilters || undefined}
-              icon={<Filter className="size-3.5" aria-hidden="true" />}
+              icon={<Filter className="size-4" aria-hidden="true" />}
             >
               <div className="space-y-2 p-1">
                 <div className="flex items-center justify-between">
@@ -288,12 +283,12 @@ export function ModuleTable({
       <div className="overflow-x-auto">
         <table
           className={cn(
-            'w-full min-w-[900px] text-xs transition-opacity',
+            'data-table w-full min-w-[960px] text-[13px] transition-opacity',
             loading && pageRows.length > 0 && 'opacity-60',
           )}
         >
           <caption className="sr-only">{spec.title}</caption>
-          <thead className="border-b border-border bg-surface-2 text-[10px] uppercase tracking-wider text-muted-foreground">
+          <thead className="border-b border-border bg-surface-2 text-[11px] uppercase tracking-wider text-muted-foreground">
             <tr>
               {columns.map((c) => {
                 const sortable =
@@ -309,7 +304,7 @@ export function ModuleTable({
                       active ? (sort.dir === 'asc' ? 'ascending' : 'descending') : undefined
                     }
                     className={cn(
-                      'whitespace-nowrap px-3 py-2 text-left font-semibold',
+                      'whitespace-nowrap px-4 py-3.5 text-left font-semibold',
                       c.kind === 'actions' && 'text-right',
                       (c.kind === 'verdict' || c.kind === 'privacy' || c.kind === 'ssl') &&
                         'text-center',
@@ -320,8 +315,8 @@ export function ModuleTable({
                         type="button"
                         onClick={() => toggleSort(c.key)}
                         className={cn(
-                          'inline-flex items-center gap-1 uppercase tracking-wider hover:text-foreground',
-                          active && 'text-foreground',
+                          'group/sort -mx-1.5 inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 uppercase tracking-wider transition-colors duration-150 hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40',
+                          active && 'text-primary',
                         )}
                       >
                         {c.header}
@@ -332,7 +327,10 @@ export function ModuleTable({
                             <ArrowDown className="size-3" aria-hidden="true" />
                           )
                         ) : (
-                          <ChevronsUpDown className="size-3 opacity-50" aria-hidden="true" />
+                          <ChevronsUpDown
+                            className="size-3 opacity-40 transition-opacity group-hover/sort:opacity-90"
+                            aria-hidden="true"
+                          />
                         )}
                       </button>
                     ) : (
@@ -350,7 +348,7 @@ export function ModuleTable({
                 <SkeletonRows
                   columns={columns.length}
                   rows={Math.min(pageSize, 8)}
-                  cellClassName="px-3 py-3"
+                  cellClassName="px-4 py-3.5"
                 />
               </>
             )}
@@ -361,9 +359,9 @@ export function ModuleTable({
                 <Fragment key={row.id}>
                   <tr
                     className={cn(
-                      'border-b border-border/50 transition-colors last:border-b-0 hover:bg-accent/40',
+                      'border-b border-border/50 last:border-b-0 hover:bg-primary/[0.035]',
                       renderExpanded && 'cursor-pointer',
-                      expanded && 'bg-accent/30',
+                      expanded && 'row-open bg-primary/[0.05]',
                     )}
                     aria-expanded={renderExpanded ? expanded : undefined}
                     tabIndex={renderExpanded ? 0 : undefined}
@@ -397,7 +395,7 @@ export function ModuleTable({
                       <td
                         key={c.key}
                         className={cn(
-                          'px-3 py-2.5 align-middle',
+                          'px-4 py-3.5 align-middle',
                           c.kind === 'actions' && 'text-right',
                           (c.kind === 'verdict' || c.kind === 'privacy' || c.kind === 'ssl') &&
                             'text-center',
@@ -428,8 +426,8 @@ export function ModuleTable({
                     ))}
                   </tr>
                   {expanded && renderExpanded && (
-                    <tr className="border-b border-border/50 bg-surface-2/40">
-                      <td colSpan={columns.length} className="px-4 py-4">
+                    <tr className="row-detail border-b border-border/50 bg-surface-2/40">
+                      <td colSpan={columns.length} className="panel-in px-5 py-4">
                         {renderExpanded(row)}
                       </td>
                     </tr>
@@ -448,7 +446,7 @@ export function ModuleTable({
         />
       )}
 
-      <footer className="grid grid-cols-1 items-center gap-3 border-t border-border bg-surface-2/50 px-4 py-2.5 text-[12px] text-muted-foreground sm:grid-cols-3">
+      <footer className="grid grid-cols-1 items-center gap-3 border-t border-border bg-surface-2/50 px-5 py-3 text-[12.5px] text-muted-foreground sm:grid-cols-3">
         <div className="flex gap-2">
           <PageButton
             label="Previous page"
@@ -509,7 +507,7 @@ function PageButton({
       aria-label={label}
       disabled={disabled}
       onClick={onClick}
-      className="grid size-8 place-items-center rounded-full border border-border bg-surface text-muted-foreground transition-colors hover:border-primary/40 hover:text-primary disabled:cursor-not-allowed disabled:opacity-40"
+      className="grid size-8 place-items-center rounded-lg border border-border bg-surface text-muted-foreground shadow-xs transition duration-150 hover:-translate-y-px hover:border-primary/40 hover:bg-primary/5 hover:text-primary hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 active:translate-y-0 disabled:pointer-events-none disabled:opacity-40"
     >
       {children}
     </button>

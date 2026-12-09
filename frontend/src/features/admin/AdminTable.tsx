@@ -164,7 +164,7 @@ export function AdminTable<T>({
               maxLength={100}
               placeholder={searchPlaceholder ?? 'Search…'}
               onChange={(e) => setQuery(e.target.value)}
-              className="h-10 w-full rounded-full border border-input bg-surface pl-10 pr-4 text-[13px] placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-4 focus:ring-primary/10"
+              className="h-10 w-full rounded-full border border-input bg-surface pl-10 pr-4 text-[13px] shadow-xs transition-[border-color,box-shadow] duration-150 placeholder:text-muted-foreground hover:border-primary/40 focus:border-primary focus:outline-none focus:ring-4 focus:ring-primary/10"
             />
           </label>
 
@@ -258,7 +258,7 @@ export function AdminTable<T>({
               )}
               aria-busy={isLoading}
             >
-              <table className="w-full text-[13px]" style={{ minWidth }}>
+              <table className="data-table w-full text-[13px]" style={{ minWidth }}>
                 <thead className="border-b border-border bg-surface-2 text-[11px] uppercase tracking-wider text-muted-foreground">
                   <tr>
                     {serial && (
@@ -290,7 +290,7 @@ export function AdminTable<T>({
                   {pageRows.map((row, i) => (
                     <tr
                       key={rowKey(row)}
-                      className="border-b border-border/60 transition-colors last:border-b-0 hover:bg-accent/40"
+                      className="border-b border-border/60 last:border-b-0 hover:bg-primary/[0.035]"
                     >
                       {serial && (
                         <td className="px-4 py-3.5 tabular-nums text-muted-foreground">
