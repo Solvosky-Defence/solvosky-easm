@@ -65,13 +65,16 @@ internal sealed partial class SubdomainTakeoverScanner(
 
             // Every host AssetScope knows (not only web sites): a dangling CNAME serves nothing.
             var hosts = await HostScope.HostsAsync(db, run, target, webOnly: false, settings.SafeSurfaceWatchMaxHosts, clock.UtcNow, cancellationToken).ConfigureAwait(false);
-            var seen = new List<Checked>(hosts.Count);
+            var resolutions = new Resolution[hosts.Count];
+            await Parallel.ForEachAsync(
+                Enumerable.Range(0, hosts.Count),
+                new ParallelOptions { MaxDegreeOfParallelism = HostScope.ResolveParallelism, CancellationToken = cancellationToken },
+                async (i, ct) =>
+                {
+                    resolutions[i] = await dns.ResolveAsync(hosts[i].Value, ct).ConfigureAwait(false);
+                }).ConfigureAwait(false);
+            var seen = hosts.Select((host, i) => new Checked(host, resolutions[i], TakeoverRules.ExternalTargets(resolutions[i].CnameChain, root))).ToList();
             var notChecked = 0;
-            foreach (var host in hosts)
-            {
-                var resolution = await dns.ResolveAsync(host.Value, cancellationToken).ConfigureAwait(false);
-                seen.Add(new Checked(host, resolution, TakeoverRules.ExternalTargets(resolution.CnameChain, root)));
-            }
 
             // Pages of resolving hosts at a provider with a "no such resource" page.
             var candidates = seen

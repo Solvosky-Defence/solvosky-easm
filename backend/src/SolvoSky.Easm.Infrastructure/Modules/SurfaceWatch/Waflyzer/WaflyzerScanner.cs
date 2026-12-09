@@ -32,7 +32,7 @@ internal sealed partial class WaflyzerScanner(
     ILogger<WaflyzerScanner> logger) : IModuleScanner
 {
     private const string FindingType = "waf";
-    private const int FetchParallelism = 6;
+    private const int FetchParallelism = 8;
 
     /// <summary>Scan step note "sites_not_checked_{count}" (the CPanel shows it in plain words).</summary>
     public const string NotCheckedCode = "sites_not_checked_";

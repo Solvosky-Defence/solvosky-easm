@@ -366,6 +366,7 @@ function ModuleView({
                         <EvidenceDetails
                           findingId={String(row.findingId)}
                           source={evidenceSource}
+                          layout={EVIDENCE_VIEWS[viewKey] ? 'table' : 'cards'}
                         />
                       )
                   : undefined
@@ -485,10 +486,14 @@ const EVIDENCE_SOURCES: Record<string, string> = {
 }
 
 /**
- * Sub-modules of other modules whose rows open evidence cards: Subdomain Takeover (CNAME chain, provider, DNS and page
- * result) and WAFlyzer (vendor markers and the blocking test). Header Health and CertPulse rows stay plain (template).
+ * Sub-modules of other modules whose rows open evidence cards under the row, like Email Security and InfraSight:
+ * Header Health (the value found and the value to publish), CertPulse (certificate details), Subdomain Takeover
+ * (CNAME chain, provider, DNS and page result) and WAFlyzer (vendor markers and the blocking test). A long Impact or
+ * Issue text opens the same row details instead of a popup.
  */
 const EVIDENCE_VIEWS: Record<string, string> = {
+  'surfacewatch/header-health': 'Scan evidence',
+  'surfacewatch/certpulse': 'Scan evidence',
   'surfacewatch/subdomain-takeover': 'Scan evidence',
   'surfacewatch/waflyzer': 'Scan evidence',
 }
