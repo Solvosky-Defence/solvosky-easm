@@ -420,6 +420,8 @@ export function ModuleTable({
                             onTakedown: onTakedown ? () => onTakedown(row) : undefined,
                             onReveal: onReveal ? (field) => onReveal(row, field) : undefined,
                             onViewText,
+                            onExpand: renderExpanded ? toggle : undefined,
+                            expanded,
                           }}
                         />
                       </td>

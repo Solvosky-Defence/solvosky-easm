@@ -165,6 +165,18 @@ describe('ModuleTable', () => {
     expect(props.onReveal).toHaveBeenCalledWith(rows[0], 'secret')
   })
 
+  it('opens the row details instead of a popup when rows expand', () => {
+    const props = renderTable({ renderExpanded: (row) => <p>Evidence of {row.id}</p> })
+    const first = bodyRows()[0]!
+
+    fireEvent.click(within(first).getByRole('button', { name: /view full impact/i }))
+    expect(props.onViewText).not.toHaveBeenCalled()
+    expect(screen.getByText('Evidence of PORT-1001')).toBeTruthy()
+
+    fireEvent.click(within(bodyRows()[0]!).getByRole('button', { name: /hide full impact/i }))
+    expect(screen.queryByText('Evidence of PORT-1001')).toBeNull()
+  })
+
   it('shows the sub-text line under a value', () => {
     renderTable()
     expect(within(bodyRows()[0]!).getByText('Edge host 1')).toBeTruthy()

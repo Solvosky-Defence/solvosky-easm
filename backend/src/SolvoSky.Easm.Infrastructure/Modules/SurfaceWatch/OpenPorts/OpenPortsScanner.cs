@@ -42,7 +42,7 @@ internal sealed partial class OpenPortsScanner(
     /// Addresses probed at the same time. Each waits up to 3 s on a filtered port, so one at a time made a domain with
     /// 25 addresses take minutes; the connect rate for the whole scan stays limited by <c>PortProbesPerSecond</c>.
     /// </summary>
-    private const int AddressParallelism = 5;
+    private const int AddressParallelism = 8;
 
     public string ModuleCode => ScanModules.SurfaceWatch;
 
