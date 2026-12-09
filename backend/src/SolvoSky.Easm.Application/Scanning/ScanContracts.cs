@@ -22,6 +22,10 @@ public static class ScanModules
     public const string SubdomainTakeover = "subdomain-takeover";
     public const string Waflyzer = "waflyzer";
 
+    public const string RepuTrac = "reputrac";
+    public const string IpReputation = "ip-reputation";
+    public const string DomainReputation = "domain-reputation";
+
     public const string InfraSight = "infrasight";
     public const string TechStack = "tech-stack";
     public const string HistoricIp = "historic-ip";
@@ -45,6 +49,9 @@ public static class ScanModules
 
             // Header Health and CertPulse check web sites by name; Open Ports also checks IP address identifiers.
             [SurfaceWatch] = new HashSet<string>(StringComparer.Ordinal) { DomainType, SubdomainType, IpAddressType },
+
+            // IP Reputation checks the addresses of verified domains and verified IP addresses; Domain Reputation the names.
+            [RepuTrac] = new HashSet<string>(StringComparer.Ordinal) { DomainType, SubdomainType, IpAddressType },
         };
 
     public static IReadOnlyList<string> SubModulesOf(string moduleCode) => moduleCode switch
@@ -53,6 +60,7 @@ public static class ScanModules
         MailShield => [EmailSpoofing, MailSecurity, BimiRecords],
         InfraSight => [TechStack, HistoricIp],
         SurfaceWatch => [HeaderHealth, CertPulse, OpenPorts, SubdomainTakeover, Waflyzer],
+        RepuTrac => [IpReputation, DomainReputation],
         _ => [],
     };
 
@@ -73,6 +81,8 @@ public static class ScanModules
         OpenPorts => "SW-OP",
         SubdomainTakeover => "SW-TK",
         Waflyzer => "SW-WF",
+        IpReputation => "RT-IP",
+        DomainReputation => "RT-DM",
         _ => throw new ArgumentOutOfRangeException(nameof(subModuleCode), "No reference prefix for this sub-module."),
     };
 }

@@ -73,7 +73,7 @@ internal static class CatalogSeed
             new("certpulse", "CertPulse"),
             new("waflyzer", "WAFlyzer"),
         ]),
-        new("reputrac", "RepuTrac", "IP and domain reputation.", CatalogStatus.ComingSoon,
+        new("reputrac", "RepuTrac", "IP and domain reputation.", CatalogStatus.Active,
         [
             new("ip-reputation", "IP Reputation"),
             new("domain-reputation", "Domain Reputation"),
@@ -272,7 +272,7 @@ internal static class CatalogSeed
         ],
         ["reputrac/ip-reputation"] =
         [
-            AlertId, new("ip", "IP address", ColumnKind.Mono), new("score", "Blacklisted score", ColumnKind.Score),
+            AlertId, new("ip", "IP address", ColumnKind.Mono), new("score", "Reputation score", ColumnKind.Score),
             StatusCol, SeverityCol("Risk"), new("country", "Country", ColumnKind.Text, Optional: true), ActionsCol,
         ],
         ["reputrac/domain-reputation"] =

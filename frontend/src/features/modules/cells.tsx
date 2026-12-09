@@ -397,7 +397,9 @@ export function Cell({
                   ? 'text-emerald'
                   : sslTone === 'warn'
                     ? 'text-amber'
-                    : 'text-critical',
+                    : sslTone === 'neutral'
+                      ? 'text-muted-foreground'
+                      : 'text-critical',
               )}
               title={text}
             >

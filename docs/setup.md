@@ -56,6 +56,14 @@ cd ..\SolvoSky.Easm.Worker
 dotnet user-secrets set "ConnectionStrings:Postgres" "Host=localhost;Port=15432;Database=solvosky_easm;Username=easm_app;Password=<EASM_APP_PASSWORD>"
 dotnet user-secrets set "ConnectionStrings:Redis" "localhost:6379,password=<REDIS_PASSWORD>"
 ```
+Optional – RepuTrac sources (Worker only; free accounts at abuseipdb.com, Spamhaus "Free Data Query Service" and
+auth.abuse.ch). Without them only the free DNS blocklists, the Feodo Tracker list and the phishunt.io list are checked:
+```powershell
+cd D:\Development\Solvosky-EASM\backend\src\SolvoSky.Easm.Worker
+dotnet user-secrets set "Scanning:AbuseIpDbKey" "<ABUSEIPDB_KEY>"
+dotnet user-secrets set "Scanning:SpamhausDqsKey" "<SPAMHAUS_DQS_KEY>"
+dotnet user-secrets set "Scanning:AbuseChAuthKey" "<ABUSECH_AUTH_KEY>"
+```
 The API **refuses to start** without `ConnectionStrings:Postgres` – this is intentional (settings are validated at startup).
 
 ## 3a. Create / update the database tables (migrations)

@@ -66,6 +66,20 @@ function oneReason(code: string): string {
   if (code.startsWith('addresses_answer_all_ports_')) {
     return `${counted(code, 'addresses_answer_all_ports_', 'address', 'addresses')} skipped (answers on every port: firewall or proxy, not real services)`
   }
+  if (code.startsWith('addresses_not_checked_')) {
+    return `${counted(code, 'addresses_not_checked_', 'address', 'addresses')} not checked (no reputation source answered); earlier results kept`
+  }
+  if (code.startsWith('blocklists_unavailable_')) {
+    return `${counted(code, 'blocklists_unavailable_', 'reputation source')} did not answer (skipped this scan)`
+  }
+  if (code === 'domain_not_checked') return 'No reputation source answered; earlier result kept'
+  if (code === 'urlhaus_off') return 'abuse.ch key not set: URLhaus not checked'
+  if (code === 'urlhaus_unavailable') return 'URLhaus did not answer (skipped this scan)'
+  if (code === 'phishing_list_unavailable')
+    return 'Phishing list could not be downloaded (skipped this scan)'
+  if (code === 'abuseipdb_off') return 'AbuseIPDB key not set: blocklists only'
+  if (code === 'abuseipdb_limit')
+    return 'AbuseIPDB daily limit reached: blocklists only for the rest'
   if (code.startsWith('whois_') || code.startsWith('rdap_')) return 'Registry did not answer'
   return code.replaceAll('_', ' ')
 }

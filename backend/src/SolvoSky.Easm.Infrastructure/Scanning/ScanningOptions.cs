@@ -103,6 +103,29 @@ public sealed class ScanningOptions
 
     internal int SafeGeoLookupsPerRun => Math.Clamp(GeoLookupsPerRun, 1, 1000);
 
+    /// <summary>
+    /// RepuTrac IP Reputation: AbuseIPDB API key (secret store only – user-secrets or the hosting dashboard). Without it
+    /// the abuse score is not checked; the DNS blocklists still are.
+    /// </summary>
+    public string? AbuseIpDbKey { get; set; }
+
+    /// <summary>
+    /// RepuTrac IP Reputation: Spamhaus Data Query Service key (secret store only). Spamhaus refuses queries through
+    /// public resolvers without one, so ZEN is checked only when it is set. The free DQS is for non-commercial use.
+    /// </summary>
+    public string? SpamhausDqsKey { get; set; }
+
+    /// <summary>
+    /// RepuTrac: optional abuse.ch Auth-Key (secret store). Domain Reputation asks URLhaus only with it; the Feodo
+    /// Tracker download sends it when set. The free community API is for non-commercial use.
+    /// </summary>
+    public string? AbuseChAuthKey { get; set; }
+
+    /// <summary>RepuTrac IP Reputation: public addresses checked per identifier, 10–500 (AbuseIPDB free: 1,000 checks a day).</summary>
+    public int ReputationMaxAddresses { get; set; } = 100;
+
+    internal int SafeReputationMaxAddresses => Math.Clamp(ReputationMaxAddresses, 10, 500);
+
     internal TimeSpan SafeHistoryRetention => TimeSpan.FromDays(Math.Clamp(HistoryRetentionDays, 30, 3650));
 
     public string UserAgent { get; set; } = "SolvoSkyDefender-Scanner/1.0 (+https://solvosky.in/scanner)";
