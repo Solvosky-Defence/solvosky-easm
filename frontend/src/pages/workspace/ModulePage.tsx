@@ -403,12 +403,14 @@ function ModuleView({
           row={dialog.row}
           subject={subjectOf(dialog.row)}
           readOnly={!canComment}
-          onAdd={(text) =>
-            addComment.mutate(
-              { id: String(dialog.row.findingId ?? ''), text },
-              { onError: (e) => setActionError(describeError(e)) },
-            )
-          }
+          onAdd={async (text) => {
+            try {
+              await addComment.mutateAsync({ id: String(dialog.row.findingId ?? ''), text })
+            } catch (e) {
+              // Shown inside the dialog; the typed text is kept.
+              throw new Error(describeError(e))
+            }
+          }}
           onClose={closeDialog}
         />
       )}
@@ -433,7 +435,7 @@ function LiveCommentsDialog({
   row: ResultRow
   subject: string
   readOnly: boolean
-  onAdd: (text: string) => void
+  onAdd: (text: string) => Promise<void>
   onClose: () => void
 }) {
   const events = useFindingEvents(String(row.findingId ?? '') || null)

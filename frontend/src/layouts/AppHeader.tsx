@@ -22,7 +22,7 @@ export function AppHeader({
   status?: string
 }) {
   return (
-    <header className="sticky top-0 z-30 grid h-[61px] shrink-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-b border-border bg-background/85 px-4 backdrop-blur-xl">
+    <header className="sticky top-0 z-30 grid h-[61px] shrink-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-b border-border bg-card/90 px-5 backdrop-blur-xl">
       <div className="min-w-0">
         <button
           type="button"

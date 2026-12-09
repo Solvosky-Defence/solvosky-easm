@@ -307,10 +307,10 @@ export function AppShellSkeleton() {
   return (
     <SkeletonGroup
       label="Checking your session…"
-      className="flex h-screen overflow-hidden bg-background"
+      className="flex h-screen gap-3 overflow-hidden bg-background p-3"
     >
       <aside
-        className="hidden w-64 shrink-0 flex-col gap-6 border-r border-border bg-surface p-4 md:flex"
+        className="hidden w-64 shrink-0 flex-col gap-6 rounded-3xl border border-border bg-surface p-4 md:flex"
         aria-hidden="true"
       >
         <div className="flex items-center gap-2">

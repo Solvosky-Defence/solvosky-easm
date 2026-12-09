@@ -54,47 +54,56 @@ export function SidebarShell({
   }, [collapsed])
 
   const ToggleIcon = collapsed ? ChevronsRight : ChevronsLeft
+  const toggle = (
+    <button
+      type="button"
+      onClick={() => setCollapsed((value) => !value)}
+      className="grid size-9 shrink-0 place-items-center rounded-full border border-sidebar-border text-muted-foreground transition duration-150 hover:border-primary/40 hover:bg-sidebar-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+      aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+      title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+      aria-expanded={!collapsed}
+    >
+      <ToggleIcon className="size-4" aria-hidden="true" />
+    </button>
+  )
 
   return (
     <SidebarContext.Provider value={{ collapsed, expand: () => setCollapsed(false) }}>
       <aside
         className={cn(
-          'flex h-screen shrink-0 flex-col border-r border-sidebar-border bg-sidebar transition-[width] duration-200',
-          collapsed ? 'w-[68px]' : 'w-[258px]',
+          'flex h-full shrink-0 flex-col overflow-hidden rounded-3xl border border-sidebar-border bg-sidebar shadow-[0_18px_40px_-28px_rgb(0_0_0/0.45)] transition-[width] duration-200',
+          collapsed ? 'w-[72px]' : 'w-[272px]',
         )}
       >
         <div
           className={cn(
-            'flex h-[61px] shrink-0 items-center gap-2.5 border-b border-sidebar-border',
-            collapsed ? 'justify-center px-2' : 'px-4',
+            'flex h-[68px] shrink-0 items-center gap-2.5',
+            collapsed ? 'justify-center px-2' : 'justify-between pl-5 pr-4',
           )}
         >
-          <LogoMark className="shrink-0" />
-          {!collapsed && <LogoWordmark tagline={tagline} />}
+          <span className="flex min-w-0 items-center gap-2.5">
+            <LogoMark className="shrink-0" />
+            {!collapsed && <LogoWordmark tagline={tagline} />}
+          </span>
+          {!collapsed && toggle}
         </div>
 
         <nav
           aria-label="Main navigation"
-          className={cn('flex-1 space-y-4 overflow-y-auto py-4', collapsed ? 'px-2' : 'px-3')}
+          className={cn('flex-1 space-y-5 overflow-y-auto pb-4 pt-2', collapsed ? 'px-2' : 'px-3')}
         >
           {children}
         </nav>
 
-        <div className="space-y-2 border-t border-sidebar-border p-3">
-          {!collapsed && footer && (
-            <div className="px-1 text-[10px] text-muted-foreground/70">{footer}</div>
-          )}
-          <button
-            type="button"
-            onClick={() => setCollapsed((value) => !value)}
-            className="flex w-full items-center justify-center gap-2 rounded-lg px-2 py-1.5 text-xs text-muted-foreground hover:bg-sidebar-accent/60 hover:text-foreground"
-            aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-            aria-expanded={!collapsed}
-          >
-            <ToggleIcon className="size-4" aria-hidden="true" />
-            {!collapsed && <span>Collapse</span>}
-          </button>
-        </div>
+        {collapsed ? (
+          <div className="flex justify-center border-t border-sidebar-border p-3">{toggle}</div>
+        ) : (
+          footer && (
+            <div className="border-t border-sidebar-border px-5 py-3 text-[10.5px] text-muted-foreground/70">
+              {footer}
+            </div>
+          )
+        )}
       </aside>
     </SidebarContext.Provider>
   )
@@ -107,11 +116,11 @@ export function NavSection({ title, children }: { title: string; children: React
       {collapsed ? (
         <div className="mx-3 mb-2 border-t border-sidebar-border" aria-hidden="true" />
       ) : (
-        <p className="px-2 pb-1.5 text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground/70">
+        <p className="px-3 pb-2 text-[11.5px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
           {title}
         </p>
       )}
-      <ul className="space-y-0.5" aria-label={collapsed ? title : undefined}>
+      <ul className="space-y-1" aria-label={collapsed ? title : undefined}>
         {children}
       </ul>
     </div>
@@ -127,12 +136,39 @@ function SmallBadge({ children }: { children: ReactNode }) {
 }
 
 const itemBase =
-  'grid items-center gap-2.5 rounded-lg px-2 py-2 text-sm transition-colors outline-none'
+  'group/nav grid items-center gap-3 rounded-xl px-2.5 py-1.5 text-[14.5px] font-medium outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-primary/40'
+
+/**
+ * Coloured icon tile: each module / page keeps its own theme colour (soft tint + coloured icon); the tile grows a
+ * little on hover and gets a ring when its page is open.
+ */
+function IconTile({
+  icon: Icon,
+  accent,
+  active,
+}: {
+  icon: LucideIcon
+  accent: Accent
+  active: boolean
+}) {
+  const colors = accentClasses[accent]
+  return (
+    <span
+      className={cn(
+        'grid size-8 shrink-0 place-items-center rounded-lg transition duration-150 group-hover/nav:scale-105',
+        colors.soft,
+        colors.text,
+        active && 'shadow-sm ring-1 ring-current/30',
+      )}
+    >
+      <Icon className="size-[17px]" aria-hidden="true" />
+    </span>
+  )
+}
 
 export function NavItemLink({ item }: { item: NavItem }) {
   const { collapsed } = useContext(SidebarContext)
   const Icon = item.icon
-  const accent = accentClasses[item.accent ?? 'primary']
 
   return (
     <li>
@@ -144,16 +180,22 @@ export function NavItemLink({ item }: { item: NavItem }) {
         className={({ isActive }) =>
           cn(
             itemBase,
-            collapsed ? 'grid-cols-1 justify-items-center' : 'grid-cols-[auto_minmax(0,1fr)_auto]',
+            collapsed
+              ? 'grid-cols-1 justify-items-center px-2'
+              : 'grid-cols-[auto_minmax(0,1fr)_auto]',
             isActive
-              ? cn('bg-sidebar-accent font-medium text-foreground', accent.bar)
-              : 'text-sidebar-foreground/80 hover:bg-sidebar-accent/60 hover:text-foreground',
+              ? 'bg-sidebar-accent font-semibold text-foreground'
+              : 'text-sidebar-foreground/85 hover:bg-sidebar-accent hover:text-foreground',
           )
         }
       >
-        <Icon className={cn('size-4 shrink-0', accent.text)} aria-hidden="true" />
-        {!collapsed && <span className="truncate">{item.label}</span>}
-        {!collapsed && (item.badge ? <SmallBadge>{item.badge}</SmallBadge> : <span />)}
+        {({ isActive }) => (
+          <>
+            <IconTile icon={Icon} accent={item.accent ?? 'primary'} active={isActive} />
+            {!collapsed && <span className="truncate">{item.label}</span>}
+            {!collapsed && (item.badge ? <SmallBadge>{item.badge}</SmallBadge> : <span />)}
+          </>
+        )}
       </NavLink>
     </li>
   )
@@ -172,6 +214,7 @@ export function NavGroup({
 }: {
   label: string
   icon: LucideIcon
+  /** The module's theme colour (icon tile and its sub-pages). */
   accent?: Accent
   badge?: string
   open: boolean
@@ -181,7 +224,6 @@ export function NavGroup({
   children: ReactNode
 }) {
   const { collapsed, expand } = useContext(SidebarContext)
-  const colors = accentClasses[accent]
 
   return (
     <li>
@@ -202,44 +244,46 @@ export function NavGroup({
           itemBase,
           'w-full text-left',
           collapsed
-            ? 'grid-cols-1 justify-items-center'
+            ? 'grid-cols-1 justify-items-center px-2'
             : 'grid-cols-[auto_minmax(0,1fr)_auto_auto]',
           active
-            ? cn('bg-sidebar-accent font-medium text-foreground', colors.bar)
-            : 'text-sidebar-foreground/80 hover:bg-sidebar-accent/60 hover:text-foreground',
+            ? cn('text-foreground', collapsed && 'bg-sidebar-accent')
+            : 'text-sidebar-foreground/85 hover:bg-sidebar-accent hover:text-foreground',
         )}
       >
-        <Icon className={cn('size-4 shrink-0', colors.text)} aria-hidden="true" />
+        <IconTile icon={Icon} accent={accent} active={active} />
         {!collapsed && (
           <>
-            <span className="truncate">{label}</span>
+            <span className={cn('truncate', active && 'font-semibold')}>{label}</span>
             {badge ? <SmallBadge>{badge}</SmallBadge> : <span />}
             <ChevronDown
               className={cn(
-                'size-3.5 shrink-0 text-muted-foreground transition-transform',
-                open && 'rotate-180',
+                'size-4 shrink-0 text-muted-foreground transition-transform duration-200',
+                open && 'rotate-180 text-foreground',
               )}
               aria-hidden="true"
             />
           </>
         )}
       </button>
-      {open && !collapsed && (
-        <ul className="ml-4 mt-0.5 space-y-0.5 border-l border-sidebar-border pl-3">{children}</ul>
-      )}
+      {open && !collapsed && <ul className="nav-tree panel-in ml-[25px] mt-1">{children}</ul>}
     </li>
   )
 }
 
+/** A sub-page of a module, drawn on the tree line under its module. */
 export function SubNavLink({
   to,
   label,
   badge,
+  icon: Icon,
   accent = 'primary',
 }: {
   to: string
   label: string
   badge?: string
+  icon?: LucideIcon | null
+  /** The module's theme colour: the icon is drawn in it, the open page gets its tint. */
   accent?: Accent
 }) {
   const colors = accentClasses[accent]
@@ -250,18 +294,32 @@ export function SubNavLink({
         end
         className={({ isActive }) =>
           cn(
-            'flex items-center gap-2 rounded-md px-2 py-1.5 text-[13px] transition-colors',
+            'group/sub flex items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-[14px] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40',
             isActive
-              ? cn('bg-primary/12 font-medium', colors.text)
-              : 'text-sidebar-foreground/70 hover:bg-sidebar-accent/60 hover:text-foreground',
+              ? cn('font-semibold', colors.soft, colors.text)
+              : 'text-sidebar-foreground/75 hover:bg-sidebar-accent hover:text-foreground',
           )
         }
       >
-        <span className="truncate">{label}</span>
-        {badge && (
-          <span className="ml-auto">
-            <SmallBadge>{badge}</SmallBadge>
-          </span>
+        {({ isActive }) => (
+          <>
+            {Icon && (
+              <Icon
+                className={cn(
+                  'size-4 shrink-0 transition duration-150',
+                  colors.text,
+                  isActive ? 'opacity-100' : 'opacity-70 group-hover/sub:opacity-100',
+                )}
+                aria-hidden="true"
+              />
+            )}
+            <span className="truncate">{label}</span>
+            {badge && (
+              <span className="ml-auto">
+                <SmallBadge>{badge}</SmallBadge>
+              </span>
+            )}
+          </>
         )}
       </NavLink>
     </li>
