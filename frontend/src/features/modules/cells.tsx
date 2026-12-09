@@ -85,6 +85,13 @@ export interface CellActions {
   /** Opens the details drawer (Alert ID click). */
   onOpen?: () => void
   onViewText?: (title: string, text: string) => void
+  /**
+   * Opens or closes the row's details under it (tables whose rows expand). When set, "View" on a long text opens the
+   * row – the full text and its evidence show there – instead of a popup.
+   */
+  onExpand?: () => void
+  /** The row's details are open (the "View" button then reads "Hide"). */
+  expanded?: boolean
   onReveal?: (field: string) => void
   onComments?: () => void
   onTakedown?: () => void
@@ -191,18 +198,27 @@ export function Cell({
       case 'muted':
         return <span className="text-muted-foreground">{text}</span>
       case 'longText': {
-        const long = text.length > LONG_TEXT_LIMIT && actions.onViewText
+        const inline = !!actions.onExpand
+        const long = text.length > LONG_TEXT_LIMIT && (inline || !!actions.onViewText)
         return (
           <span className="flex max-w-[24rem] items-start gap-2">
-            <span className="line-clamp-2 text-muted-foreground">{text}</span>
+            <span
+              className={cn(
+                'text-muted-foreground',
+                !(inline && actions.expanded) && 'line-clamp-2',
+              )}
+            >
+              {text}
+            </span>
             {long && (
               <button
                 type="button"
-                onClick={() => actions.onViewText?.(header, text)}
+                onClick={() => (inline ? actions.onExpand?.() : actions.onViewText?.(header, text))}
                 className="shrink-0 rounded-md border border-border px-1.5 py-0.5 text-[10px] font-semibold text-primary hover:border-primary/50"
-                aria-label={`View full ${header.toLowerCase()} of ${row.id}`}
+                aria-expanded={inline ? !!actions.expanded : undefined}
+                aria-label={`${inline && actions.expanded ? 'Hide' : 'View'} full ${header.toLowerCase()} of ${row.id}`}
               >
-                View
+                {inline && actions.expanded ? 'Hide' : 'View'}
               </button>
             )}
           </span>

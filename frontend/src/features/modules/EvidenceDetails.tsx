@@ -1,3 +1,4 @@
+import { ClipboardList } from 'lucide-react'
 import { Skeleton } from '../../components/ui/Skeleton'
 import { CheckPill } from './cells'
 import { useFindingHistory } from './findings-api'
@@ -45,10 +46,16 @@ export function readChecks(evidence: Record<string, unknown> | null | undefined)
 export function EvidenceDetails({
   findingId,
   source = 'DNS evidence',
+  layout = 'cards',
 }: {
   findingId: string
   /** Shown after "Security findings", e.g. "DNS evidence" or "Scan evidence". */
   source?: string
+  /**
+   * cards: one card per check (Email Security, InfraSight). table: one table row per check with the result, what was
+   * found, the evidence and the recommendation side by side (SurfaceWatch).
+   */
+  layout?: 'cards' | 'table'
 }) {
   const { data, isLoading, error } = useFindingHistory(findingId)
 
@@ -74,6 +81,10 @@ export function EvidenceDetails({
         No details yet – they appear after the next scan.
       </p>
     )
+  }
+
+  if (layout === 'table') {
+    return <EvidenceTable checks={checks} source={source} summary={summary} />
   }
 
   return (
@@ -133,6 +144,105 @@ export function EvidenceDetails({
             )}
           </article>
         ))}
+      </div>
+    </section>
+  )
+}
+
+const TABLE_HEADERS = ['Check', 'Result', 'What was found', 'Evidence', 'Recommendation'] as const
+
+/** The same evidence as a table: one row per check, columns as in the results table above it. */
+function EvidenceTable({
+  checks,
+  source,
+  summary,
+}: {
+  checks: MailCheck[]
+  source: string
+  summary: string | null
+}) {
+  return (
+    <section
+      aria-label="Finding details"
+      className="overflow-hidden rounded-xl border border-border bg-card shadow-sm"
+    >
+      <header className="flex flex-wrap items-center gap-3 border-b border-border bg-surface-2/60 px-4 py-2.5">
+        <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">
+          <ClipboardList className="size-3.5" aria-hidden="true" />
+        </span>
+        <div className="min-w-0">
+          <h3 className="text-[13px] font-semibold text-foreground">Finding details</h3>
+          <p className="text-[11px] text-muted-foreground">{source} from the last scan</p>
+        </div>
+        {summary && (
+          <span className="ml-auto max-w-[28rem] truncate rounded-full border border-border bg-surface px-2.5 py-0.5 text-[11px] font-medium text-foreground">
+            {summary}
+          </span>
+        )}
+      </header>
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[860px] table-fixed text-left text-[12px]">
+          <colgroup>
+            <col className="w-[16%]" />
+            <col className="w-[11%]" />
+            <col className="w-[27%]" />
+            <col className="w-[20%]" />
+            <col className="w-[26%]" />
+          </colgroup>
+          <thead className="bg-surface-2">
+            <tr className="border-b border-border text-[11px] uppercase tracking-wider text-muted-foreground">
+              {TABLE_HEADERS.map((h) => (
+                <th key={h} scope="col" className="px-4 py-2 font-semibold">
+                  {h}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {checks.map((check) => (
+              <tr key={check.name} className="border-b border-border/60 align-top last:border-b-0">
+                <th scope="row" className="px-4 py-3 text-[12.5px] font-semibold text-foreground">
+                  <span className="break-words">{check.name}</span>
+                </th>
+                <td className="px-4 py-3">
+                  <CheckPill text={check.status} tone={check.tone} />
+                </td>
+                <td className="px-4 py-3 text-muted-foreground">
+                  {check.lines.length > 0 ? (
+                    <ul className="space-y-1 leading-snug">
+                      {check.lines.map((line, i) => (
+                        <li key={i} className="break-words">
+                          {line}
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    '—'
+                  )}
+                </td>
+                <td className="px-4 py-3">
+                  {check.records.length > 0 ? (
+                    <div className="space-y-1.5">
+                      {check.records.map((record, i) => (
+                        <code
+                          key={i}
+                          className="block max-h-32 overflow-auto whitespace-pre-wrap break-all rounded-md border border-border bg-surface-2 px-2 py-1 font-mono text-[11px] text-foreground"
+                        >
+                          {record}
+                        </code>
+                      ))}
+                    </div>
+                  ) : (
+                    <span className="text-muted-foreground">—</span>
+                  )}
+                </td>
+                <td className="px-4 py-3 leading-snug text-foreground">
+                  {check.recommendation || <span className="text-muted-foreground">—</span>}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       </div>
     </section>
   )

@@ -23,6 +23,12 @@ internal sealed record ScopeHost(Asset Asset, IReadOnlyList<IPAddress> Addresses
 /// </summary>
 internal static class HostScope
 {
+    /// <summary>
+    /// Host names resolved at the same time. Each lookup waits for both DNS-over-HTTPS answers (often 0.1–0.5 s), so one
+    /// at a time made 150 hosts take a minute per sub-module; the query rate stays limited by the scan's DNS pacer.
+    /// </summary>
+    public const int ResolveParallelism = 8;
+
     /// <param name="webOnly">Only hosts that answered on HTTP or HTTPS in the last AssetScope probe (web checks).</param>
     public static async Task<IReadOnlyList<Asset>> HostsAsync(EasmDbContext db, ScanRunContext run, ScanTarget target, bool webOnly, int max, DateTimeOffset now, CancellationToken cancellationToken)
     {
@@ -74,30 +80,35 @@ internal static class HostScope
     {
         ArgumentNullException.ThrowIfNull(hosts);
         ArgumentNullException.ThrowIfNull(dns);
-        var resolved = new List<ScopeHost>(hosts.Count);
-        foreach (var host in hosts)
-        {
-            if (host.Kind == AssetKind.IpAddress)
+        var results = new ScopeHost?[hosts.Count];
+        await Parallel.ForEachAsync(
+            Enumerable.Range(0, hosts.Count),
+            new ParallelOptions { MaxDegreeOfParallelism = ResolveParallelism, CancellationToken = cancellationToken },
+            async (i, ct) =>
             {
-                if (IPAddress.TryParse(host.Value, out var own) && IpRanges.IsPublic(own))
+                var host = hosts[i];
+                if (host.Kind == AssetKind.IpAddress)
                 {
-                    resolved.Add(new ScopeHost(host, [own], []));
+                    if (IPAddress.TryParse(host.Value, out var own) && IpRanges.IsPublic(own))
+                    {
+                        results[i] = new ScopeHost(host, [own], []);
+                    }
+
+                    return;
                 }
 
-                continue;
-            }
+                var resolution = await dns.ResolveAsync(host.Value, ct).ConfigureAwait(false);
+                var addresses = resolution.Kind == ResolutionKind.Resolved
+                    ? resolution.Addresses.Where(IpRanges.IsPublic).ToList()
+                    : [];
+                if (addresses.Count > 0)
+                {
+                    results[i] = new ScopeHost(host, addresses, resolution.CnameChain);
+                }
+            }).ConfigureAwait(false);
 
-            var resolution = await dns.ResolveAsync(host.Value, cancellationToken).ConfigureAwait(false);
-            var addresses = resolution.Kind == ResolutionKind.Resolved
-                ? resolution.Addresses.Where(IpRanges.IsPublic).ToList()
-                : [];
-            if (addresses.Count > 0)
-            {
-                resolved.Add(new ScopeHost(host, addresses, resolution.CnameChain));
-            }
-        }
-
-        return resolved;
+        // Same order as the hosts (the identifier first, then the shortest names).
+        return results.OfType<ScopeHost>().ToList();
     }
 
     /// <summary>
