@@ -26,6 +26,7 @@ using SolvoSky.Easm.Infrastructure.Identity;
 using SolvoSky.Easm.Infrastructure.Modules.AssetScope;
 using SolvoSky.Easm.Infrastructure.Modules.InfraSight;
 using SolvoSky.Easm.Infrastructure.Modules.MailShield;
+using SolvoSky.Easm.Infrastructure.Modules.RepuTrac;
 using SolvoSky.Easm.Infrastructure.Modules.SurfaceWatch;
 using SolvoSky.Easm.Infrastructure.Notifications;
 using SolvoSky.Easm.Infrastructure.Persistence;
@@ -104,6 +105,7 @@ public static class DependencyInjection
         services.AddMailShieldModule();
         services.AddInfraSightModule();
         services.AddSurfaceWatchModule();
+        services.AddRepuTracModule();
         return services;
     }
 

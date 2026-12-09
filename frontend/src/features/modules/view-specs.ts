@@ -519,23 +519,37 @@ export const moduleViews: Record<string, ModuleViewSpec> = {
   },
 
   // ───────────────────────────── RepuTrac ─────────────────────────────
+  // IP Reputation: one row per public IP of the organisation; score 100 = clean (AbuseIPDB + DNS blocklists).
   'reputrac/ip-reputation': {
     idPrefix: 'RT-IP',
     kpis: [
-      total('Monitored IPs'),
-      criticalHigh('Blacklisted', 'Listed on one or more lists'),
-      distinct('Countries', 'country'),
-      fixed('Clean', 'Delisted or clean'),
+      total('Monitored IPs', 'Public addresses checked'),
+      where('Blacklisted', 'reputation', 'Listed', 'critical', 'On one or more blocklists'),
+      where('Reported', 'reputation', 'Reported', 'amber', 'Abuse reports, not listed'),
+      where('Clean', 'reputation', 'Clean', 'emerald', 'No listing or reports'),
     ],
-    charts: [],
+    charts: [
+      {
+        title: 'Reputation Status',
+        subtitle: 'Addresses by reputation',
+        kind: 'donut',
+        groupBy: 'reputation',
+      },
+      {
+        title: 'Blacklist Hits',
+        subtitle: 'Addresses per blocklist',
+        kind: 'bar',
+        groupBy: 'lists',
+      },
+    ],
     table: {
       title: 'IP Reputation Status',
-      subtitle: 'Blacklist score per public IP',
+      subtitle: 'Reputation score per public IP (100 = clean)',
       searchPlaceholder: 'Search IPs…',
       columns: [
         alertId,
         col('ip', 'IP address', 'mono'),
-        col('score', 'Blacklisted score', 'score'),
+        col('score', 'Reputation score', 'score'),
         status,
         severity('Risk'),
         col('country', 'Country', 'text', true),
@@ -543,15 +557,30 @@ export const moduleViews: Record<string, ModuleViewSpec> = {
       ],
     },
   },
+  // Domain Reputation: one row per verified domain or subdomain; trust score 100 = trusted (domain blocklists plus
+  // the CertPulse certificate, WHOIS domain age and Email Spoofing results).
   'reputrac/domain-reputation': {
     idPrefix: 'RT-DM',
     kpis: [
-      total('Monitored domains'),
-      criticalHigh('Low trust', 'Trust score under 50'),
-      where('Insecure SSL', 'ssl', 'Insecure', 'high'),
-      fixed('Clean', 'No blacklist hits'),
+      total('Monitored domains', 'Domains and subdomains checked'),
+      criticalHigh('Low trust', 'Critical or high risk'),
+      where('Insecure SSL', 'ssl', 'Insecure', 'high', 'Expired or invalid certificate'),
+      where('Clean', 'reputation', 'Clean', 'emerald', 'On no blocklist'),
     ],
-    charts: [],
+    charts: [
+      {
+        title: 'Reputation Status',
+        subtitle: 'Domains by reputation',
+        kind: 'donut',
+        groupBy: 'reputation',
+      },
+      {
+        title: 'Blacklist Hits',
+        subtitle: 'Domains per blocklist',
+        kind: 'bar',
+        groupBy: 'lists',
+      },
+    ],
     table: {
       title: 'Domain Reputation Overview',
       subtitle: 'Trust score, blacklist hits and SSL state',

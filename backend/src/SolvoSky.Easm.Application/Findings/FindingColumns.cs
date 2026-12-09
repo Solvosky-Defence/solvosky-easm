@@ -4,6 +4,7 @@ using SolvoSky.Easm.Application.Admin;
 using SolvoSky.Easm.Application.Modules.AssetScope;
 using SolvoSky.Easm.Application.Modules.InfraSight;
 using SolvoSky.Easm.Application.Modules.MailShield;
+using SolvoSky.Easm.Application.Modules.RepuTrac;
 using SolvoSky.Easm.Application.Modules.SurfaceWatch;
 using SolvoSky.Easm.Application.Scanning;
 using SolvoSky.Easm.Domain.Results;
@@ -88,6 +89,14 @@ public static class FindingColumns
 
             case ScanModules.Waflyzer:
                 WaflyzerColumns.Fill(data, row);
+                break;
+
+            case ScanModules.IpReputation:
+                IpReputationColumns.Fill(data, row);
+                break;
+
+            case ScanModules.DomainReputation:
+                DomainReputationColumns.Fill(data, row);
                 break;
 
             default:

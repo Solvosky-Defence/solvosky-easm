@@ -1,0 +1,170 @@
+using System.Net;
+using System.Text;
+
+using SolvoSky.Easm.Application.Scanning;
+using SolvoSky.Easm.Domain.Results;
+using SolvoSky.Easm.Infrastructure.Modules.RepuTrac.IpReputation;
+using SolvoSky.Easm.Infrastructure.Scanning.Dns;
+
+namespace SolvoSky.Easm.UnitTests.Modules.RepuTrac;
+
+/// <summary>RepuTrac › IP Reputation: blocklist queries and answers, the data sources' parsers and the rules.</summary>
+public sealed class IpReputationTests
+{
+    private static readonly DnsBlocklist SpamCop = Blocklists.For(null).Single(l => l.Name == "SpamCop");
+    private static readonly DnsBlocklist Psbl = Blocklists.For(null).Single(l => l.Name == "PSBL");
+    private static readonly DnsBlocklist Spamhaus = Blocklists.For("abcdefghijklmnopqrstuvwxyz").Single(l => l.Spamhaus);
+
+    [Fact]
+    public void QueryName_ReversesIpv4_AndSkipsIpv6()
+    {
+        Blocklists.QueryName(IPAddress.Parse("203.0.113.5"), "bl.spamcop.net").ShouldBe("5.113.0.203.bl.spamcop.net");
+        Blocklists.QueryName(IPAddress.Parse("::ffff:203.0.113.5"), "x.test").ShouldBe("5.113.0.203.x.test");
+        Blocklists.QueryName(IPAddress.Parse("2001:db8::1"), "x.test").ShouldBeNull();
+        Blocklists.TestName("bl.spamcop.net").ShouldBe("2.0.0.127.bl.spamcop.net");
+    }
+
+    [Fact]
+    public void Spamhaus_IsUsedOnlyWithAValidKey_AndTheKeyIsNeverShown()
+    {
+        Blocklists.For(null).ShouldNotContain(l => l.Spamhaus);
+        Blocklists.For("not a key!").ShouldNotContain(l => l.Spamhaus);
+        Spamhaus.Zone.ShouldBe("abcdefghijklmnopqrstuvwxyz.zen.dq.spamhaus.net");
+        Spamhaus.DisplayZone.ShouldBe("zen.dq.spamhaus.net");
+        Blocklists.ValidDqsKey(" ABCdef1234567890 ").ShouldBe("abcdef1234567890");
+        Blocklists.ValidDqsKey("short").ShouldBeNull();
+    }
+
+    [Fact]
+    public void Answers_AreReadSafely()
+    {
+        Blocklists.Interpret(SpamCop, new DnsResponse(DnsOutcome.NxDomain, [])).Answer.ShouldBe(ZoneAnswer.NotListed);
+        Blocklists.Interpret(SpamCop, new DnsResponse(DnsOutcome.NoError, [])).Answer.ShouldBe(ZoneAnswer.NotListed);
+        Blocklists.Interpret(SpamCop, DnsResponse.Failed).Answer.ShouldBe(ZoneAnswer.Unavailable);
+
+        // A refusal code or an answer outside 127.0.0.0/8 is never a listing.
+        Blocklists.Interpret(Spamhaus, Answer("127.255.255.254")).Answer.ShouldBe(ZoneAnswer.Unavailable);
+        Blocklists.Interpret(SpamCop, Answer("192.0.2.10")).Answer.ShouldBe(ZoneAnswer.Unavailable);
+
+        var spam = Blocklists.Interpret(SpamCop, Answer("127.0.0.2"));
+        spam.Answer.ShouldBe(ZoneAnswer.Listed);
+        spam.Hits.Single().Impact.ShouldBe(ListImpact.Minor);
+    }
+
+    [Fact]
+    public void SpamhausCodes_AreDecoded()
+    {
+        var zen = Blocklists.Interpret(Spamhaus, Answer("127.0.0.2", "127.0.0.4", "127.0.0.10"));
+        zen.Answer.ShouldBe(ZoneAnswer.Listed);
+        zen.Hits.Select(h => h.Impact).ShouldBe([ListImpact.Major, ListImpact.Major, ListImpact.Info]);
+        Blocklists.Interpret(Spamhaus, Answer("127.0.0.9")).Hits.Single().Impact.ShouldBe(ListImpact.Critical);
+    }
+
+    [Fact]
+    public void FeodoList_KeepsPublicAddressesOnly()
+    {
+        // Private (10.x) and documentation (203.0.113.x) addresses are never public, so they are dropped.
+        var list = FeodoTrackerList.Parse("# Feodo Tracker\r\n8.8.4.4\r\n10.0.0.1\r\n203.0.113.7\r\nnot-an-ip\r\n\r\n1.0.0.1\r\n");
+        list.ShouldBe(new HashSet<string>(StringComparer.Ordinal) { "8.8.4.4", "1.0.0.1" }, ignoreOrder: true);
+    }
+
+    [Fact]
+    public void AbuseIpDbAnswer_IsParsed()
+    {
+        const string json = """
+            {"data":{"ipAddress":"203.0.113.7","isPublic":true,"abuseConfidenceScore":87,"countryCode":"in",
+             "usageType":"Data Center/Web Hosting/Transit","isp":"Example Hosting","totalReports":42,"numDistinctUsers":9,
+             "lastReportedAt":"2026-12-01T10:15:00+00:00","isWhitelisted":false}}
+            """;
+
+        var report = AbuseIpDbClient.Parse(Encoding.UTF8.GetBytes(json))!;
+
+        report.Score.ShouldBe(87);
+        report.CountryCode.ShouldBe("IN");
+        report.Reports.ShouldBe(42);
+        report.Reporters.ShouldBe(9);
+        report.LastReportedAt.ShouldNotBeNull();
+        AbuseIpDbClient.Parse(Encoding.UTF8.GetBytes("""{"errors":[{"detail":"bad key"}]}""")).ShouldBeNull();
+    }
+
+    [Fact]
+    public void CleanAddress_IsLow_WithScore100()
+    {
+        var outcome = Evaluate(Abuse(0), [Check(SpamCop, ZoneAnswer.NotListed), Check(Psbl, ZoneAnswer.NotListed)], feodo: false)!;
+
+        outcome.Reputation.ShouldBe(IpReputationRules.Clean);
+        outcome.Score.ShouldBe(100);
+        outcome.Rule.Severity.ShouldBe(FindingSeverity.Low);
+        outcome.Evidence.Columns["ip"].Text.ShouldBe("203.0.113.7");
+        outcome.Evidence.Columns["country"].Text.ShouldBe("India");
+        outcome.Evidence.Facets!["lists"].ShouldBe(["None"]);
+    }
+
+    [Fact]
+    public void AbuseReports_WithoutAListing_AreReported()
+    {
+        var outcome = Evaluate(Abuse(12), [Check(SpamCop, ZoneAnswer.NotListed)], feodo: false)!;
+
+        outcome.Reputation.ShouldBe(IpReputationRules.Reported);
+        outcome.Rule.Severity.ShouldBe(FindingSeverity.Medium);
+        outcome.Score.ShouldBe(88);
+        Evaluate(Abuse(80), [], feodo: false)!.Rule.Severity.ShouldBe(FindingSeverity.Critical);
+    }
+
+    [Fact]
+    public void Listings_DecideSeverity_AndLowerTheScore()
+    {
+        var sbl = Evaluate(Abuse(0), [new ListCheck(Spamhaus, Blocklists.Interpret(Spamhaus, Answer("127.0.0.2")))], feodo: false)!;
+        sbl.Reputation.ShouldBe(IpReputationRules.Listed);
+        sbl.Rule.Severity.ShouldBe(FindingSeverity.High);
+        sbl.Score.ShouldBe(30);
+
+        var twoLists = Evaluate(Abuse(0), [Listed(SpamCop), Listed(Psbl)], feodo: false)!;
+        twoLists.Rule.Severity.ShouldBe(FindingSeverity.High);
+        twoLists.Score.ShouldBe(50); // 40 for the worst list + 10 for the second
+        twoLists.Evidence.Facets!["lists"].ShouldBe(["SpamCop", "PSBL"], ignoreOrder: true);
+
+        var botnet = Evaluate(Abuse(0), [], feodo: true)!;
+        botnet.Rule.Severity.ShouldBe(FindingSeverity.Critical);
+        botnet.Score.ShouldBe(0);
+    }
+
+    [Fact]
+    public void PolicyListing_IsNotABadSign()
+    {
+        var outcome = Evaluate(Abuse(0), [new ListCheck(Spamhaus, Blocklists.Interpret(Spamhaus, Answer("127.0.0.10")))], feodo: false)!;
+
+        outcome.Reputation.ShouldBe(IpReputationRules.Clean);
+        outcome.Rule.Severity.ShouldBe(FindingSeverity.Low);
+        outcome.Rule.Note!.ShouldContain("PBL");
+    }
+
+    [Fact]
+    public void NothingChecked_KeepsTheLastResult()
+    {
+        Evaluate(AbuseLookup.NotConfigured, [Check(SpamCop, ZoneAnswer.Unavailable)], feodo: null).ShouldBeNull();
+        Evaluate(AbuseLookup.Limited, [], feodo: false).ShouldNotBeNull(); // the Feodo list was read
+    }
+
+    [Fact]
+    public void IpReputation_IsTheRepuTracSubModule()
+    {
+        ScanModules.SubModulesOf(ScanModules.RepuTrac).ShouldBe([ScanModules.IpReputation, ScanModules.DomainReputation]);
+        ScanModules.ReferencePrefix(ScanModules.IpReputation).ShouldBe("RT-IP");
+        ScanModules.IdentifierTypes[ScanModules.RepuTrac].ShouldContain(ScanModules.IpAddressType);
+    }
+
+    private static IpReputationOutcome? Evaluate(AbuseLookup abuse, ListCheck[] lists, bool? feodo) =>
+        IpReputationRules.Evaluate(new IpReputationFacts(IPAddress.Parse("203.0.113.7"), abuse, lists, feodo, null));
+
+    private static AbuseLookup Abuse(int score) =>
+        new(AbuseLookupStatus.Found, new AbuseReport(score, "IN", score > 0 ? 5 : 0, score > 0 ? 3 : 0, null, null, null, false));
+
+    private static ListCheck Check(DnsBlocklist list, ZoneAnswer answer) =>
+        new(list, answer == ZoneAnswer.NotListed ? BlocklistResult.NotListed : BlocklistResult.Unavailable);
+
+    private static ListCheck Listed(DnsBlocklist list) => new(list, Blocklists.Interpret(list, Answer("127.0.0.2")));
+
+    private static DnsResponse Answer(params string[] codes) =>
+        new(DnsOutcome.NoError, [.. codes.Select(c => new DnsAnswer("5.113.0.203.zone.test", DnsRecordType.A, c))]);
+}
