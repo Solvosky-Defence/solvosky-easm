@@ -67,7 +67,14 @@ const STATUS_TONES: Record<string, BadgeTone> = {
 /** Status / priority pill. The text always carries the meaning; colour only supports it. */
 export function StatusBadge({ status, className }: { status: string; className?: string }) {
   return (
-    <Badge tone={STATUS_TONES[status.toLowerCase()] ?? 'neutral'} className={className}>
+    <Badge
+      tone={STATUS_TONES[status.toLowerCase()] ?? 'neutral'}
+      dot
+      className={cn(
+        'rounded-full px-2.5 py-1 text-[11.5px] font-medium normal-case tracking-normal',
+        className,
+      )}
+    >
       {status}
     </Badge>
   )
@@ -128,11 +135,13 @@ export function RowButton({
     <button
       type={type}
       className={cn(
-        'inline-flex h-7 shrink-0 items-center gap-1 rounded-full border px-3 text-[11.5px] font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50',
+        'inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border px-3.5 text-[12px] font-semibold shadow-xs transition duration-150 hover:-translate-y-px hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 active:translate-y-0 active:shadow-xs disabled:pointer-events-none disabled:opacity-50',
         tone === 'primary' &&
-          'border-primary bg-primary text-primary-foreground hover:bg-primary/90',
-        tone === 'danger' && 'border-critical/40 text-critical hover:bg-critical/10',
-        tone === 'default' && 'border-border bg-surface hover:border-primary/40 hover:text-primary',
+          'border-primary bg-primary text-primary-foreground shadow-primary/20 hover:bg-primary/90 hover:shadow-primary/30',
+        tone === 'danger' &&
+          'border-critical/40 bg-surface text-critical hover:border-critical/60 hover:bg-critical/10',
+        tone === 'default' &&
+          'border-border bg-surface text-foreground hover:border-primary/40 hover:bg-primary/5 hover:text-primary',
         className,
       )}
       {...props}
@@ -150,7 +159,7 @@ export function IconButton({
     <button
       type={type}
       className={cn(
-        'grid size-8 shrink-0 place-items-center rounded-full border border-border bg-surface text-muted-foreground transition-colors hover:border-primary/40 hover:text-primary disabled:cursor-not-allowed disabled:opacity-40',
+        'grid size-8 shrink-0 place-items-center rounded-lg border border-border bg-surface text-muted-foreground shadow-xs transition duration-150 hover:-translate-y-px hover:border-primary/40 hover:bg-primary/5 hover:text-primary hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 active:translate-y-0 disabled:pointer-events-none disabled:opacity-40',
         className,
       )}
       {...props}
@@ -179,10 +188,10 @@ export function TabBar<T extends string>({
           aria-selected={active === tab.key}
           onClick={() => onChange(tab.key)}
           className={cn(
-            'h-9 rounded-lg border px-4 text-[13px] font-semibold transition-colors',
+            'h-9 rounded-xl border px-4 text-[13px] font-semibold transition duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40',
             active === tab.key
-              ? 'border-primary/40 bg-primary/12 text-primary'
-              : 'border-border bg-surface text-foreground hover:border-primary/30',
+              ? 'border-primary/40 bg-primary/12 text-primary shadow-xs'
+              : 'border-border bg-surface text-muted-foreground hover:border-primary/30 hover:bg-primary/5 hover:text-foreground',
           )}
         >
           {tab.label}
@@ -272,7 +281,7 @@ export function Modal({
         onClose()
       }}
       className={cn(
-        'm-auto w-[calc(100%-2rem)] rounded-2xl border border-border bg-card p-0 text-card-foreground shadow-2xl backdrop:bg-black/60 backdrop:backdrop-blur-sm',
+        'dialog-pop m-auto w-[calc(100%-2rem)] rounded-2xl border border-border bg-card p-0 text-card-foreground shadow-2xl backdrop:bg-black/60 backdrop:backdrop-blur-sm',
         wide ? 'max-w-3xl' : 'max-w-xl',
       )}
     >

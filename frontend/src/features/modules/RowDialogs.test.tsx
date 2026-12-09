@@ -48,6 +48,7 @@ describe('CommentsDialog', () => {
       />,
     )
 
+    fireEvent.click(screen.getByRole('tab', { name: /history & past comments/i }))
     const items = screen.getAllByRole('listitem')
     expect(items[0]!.textContent).toContain('<b>checked</b> with the network team')
     expect(items[1]!.textContent).toContain('Status changed from Open to Fixed')
@@ -108,9 +109,47 @@ describe('CommentsDialog', () => {
     )
 
     expect(
-      (screen.getByRole('textbox', { name: /add comment/i }) as HTMLTextAreaElement).disabled,
+      (screen.getByRole('textbox', { name: /add comment/i, hidden: true }) as HTMLTextAreaElement)
+        .disabled,
     ).toBe(true)
-    expect(screen.queryByRole('button', { name: 'Submit Comment' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Submit Comment', hidden: true })).toBeNull()
+    // Read-only opens on the history; the Add tab cannot be chosen.
+    expect(screen.getByRole('tab', { name: /history/i }).getAttribute('aria-selected')).toBe('true')
+    expect((screen.getByRole('tab', { name: /add comment/i }) as HTMLButtonElement).disabled).toBe(
+      true,
+    )
+  })
+})
+
+describe('CommentsDialog saving', () => {
+  afterEach(() => cleanup())
+
+  it('opens the history after saving and keeps the text when saving fails', async () => {
+    const onAdd = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('No permission'))
+      .mockResolvedValueOnce(undefined)
+    render(
+      <CommentsDialog
+        row={row}
+        subject="x"
+        activity={history}
+        readOnly={false}
+        onAdd={onAdd}
+        onClose={vi.fn()}
+      />,
+    )
+    const box = screen.getByRole('textbox', { name: /add comment/i }) as HTMLTextAreaElement
+    fireEvent.change(box, { target: { value: 'Checked with the team' } })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Submit Comment' }))
+    expect((await screen.findByRole('alert')).textContent).toBe('No permission')
+    expect(box.value).toBe('Checked with the team')
+
+    fireEvent.keyDown(box, { key: 'Enter', ctrlKey: true })
+    expect(await screen.findByRole('status')).toBeTruthy()
+    expect(screen.getByRole('tab', { name: /history/i }).getAttribute('aria-selected')).toBe('true')
+    expect(onAdd).toHaveBeenCalledTimes(2)
   })
 })
 

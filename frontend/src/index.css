@@ -453,3 +453,180 @@
     transition: none;
   }
 }
+
+/* ── Dialogs (Modal in features/admin/ui.tsx, Comments & History in features/modules/RowDialogs.tsx):
+   open with a short rise-and-fade, close with a quick fade; history items and the comment badge pop in. ── */
+@keyframes dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes dialog-out {
+  to {
+    opacity: 0;
+    transform: translateY(6px) scale(0.98);
+  }
+}
+
+@keyframes dialog-backdrop-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes dialog-backdrop-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes badge-pop {
+  0% {
+    transform: scale(0.4);
+    opacity: 0;
+  }
+  70% {
+    transform: scale(1.15);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.dialog-pop[open] {
+  animation: dialog-in 240ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.dialog-pop[open]::backdrop {
+  animation: dialog-backdrop-in 200ms ease-out both;
+}
+
+.dialog-pop[data-closing] {
+  animation: dialog-out 150ms ease-in both;
+}
+
+.dialog-pop[data-closing]::backdrop {
+  animation: dialog-backdrop-out 150ms ease-in both;
+}
+
+.panel-in {
+  animation: panel-in 220ms ease-out both;
+}
+
+.timeline-item {
+  animation: panel-in 260ms ease-out both;
+  animation-delay: calc(var(--i, 0) * 45ms);
+}
+
+.badge-pop {
+  animation: badge-pop 320ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dialog-pop[open],
+  .dialog-pop[open]::backdrop,
+  .dialog-pop[data-closing],
+  .dialog-pop[data-closing]::backdrop,
+  .panel-in,
+  .timeline-item,
+  .badge-pop {
+    animation: none;
+  }
+}
+
+/* ── Data tables (CPanel AdminTable, workspace ModuleTable): soft zebra rows, a brand bar on the row under the
+   pointer or keyboard focus, and an open row keeps its bar. Layered under the utilities, so a row's own classes
+   still win. ── */
+@layer components {
+  .data-table thead th {
+    letter-spacing: 0.06em;
+  }
+
+  .data-table tbody tr {
+    transition:
+      background-color 150ms ease,
+      box-shadow 150ms ease;
+  }
+
+  .data-table tbody tr:nth-child(even):not(.row-detail) {
+    background-color: color-mix(in oklab, var(--surface-2) 55%, transparent);
+  }
+
+  .data-table tbody tr:not(.row-detail):hover,
+  .data-table tbody tr:not(.row-detail):focus-visible,
+  .data-table tbody tr.row-open {
+    box-shadow: inset 3px 0 0 var(--primary);
+    outline: none;
+  }
+}
+
+/* Every button gives the same small "press" when clicked, across the CPanel and the workspace. */
+@layer base {
+  button:not(:disabled):active,
+  [role='button']:not([aria-disabled='true']):active {
+    transform: scale(0.97);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    button:not(:disabled):active,
+    [role='button']:not([aria-disabled='true']):active {
+      transform: none;
+    }
+  }
+}
+
+/* ── Sidebar sub-menu tree (layouts/Sidebar.tsx): a line runs down from the module icon and curves into each
+   sub-page; the last one ends with the curve. ── */
+@layer components {
+  .nav-tree > li {
+    position: relative;
+    padding: 2px 0 2px 22px;
+  }
+
+  .nav-tree > li::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 14px;
+    height: 50%;
+    border-left: 1px solid var(--sidebar-border);
+    border-bottom: 1px solid var(--sidebar-border);
+    border-bottom-left-radius: 10px;
+  }
+
+  .nav-tree > li:not(:last-child)::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 50%;
+    bottom: 0;
+    border-left: 1px solid var(--sidebar-border);
+  }
+
+  .dark .nav-tree > li::before,
+  .dark .nav-tree > li:not(:last-child)::after {
+    border-color: color-mix(in oklab, var(--muted-foreground) 45%, transparent);
+  }
+}

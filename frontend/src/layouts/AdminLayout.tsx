@@ -60,7 +60,7 @@ const adminSections: { title: string; items: NavItem[] }[] = [
 
 export function AdminLayout() {
   return (
-    <div className="flex h-screen overflow-hidden">
+    <div className="flex h-screen gap-3 overflow-hidden bg-background p-3">
       <SidebarShell tagline="Super Admin" footer="Platform administration · all actions audited">
         {adminSections.map((section) => (
           <NavSection key={section.title} title={section.title}>
@@ -71,7 +71,7 @@ export function AdminLayout() {
         ))}
       </SidebarShell>
 
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="app-canvas flex min-w-0 flex-1 flex-col overflow-hidden rounded-3xl border border-border bg-card shadow-[0_18px_40px_-28px_rgb(0_0_0/0.45)]">
         <AppHeader
           context="Super Admin Panel"
           contextIcon={<ShieldHalf className="size-4" aria-hidden="true" />}
