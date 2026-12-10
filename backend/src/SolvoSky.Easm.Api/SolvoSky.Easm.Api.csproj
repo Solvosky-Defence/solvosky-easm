@@ -14,8 +14,9 @@
     <PackageReference Include="Serilog.Enrichers.Environment" />
     <PackageReference Include="AspNetCore.HealthChecks.NpgSql" />
     <PackageReference Include="AspNetCore.HealthChecks.Redis" />
-    <!-- Security pin (see Directory.Packages.props). -->
+    <!-- Security pins (see Directory.Packages.props). -->
     <PackageReference Include="System.Security.Cryptography.Pkcs" />
+    <PackageReference Include="Microsoft.Bcl.Cryptography" />
     <!-- Design-time only: lets 'dotnet ef' use the API as startup project. Not shipped. -->
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design">
       <PrivateAssets>all</PrivateAssets>
