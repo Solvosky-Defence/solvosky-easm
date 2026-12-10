@@ -11,7 +11,7 @@ internal enum ListImpact
 {
     /// <summary>
     /// Says nothing bad about this address: a policy (Spamhaus PBL, an end-user range) or a listing of a whole network,
-    /// provider or country (UCEPROTECT Level 2 / 3, the South Korean list). Shown, but never counted.
+    /// provider or country (UCEPROTECT Level 2 / 3, the South Korean list). Shown as a network listing, never counted.
     /// </summary>
     Info,
 
@@ -67,6 +67,12 @@ internal sealed record DnsBlocklist(string Name, string Zone, string DisplayZone
     /// <summary>Meaning of the last number of the answer (127.0.0.x), for lists whose answers differ.</summary>
     public IReadOnlyDictionary<int, (string Category, ListImpact Impact, Threat Threat)>? Codes { get; init; }
 
+    /// <summary>What to do about a listing that does not accuse the address itself.</summary>
+    public string NetworkAdvice { get; init; } = "No action needed for a web server. A mail server here should send through your mail provider.";
+
+    /// <summary>False: answers that do not accuse the address say too little to be shown (SPFBL "no mail server here").</summary>
+    public bool ShowNetworkListing { get; init; } = true;
+
     /// <summary>The kinds of activity this list reports; its answer says nothing about the others.</summary>
     public Threat Covers { get; init; } = Threat.Spam;
 
@@ -88,6 +94,8 @@ internal sealed record DnsBlocklist(string Name, string Zone, string DisplayZone
 /// </summary>
 internal static class Blocklists
 {
+    private const string ProviderAdvice = "This address itself is not accused: other addresses of the same provider send spam. Only e-mail sent from this address can be affected; if it is, ask the provider to clean up its network or send through a mail service. Do not pay for a faster removal.";
+
     /// <summary>The free public lists.</summary>
     private static readonly DnsBlocklist[] Public =
     [
@@ -97,13 +105,15 @@ internal static class Blocklists
         List("UCEPROTECT Level 1", "dnsbl-1.uceprotect.net", "https://www.uceprotect.net/en/rblcheck.php"),
         List("UCEPROTECT Level 2", "dnsbl-2.uceprotect.net", "https://www.uceprotect.net/en/rblcheck.php") with
         {
-            Category = "Network range with many spam sources (not this address)",
+            Category = "Other addresses in this network range send spam",
             Impact = ListImpact.Info,
+            NetworkAdvice = ProviderAdvice,
         },
         List("UCEPROTECT Level 3", "dnsbl-3.uceprotect.net", "https://www.uceprotect.net/en/rblcheck.php") with
         {
-            Category = "Whole provider (ASN) with many spam sources (not this address)",
+            Category = "The whole provider is listed because other addresses of it send spam",
             Impact = ListImpact.Info,
+            NetworkAdvice = ProviderAdvice,
         },
         List("Backscatterer", "ips.backscatterer.org", "https://www.backscatterer.org/") with
         {
@@ -137,6 +147,7 @@ internal static class Blocklists
             // Only .2 is a bad reputation. .4 is every address without a mail server, GitHub's and Microsoft's included.
             Category = "Listed without a known reason",
             Impact = ListImpact.Info,
+            ShowNetworkListing = false,
             Codes = new Dictionary<int, (string, ListImpact, Threat)>
             {
                 [2] = ("Bad reputation confirmed by complaints", ListImpact.Minor, Threat.Spam),
@@ -158,8 +169,9 @@ internal static class Blocklists
         },
         List("South Korean networks", "korea.services.net", "http://korea.services.net/") with
         {
-            Category = "Address range in South Korea (not a sign of abuse)",
+            Category = "The address range belongs to a South Korean network (the list contains good and bad ones)",
             Impact = ListImpact.Info,
+            NetworkAdvice = "No action needed.",
         },
     ];
 

@@ -139,7 +139,7 @@ public sealed class IpReputationTests
 
         outcome.Reputation.ShouldBe(IpReputationRules.Clean);
         outcome.Rule.Severity.ShouldBe(FindingSeverity.Low);
-        outcome.Rule.Note.ShouldBe("Not listed on any of 2 blacklists checked");
+        outcome.Rule.Note.ShouldBe("The address itself is not blacklisted (2 checked); its network is on Spamhaus ZEN");
     }
 
     [Fact]
@@ -174,12 +174,12 @@ public sealed class IpReputationTests
     }
 
     [Theory]
-    [InlineData("SPFBL", "127.0.0.4")] // no mail server: GitHub, Microsoft …
-    [InlineData("SPFBL", "127.0.0.5")]
-    [InlineData("UCEPROTECT Level 2", "127.0.0.2")]
-    [InlineData("UCEPROTECT Level 3", "127.0.0.2")] // whole provider: 8.8.8.8 is on it
-    [InlineData("South Korean networks", "127.0.0.2")]
-    public void NetworkWideListings_AreIgnored(string name, string code)
+    [InlineData("SPFBL", "127.0.0.4", false)] // no mail server: GitHub, Microsoft …
+    [InlineData("SPFBL", "127.0.0.5", false)]
+    [InlineData("UCEPROTECT Level 2", "127.0.0.2", true)]
+    [InlineData("UCEPROTECT Level 3", "127.0.0.2", true)] // whole provider: 8.8.8.8 is on it
+    [InlineData("South Korean networks", "127.0.0.2", true)]
+    public void NetworkWideListings_AreShown_ButNeverCounted(string name, string code, bool shown)
     {
         var list = Named(name);
 
@@ -188,7 +188,9 @@ public sealed class IpReputationTests
         outcome.Reputation.ShouldBe(IpReputationRules.Clean);
         outcome.Score.ShouldBe(100);
         outcome.Evidence.Facets!["threats"].ShouldBe(["None"]);
-        outcome.Evidence.Checks.ShouldNotContain(c => c.Tone == "bad" || c.Tone == "warn");
+        outcome.Evidence.Checks.ShouldNotContain(c => c.Tone == "bad");
+        outcome.Evidence.Checks.Count(c => c.Name == name && c.Status == "Network listed").ShouldBe(shown ? 1 : 0);
+        outcome.Rule.Note!.Contains(name, StringComparison.Ordinal).ShouldBe(shown);
     }
 
     [Theory]

@@ -24,7 +24,8 @@ internal sealed record IpReputationOutcome(string Reputation, int Score, RuleRes
 /// IP Reputation rules. Reputation score = 100 − risk, where risk is the AbuseIPDB score or the worst listing
 /// (botnet / hijacked network 100, Spamhaus SBL / CSS / XBL 70, a community spam list 40), whichever is higher, plus 10
 /// for each further list. Listings that say nothing about the address itself (Spamhaus PBL, UCEPROTECT Level 2 / 3,
-/// South Korean networks, most SPFBL answers) are ignored.
+/// South Korean networks) are shown as network listings and cost nothing; other checkers count them, so hiding them
+/// would look like a miss. Most SPFBL answers say too little to be shown.
 /// Severity: Critical – botnet C&amp;C (Feodo Tracker), Spamhaus DROP, or AbuseIPDB score 75+; High – Spamhaus SBL / CSS
 /// / XBL, AbuseIPDB 25–74 or two or more lists; Medium – one community list or AbuseIPDB 1–24; Low – clean.
 /// <para>
@@ -66,6 +67,10 @@ internal static class IpReputationRules
         var answered = facts.Lists.Count(l => l.Result.Answer != ZoneAnswer.Unavailable) + (facts.Feodo is null ? 0 : 1);
         var bad = hits.Where(h => h.Hit.Impact >= ListImpact.Minor).ToList();
         var badSources = bad.Select(h => h.Source).Distinct(StringComparer.Ordinal).ToList();
+        var networks = facts.Lists
+            .Where(l => l.List.ShowNetworkListing && l.Result.Answer == ZoneAnswer.Listed && l.Result.Hits.All(h => h.Impact == ListImpact.Info))
+            .ToList();
+        var networkNote = networks.Count > 0 ? $"; its network is on {string.Join(", ", networks.Select(n => n.List.Name))}" : string.Empty;
         var abuse = facts.Abuse.Report?.Score ?? 0;
         var threats = bad.Aggregate(abuse > 0 ? Threat.Attack : Threat.None, (all, h) => all | h.Hit.Threat);
         var worst = bad.Count == 0 ? 0 : bad.Max(h => Penalty(h.Hit.Impact));
@@ -80,9 +85,11 @@ internal static class IpReputationRules
         var reports = facts.Abuse.Report?.Reports ?? 0;
         var note = reputation switch
         {
-            Listed => $"Listed on {Number(badSources.Count)} of {Count(answered, "blacklist")}: {string.Join(", ", badSources)}" + (abuse > 0 ? $"; {AbuseIpDbName} score {Number(abuse)}" : string.Empty),
-            Reported => $"Reported for abuse: {AbuseIpDbName} score {Number(abuse)}, {Count(reports, "report")} in 90 days",
-            _ => answered > 0 ? $"Not listed on any of {Count(answered, "blacklist")} checked" : "No abuse reports",
+            Listed => $"Listed on {Number(badSources.Count)} of {Count(answered, "blacklist")}: {string.Join(", ", badSources)}" + (abuse > 0 ? $"; {AbuseIpDbName} score {Number(abuse)}" : string.Empty) + networkNote,
+            Reported => $"Reported for abuse: {AbuseIpDbName} score {Number(abuse)}, {Count(reports, "report")} in 90 days{networkNote}",
+            _ when answered == 0 => "No abuse reports",
+            _ when networks.Count > 0 => $"The address itself is not blacklisted ({Number(answered)} checked){networkNote}",
+            _ => $"Not listed on any of {Count(answered, "blacklist")} checked",
         };
 
         var country = facts.Abuse.Report?.CountryCode is { } code ? GeoHttp.CountryName(code) ?? code : facts.Country;
@@ -93,7 +100,7 @@ internal static class IpReputationRules
             ["ip"] = new(ip, Tone.Neutral),
             ["score"] = new(Number(score), scoreTone),
             ["country"] = new(country ?? "Unknown", Tone.Neutral),
-            ["where"] = new(Where(facts, badSources, abuse), Tone.Neutral),
+            ["where"] = new(Where(facts, badSources, networks, abuse), Tone.Neutral),
         };
         var facets = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal)
         {
@@ -113,7 +120,7 @@ internal static class IpReputationRules
         var cards = new List<EvidenceCard>
         {
             AddressCard(facts, ip, country, scoreTone, score, Math.Max(abuse, worst), abuse > worst, badSources.Count),
-            BlacklistCard(badSources.Count, answered),
+            BlacklistCard(badSources.Count, answered, networks.Count),
         };
         cards.AddRange(facts.Lists
             .Select(l => (l.List, Hits: l.Result.Hits.Where(h => h.Impact >= ListImpact.Minor).ToList()))
@@ -129,6 +136,8 @@ internal static class IpReputationRules
         {
             cards.Add(AbuseCard(facts.Address, report));
         }
+
+        cards.AddRange(networks.Select(n => NetworkCard(facts.Address, n)));
 
         // What was looked for and not found, without naming the sources.
         AddClean(cards, "Spam activity", Threat.Spam, covered, threats, "No spam activity reported");
@@ -159,7 +168,7 @@ internal static class IpReputationRules
     }
 
     /// <summary>Line under the address in the table: where it was detected, and the site it belongs to.</summary>
-    private static string Where(IpReputationFacts facts, List<string> badSources, int abuse)
+    private static string Where(IpReputationFacts facts, List<string> badSources, List<ListCheck> networks, int abuse)
     {
         var parts = new List<string>();
         if (badSources.Count > 0)
@@ -169,6 +178,10 @@ internal static class IpReputationRules
         else if (abuse > 0)
         {
             parts.Add($"Reported on {AbuseIpDbName}");
+        }
+        else if (networks.Count > 0)
+        {
+            parts.Add($"Network listed on {string.Join(", ", networks.Select(n => n.List.Name))}");
         }
 
         if (facts.Hosts is { Count: > 0 } hosts)
@@ -221,10 +234,10 @@ internal static class IpReputationRules
         _ => 0,
     };
 
-    private static EvidenceCard BlacklistCard(int listed, int answered) => answered == 0
+    private static EvidenceCard BlacklistCard(int listed, int answered, int networks) => answered == 0
         ? NotChecked("Blacklist status")
         : listed == 0
-            ? new EvidenceCard("Blacklist status", "Not listed", Tone.Good, [$"Not listed on any of {Count(answered, "blacklist")} checked"], [], "No action needed.")
+            ? new EvidenceCard("Blacklist status", "Not listed", Tone.Good, [networks > 0 ? $"This address itself is not listed ({Count(answered, "blacklist")} checked); its network is listed on {Number(networks)}" : $"Not listed on any of {Count(answered, "blacklist")} checked"], [], "No action needed.")
             : new EvidenceCard(
                 "Blacklist status",
                 "Listed",
@@ -245,6 +258,19 @@ internal static class IpReputationRules
             [.. hits.Select(h => $"Issue: {h.Category}").Distinct(StringComparer.Ordinal), $"Type: {string.Join(", ", ThreatNames(threats))}"],
             query is null ? [] : [$"{query} → {string.Join(", ", hits.Select(h => h.Code))}"],
             $"{Advice(threats)} Then request removal at {list.RemovalUrl}.");
+    }
+
+    /// <summary>A list that contains the address's network, provider or country: shown for completeness, not counted.</summary>
+    private static EvidenceCard NetworkCard(IPAddress address, ListCheck check)
+    {
+        var query = Blocklists.QueryName(address, check.List.DisplayZone);
+        return new EvidenceCard(
+            check.List.Name,
+            "Network listed",
+            Tone.Warn,
+            [.. check.Result.Hits.Select(h => $"Issue: {h.Category}").Distinct(StringComparer.Ordinal), "Type: Network listing, not counted in the score"],
+            query is null ? [] : [$"{query} → {string.Join(", ", check.Result.Hits.Select(h => h.Code))}"],
+            check.List.NetworkAdvice);
     }
 
     private static readonly EvidenceCard FeodoCard = new(
