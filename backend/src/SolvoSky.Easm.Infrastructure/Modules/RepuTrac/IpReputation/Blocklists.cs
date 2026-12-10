@@ -9,10 +9,13 @@ namespace SolvoSky.Easm.Infrastructure.Modules.RepuTrac.IpReputation;
 /// <summary>How much a listing says about an address.</summary>
 internal enum ListImpact
 {
-    /// <summary>Policy only (e.g. Spamhaus PBL: an end-user range that should not send mail directly) – not a bad sign.</summary>
+    /// <summary>
+    /// Says nothing bad about this address: a policy (Spamhaus PBL, an end-user range) or a listing of a whole network,
+    /// provider or country (UCEPROTECT Level 2 / 3, the South Korean list). Shown, but never counted.
+    /// </summary>
     Info,
 
-    /// <summary>A spam list run by volunteers or with automatic listing (SpamCop, PSBL).</summary>
+    /// <summary>A spam list run by volunteers or with automatic listing (SpamCop, Barracuda, DroneBL …).</summary>
     Minor,
 
     /// <summary>A manual or exploit listing on a list most mail servers enforce (Spamhaus SBL, CSS, XBL).</summary>
@@ -43,24 +46,122 @@ internal sealed record BlocklistResult(ZoneAnswer Answer, IReadOnlyList<Blocklis
 
 /// <param name="Zone">The zone queried. For Spamhaus it contains the DQS key and must never be shown or stored.</param>
 /// <param name="DisplayZone">The zone as shown in the evidence (without any key).</param>
-internal sealed record DnsBlocklist(string Name, string Zone, string DisplayZone, bool Spamhaus, string RemovalUrl);
+internal sealed record DnsBlocklist(string Name, string Zone, string DisplayZone, bool Spamhaus, string RemovalUrl)
+{
+    /// <summary>What a listing means, for answers without an entry in <see cref="Codes"/>.</summary>
+    public string Category { get; init; } = "Spam source";
+
+    public ListImpact Impact { get; init; } = ListImpact.Minor;
+
+    /// <summary>Meaning of the last number of the answer (127.0.0.x), for lists whose answers differ.</summary>
+    public IReadOnlyDictionary<int, (string Category, ListImpact Impact)>? Codes { get; init; }
+
+    /// <summary>What to do about a listing that is only information.</summary>
+    public string InfoAdvice { get; init; } = "No action needed for a web server; a mail server here should send through your mail provider.";
+
+    /// <summary>False: the list publishes no test entry (127.0.0.2); its name servers are looked up instead.</summary>
+    public bool HasTestEntry { get; init; } = true;
+}
 
 /// <summary>
 /// DNS blocklists (DNSBL, RFC 5782): the address's octets reversed in front of the list's zone, asked as an A record –
 /// an answer in 127.0.0.0/8 means listed, "does not exist" means not listed. Every zone is checked once per scan with
-/// its test entry 127.0.0.2 (always listed); a list that does not answer that test is skipped for the scan, so a
-/// refused or broken list is never read as "clean". IPv4 only: the lists used here publish no IPv6 data.
+/// its test entries: 127.0.0.2 must be listed, so a refused or broken list is never read as "clean", and 127.0.0.1 must
+/// not be, so a closed list that answers "listed" to everything is never believed. A list that fails is skipped for the
+/// scan. IPv4 only: the lists used here publish no IPv6 data.
+/// <para>
+/// Only lists that answered both tests through the two resolvers the scanner uses, with real data, are here (checked
+/// 2026-12-10). Closed lists (SORBS, NiX Spam, WPBL, inps.de …) and lists that refuse public resolvers (SpamRATS) are
+/// left out on purpose: they would always say "not listed". The full table is in docs/scanning.md.
+/// </para>
 /// </summary>
 internal static class Blocklists
 {
-    /// <summary>Lists checked: two free community lists, and Spamhaus ZEN when a DQS key is configured.</summary>
+    private const string NetworkAdvice = "No action needed: the hosting network or provider is listed, not this address.";
+
+    /// <summary>The free public lists.</summary>
+    private static readonly DnsBlocklist[] Public =
+    [
+        List("SpamCop", "bl.spamcop.net", "https://www.spamcop.net/bl.shtml"),
+        List("PSBL", "psbl.surriel.com", "https://psbl.org/"),
+        List("Barracuda", "b.barracudacentral.org", "https://www.barracudacentral.org/rbl/removal-request"),
+        List("UCEPROTECT Level 1", "dnsbl-1.uceprotect.net", "https://www.uceprotect.net/en/rblcheck.php"),
+        List("UCEPROTECT Level 2", "dnsbl-2.uceprotect.net", "https://www.uceprotect.net/en/rblcheck.php") with
+        {
+            Category = "Network range with many spam sources (not this address)",
+            Impact = ListImpact.Info,
+            InfoAdvice = NetworkAdvice,
+        },
+        List("UCEPROTECT Level 3", "dnsbl-3.uceprotect.net", "https://www.uceprotect.net/en/rblcheck.php") with
+        {
+            Category = "Whole provider (ASN) with many spam sources (not this address)",
+            Impact = ListImpact.Info,
+            InfoAdvice = NetworkAdvice,
+        },
+        List("Backscatterer", "ips.backscatterer.org", "https://www.backscatterer.org/") with
+        {
+            Category = "Mail server sends bounces or sender checks to strangers (backscatter)",
+        },
+        List("DroneBL", "dnsbl.dronebl.org", "https://dronebl.org/lookup") with
+        {
+            Category = "Abused or infected host",
+            Codes = new Dictionary<int, (string, ListImpact)>
+            {
+                [1] = ("Test entry", ListImpact.Info), // DroneBL answers its test entry with 127.0.0.1
+                [2] = ("Sample entry", ListImpact.Info),
+                [3] = ("IRC spam drone", ListImpact.Minor),
+                [6] = ("Worm or spambot", ListImpact.Minor),
+                [7] = ("DDoS drone", ListImpact.Minor),
+                [8] = ("Open SOCKS proxy", ListImpact.Minor),
+                [9] = ("Open HTTP proxy", ListImpact.Minor),
+                [10] = ("Proxy chain", ListImpact.Minor),
+                [11] = ("Web page proxy", ListImpact.Minor),
+                [12] = ("Open DNS resolver", ListImpact.Minor),
+                [13] = ("Password guessing (brute force)", ListImpact.Minor),
+                [14] = ("Open Wingate proxy", ListImpact.Minor),
+                [15] = ("Compromised router or gateway", ListImpact.Minor),
+                [16] = ("Autorooting worm", ListImpact.Minor),
+                [17] = ("Botnet address (detected automatically)", ListImpact.Minor),
+            },
+        },
+        List("SPFBL", "dnsbl.spfbl.net", "https://matrix.spfbl.net/") with
+        {
+            // Only .2 is a bad reputation. .4 is every address without a mail server, GitHub's and Microsoft's included.
+            Category = "Listed without a known reason",
+            Impact = ListImpact.Info,
+            Codes = new Dictionary<int, (string, ListImpact)>
+            {
+                [2] = ("Bad reputation confirmed by complaints", ListImpact.Minor),
+                [3] = ("Suspected or wrongly configured mail server", ListImpact.Info),
+                [4] = ("No mail server found at this address", ListImpact.Info),
+                [5] = ("Network whose abuse contact does not respond", ListImpact.Info),
+            },
+        },
+        List("Mailspike", "z.mailspike.net", "https://mailspike.org/"),
+        List("s5h.net", "all.s5h.net", "http://s5h.net/rbl"),
+        List("Anonmails", "spam.dnsbl.anonmails.de", "https://anonmails.de/dnsbl.php"),
+        List("SINGULARis", "singular.ttk.pte.hu", "http://singular.ttk.pte.hu/en/"),
+        List("Fabel Spamsources", "spamsources.fabel.dk", "https://www.spamsources.fabel.dk/"),
+        List("Digibase Spambot", "spambot.bls.digibase.ca", "https://multirbl.valli.org/detail/spambot.bls.digibase.ca.html"),
+        List("ImproWare Spam", "spamrbl.imp.ch", "http://antispam.imp.ch/") with
+        {
+            Category = "Contacted a spam trap",
+            HasTestEntry = false,
+        },
+        List("South Korean networks", "korea.services.net", "http://korea.services.net/") with
+        {
+            Category = "Address range in South Korea (not a sign of abuse)",
+            Impact = ListImpact.Info,
+            InfoAdvice = "No action needed: this list contains South Korean networks, good and bad.",
+        },
+    ];
+
+    private static DnsBlocklist List(string name, string zone, string removalUrl) => new(name, zone, zone, false, removalUrl);
+
+    /// <summary>Lists checked: the free public lists, and Spamhaus ZEN first when a DQS key is configured.</summary>
     public static IReadOnlyList<DnsBlocklist> For(string? spamhausDqsKey)
     {
-        var lists = new List<DnsBlocklist>
-        {
-            new("SpamCop", "bl.spamcop.net", "bl.spamcop.net", false, "https://www.spamcop.net/bl.shtml"),
-            new("PSBL", "psbl.surriel.com", "psbl.surriel.com", false, "https://psbl.org/"),
-        };
+        var lists = new List<DnsBlocklist>(Public);
         if (ValidDqsKey(spamhausDqsKey) is { } key)
         {
             lists.Insert(0, new DnsBlocklist("Spamhaus ZEN", $"{key}.zen.dq.spamhaus.net", "zen.dq.spamhaus.net", true, "https://check.spamhaus.org/"));
@@ -97,6 +198,23 @@ internal static class Blocklists
     /// <summary>The test entry every list keeps listed (127.0.0.2).</summary>
     public static string TestName(string zone) => "2.0.0.127." + zone;
 
+    /// <summary>The address no list may contain (127.0.0.1, RFC 5782).</summary>
+    public static string ControlName(string zone) => "1.0.0.127." + zone;
+
+    /// <summary>
+    /// Whether a list can be believed: its test entry is listed (or, for a list without one, its name servers answer)
+    /// and the control address is not listed.
+    /// </summary>
+    public static bool IsWorking(DnsBlocklist list, DnsResponse test, DnsResponse control)
+    {
+        ArgumentNullException.ThrowIfNull(list);
+        ArgumentNullException.ThrowIfNull(test);
+        var alive = list.HasTestEntry
+            ? Interpret(list, test).Answer == ZoneAnswer.Listed
+            : test.Outcome == DnsOutcome.NoError && test.Answers.Any(a => a.Type == DnsRecordType.NS);
+        return alive && Interpret(list, control).Answer != ZoneAnswer.Listed;
+    }
+
     /// <summary>Reads a list's answer: listed (with the decoded reasons), not listed, or unavailable.</summary>
     public static BlocklistResult Interpret(DnsBlocklist list, DnsResponse response)
     {
@@ -122,8 +240,9 @@ internal static class Blocklists
         }
 
         // 127.255.255.x: the list refused the query (public resolver, over quota, bad key). Anything outside
-        // 127.0.0.0/8 is a hijacked or wildcard answer. Neither may be read as a listing.
-        if (codes.Any(c => c[0] != 127 || (c[1] == 255 && c[2] == 255)))
+        // 127.0.0.0/8 is a hijacked or wildcard answer. 127.0.0.1 is how some lists refuse a resolver (DroneBL alone
+        // gives it a meaning). None of them may be read as a listing.
+        if (codes.Any(c => c[0] != 127 || (c[1] == 255 && c[2] == 255) || (IsLoopback(c) && list.Codes?.ContainsKey(1) != true)))
         {
             return BlocklistResult.Unavailable;
         }
@@ -135,13 +254,17 @@ internal static class Blocklists
         return new BlocklistResult(ZoneAnswer.Listed, hits);
     }
 
-    /// <summary>Spamhaus return codes (ZEN); other lists answer 127.0.0.2 for "listed".</summary>
+    private static bool IsLoopback(byte[] code) => code is [127, 0, 0, 1];
+
+    /// <summary>Spamhaus return codes (ZEN); other lists by their own codes, or the list's general meaning.</summary>
     private static BlocklistHit Decode(DnsBlocklist list, byte[] code)
     {
         var text = string.Join('.', code.Select(b => b.ToString(CultureInfo.InvariantCulture)));
         if (!list.Spamhaus)
         {
-            return new BlocklistHit("Spam source", ListImpact.Minor, text);
+            return code is [127, 0, 0, _] && list.Codes is { } meanings && meanings.TryGetValue(code[3], out var meaning)
+                ? new BlocklistHit(meaning.Category, meaning.Impact, text)
+                : new BlocklistHit(list.Category, list.Impact, text);
         }
 
         return (code[1], code[2], code[3]) switch

@@ -13,7 +13,8 @@ interface MailCheck {
   recommendation: string
 }
 
-const MAX_CARDS = 8
+/** IP Reputation has one card per source (about 20); more than this is never stored by a scanner. */
+const MAX_CARDS = 40
 const MAX_LINES = 30
 
 /** Reads the cards from the finding evidence; anything unexpected is dropped (all values shown as plain text). */

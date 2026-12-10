@@ -21,7 +21,8 @@ internal sealed record IpReputationOutcome(string Reputation, int Score, RuleRes
 /// <summary>
 /// IP Reputation rules. Reputation score = 100 − risk, where risk is the AbuseIPDB score or the worst listing
 /// (botnet / hijacked network 100, Spamhaus SBL / CSS / XBL 70, a community spam list 40), whichever is higher, plus 10
-/// for each further list; a Spamhaus PBL listing (end-user range) is shown but costs nothing.
+/// for each further list. Listings that say nothing about the address itself (Spamhaus PBL, UCEPROTECT Level 2 / 3,
+/// South Korean networks, most SPFBL answers) are shown but cost nothing.
 /// Severity: Critical – botnet C&amp;C (Feodo Tracker), Spamhaus DROP, or AbuseIPDB score 75+; High – Spamhaus SBL / CSS
 /// / XBL, AbuseIPDB 25–74 or two or more lists; Medium – one community list or AbuseIPDB 1–24; Low – clean.
 /// </summary>
@@ -55,6 +56,7 @@ internal static class IpReputationRules
             hits.Add((FeodoName, new BlocklistHit("Botnet command-and-control server", ListImpact.Critical, "listed")));
         }
 
+        var answered = facts.Lists.Count(l => l.Result.Answer != ZoneAnswer.Unavailable) + (facts.Feodo is null ? 0 : 1);
         var bad = hits.Where(h => h.Hit.Impact >= ListImpact.Minor).ToList();
         var badSources = bad.Select(h => h.Source).Distinct(StringComparer.Ordinal).ToList();
         var abuse = facts.Abuse.Report?.Score ?? 0;
@@ -70,9 +72,11 @@ internal static class IpReputationRules
         var reports = facts.Abuse.Report?.Reports ?? 0;
         var note = reputation switch
         {
-            Listed => $"Listed on {string.Join(", ", badSources)}" + (abuse > 0 ? $"; AbuseIPDB score {Number(abuse)}" : string.Empty),
+            Listed => $"Listed on {Number(badSources.Count)} of {Number(answered)} blocklists: {string.Join(", ", badSources)}" + (abuse > 0 ? $"; AbuseIPDB score {Number(abuse)}" : string.Empty),
             Reported => $"Reported for abuse: AbuseIPDB score {Number(abuse)}, {Count(reports, "report")} in 90 days",
-            _ => hits.Count > 0 ? "Not listed as a bad source (Spamhaus PBL: end-user range)" : "Not listed on any checked blocklist",
+            _ when answered == 0 => "No abuse reports",
+            _ => $"Not listed as a bad source on any of {Count(answered, "blocklist")} checked"
+                + (hits.Count > 0 ? $"; for information: {string.Join(", ", hits.Select(h => h.Source).Distinct(StringComparer.Ordinal))}" : string.Empty),
         };
 
         var country = facts.Abuse.Report?.CountryCode is { } code ? GeoHttp.CountryName(code) ?? code : facts.Country;
@@ -92,8 +96,14 @@ internal static class IpReputationRules
         };
 
         var cards = new List<EvidenceCard> { AbuseCard(facts.Abuse) };
+        if (!facts.Lists.Any(l => l.List.Spamhaus))
+        {
+            cards.Add(SpamhausOffCard);
+        }
+
         cards.AddRange(facts.Lists.Select(l => ListCard(facts.Address, l)));
         cards.Add(FeodoCard(facts.Feodo));
+        cards = [.. cards.OrderBy(c => c.Tone is Tone.Bad or Tone.Warn ? 0 : 1)]; // problems first, otherwise in list order
         return new IpReputationOutcome(reputation, score, new RuleResult(severity, note), new FindingEvidence(note, null, columns, cards, facets));
     }
 
@@ -151,6 +161,14 @@ internal static class IpReputationRules
         return new EvidenceCard(AbuseIpDbName, status, tone, lines, [], recommendation);
     }
 
+    private static readonly EvidenceCard SpamhausOffCard = new(
+        "Spamhaus ZEN",
+        "Not checked",
+        Tone.Neutral,
+        ["No Spamhaus key is set (setting Scanning:SpamhausDqsKey): SBL, CSS, XBL (with CBL) and PBL are not checked."],
+        [],
+        "No action needed for this source.");
+
     private static EvidenceCard ListCard(IPAddress address, ListCheck check)
     {
         var query = Blocklists.QueryName(address, check.List.DisplayZone);
@@ -160,19 +178,19 @@ internal static class IpReputationRules
                 var bad = check.Result.Hits.Any(h => h.Impact >= ListImpact.Minor);
                 return new EvidenceCard(
                     check.List.Name,
-                    bad ? "Listed" : "Policy listing",
+                    bad ? "Listed" : "Information",
                     bad ? Tone.Bad : Tone.Neutral,
                     [.. check.Result.Hits.Select(h => $"{h.Category} ({h.Code})")],
                     query is null ? [] : [$"{query} → {string.Join(", ", check.Result.Hits.Select(h => h.Code))}"],
                     bad
                         ? $"Fix the cause (spam, infection, open relay), then request removal at {check.List.RemovalUrl}."
-                        : "No action needed for a web server; a mail server here should send through your mail provider.");
+                        : check.List.InfoAdvice);
             case ZoneAnswer.NotListed:
-                return new EvidenceCard(check.List.Name, "Not listed", Tone.Good, [$"Not on {check.List.Name}"], query is null ? [] : [$"{query} → not listed"], "No action needed.");
+                return new EvidenceCard(check.List.Name, "Not listed", Tone.Good, [check.List.Spamhaus ? "Not on SBL, CSS, XBL (with CBL) or PBL" : $"Not on {check.List.Name}"], query is null ? [] : [$"{query} → not listed"], "No action needed.");
             default:
                 var why = query is null
                     ? "IPv6 address: this list publishes IPv4 data only."
-                    : "The list did not answer its test query; it was skipped this scan.";
+                    : "The list gave no usable answer; checked again on the next scan.";
                 return new EvidenceCard(check.List.Name, "Not checked", Tone.Neutral, [why], [], "No action needed for this source.");
         }
     }

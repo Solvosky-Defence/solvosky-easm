@@ -78,6 +78,7 @@ function oneReason(code: string): string {
   if (code === 'phishing_list_unavailable')
     return 'Phishing list could not be downloaded (skipped this scan)'
   if (code === 'abuseipdb_off') return 'AbuseIPDB key not set: blocklists only'
+  if (code === 'spamhaus_off') return 'Spamhaus key not set: Spamhaus ZEN not checked'
   if (code === 'abuseipdb_limit')
     return 'AbuseIPDB daily limit reached: blocklists only for the rest'
   if (code.startsWith('whois_') || code.startsWith('rdap_')) return 'Registry did not answer'

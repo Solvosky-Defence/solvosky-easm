@@ -45,6 +45,7 @@ public sealed class IpReputationTests
         // A refusal code or an answer outside 127.0.0.0/8 is never a listing.
         Blocklists.Interpret(Spamhaus, Answer("127.255.255.254")).Answer.ShouldBe(ZoneAnswer.Unavailable);
         Blocklists.Interpret(SpamCop, Answer("192.0.2.10")).Answer.ShouldBe(ZoneAnswer.Unavailable);
+        Blocklists.Interpret(SpamCop, Answer("127.0.0.1")).Answer.ShouldBe(ZoneAnswer.Unavailable);
 
         var spam = Blocklists.Interpret(SpamCop, Answer("127.0.0.2"));
         spam.Answer.ShouldBe(ZoneAnswer.Listed);
@@ -136,7 +137,83 @@ public sealed class IpReputationTests
 
         outcome.Reputation.ShouldBe(IpReputationRules.Clean);
         outcome.Rule.Severity.ShouldBe(FindingSeverity.Low);
-        outcome.Rule.Note!.ShouldContain("PBL");
+        outcome.Rule.Note!.ShouldContain("for information: Spamhaus ZEN");
+    }
+
+    [Fact]
+    public void PublicLists_AreTheWorkingOnes()
+    {
+        var zones = Blocklists.For(null).Select(l => l.Zone).ToList();
+
+        zones.Count.ShouldBe(17);
+        zones.ShouldBeUnique();
+        zones.ShouldContain("b.barracudacentral.org");
+        zones.ShouldContain("dnsbl.dronebl.org");
+        // Closed, or refusing public resolvers: they would always look "not listed".
+        zones.ShouldNotContain(z => z.EndsWith("sorbs.net", StringComparison.Ordinal) || z.EndsWith("spamrats.com", StringComparison.Ordinal));
+        Blocklists.For("abcdefghijklmnopqrstuvwxyz").Count.ShouldBe(18);
+    }
+
+    [Fact]
+    public void OnlyAListThatPassesItsTests_IsBelieved()
+    {
+        Blocklists.IsWorking(SpamCop, Answer("127.0.0.2"), NotFound).ShouldBeTrue();
+        Blocklists.IsWorking(SpamCop, NotFound, NotFound).ShouldBeFalse(); // closed: never lists anything
+        Blocklists.IsWorking(SpamCop, Answer("127.0.0.2"), Answer("127.0.0.2")).ShouldBeFalse(); // lists everything
+        Blocklists.IsWorking(SpamCop, Answer("208.98.43.98"), Answer("208.98.40.35")).ShouldBeFalse(); // parked domain
+        Blocklists.IsWorking(SpamCop, Answer("127.0.0.1"), NotFound).ShouldBeFalse(); // refuses the resolver
+        Blocklists.IsWorking(SpamCop, DnsResponse.Failed, DnsResponse.Failed).ShouldBeFalse();
+
+        // DroneBL's test entry answers 127.0.0.1; ImproWare has none, so its name servers must answer.
+        Blocklists.IsWorking(Named("DroneBL"), Answer("127.0.0.1"), NotFound).ShouldBeTrue();
+        var nameServers = new DnsResponse(DnsOutcome.NoError, [new DnsAnswer("spamrbl.imp.ch", DnsRecordType.NS, "rblns.imp.ch")]);
+        Blocklists.IsWorking(Named("ImproWare Spam"), nameServers, NotFound).ShouldBeTrue();
+        Blocklists.IsWorking(Named("ImproWare Spam"), NotFound, NotFound).ShouldBeFalse();
+    }
+
+    [Theory]
+    [InlineData("SPFBL", "127.0.0.4")] // no mail server: GitHub, Microsoft …
+    [InlineData("SPFBL", "127.0.0.5")]
+    [InlineData("UCEPROTECT Level 2", "127.0.0.2")]
+    [InlineData("UCEPROTECT Level 3", "127.0.0.2")] // whole provider: 8.8.8.8 is on it
+    [InlineData("South Korean networks", "127.0.0.2")]
+    public void NetworkWideListings_AreShown_ButNotCounted(string name, string code)
+    {
+        var list = Named(name);
+
+        var outcome = Evaluate(Abuse(0), [new ListCheck(list, Blocklists.Interpret(list, Answer(code)))], feodo: false)!;
+
+        outcome.Reputation.ShouldBe(IpReputationRules.Clean);
+        outcome.Score.ShouldBe(100);
+        outcome.Evidence.Facets!["lists"].ShouldBe(["None"]);
+        outcome.Evidence.Checks.Single(c => c.Name == name).Status.ShouldBe("Information");
+    }
+
+    [Theory]
+    [InlineData("SPFBL", "127.0.0.2", "Bad reputation confirmed by complaints")]
+    [InlineData("DroneBL", "127.0.0.13", "Password guessing (brute force)")]
+    [InlineData("Barracuda", "127.0.0.2", "Spam source")]
+    [InlineData("SINGULARis", "127.0.0.3", "Spam source")]
+    [InlineData("ImproWare Spam", "127.0.0.8", "Contacted a spam trap")]
+    public void Listings_OfTheAddressItself_Count(string name, string code, string category)
+    {
+        var list = Named(name);
+        var result = Blocklists.Interpret(list, Answer(code));
+        result.Hits.Single().Category.ShouldBe(category);
+
+        var outcome = Evaluate(Abuse(0), [Check(Psbl, ZoneAnswer.NotListed), new ListCheck(list, result)], feodo: false)!;
+
+        outcome.Reputation.ShouldBe(IpReputationRules.Listed);
+        outcome.Rule.Severity.ShouldBe(FindingSeverity.Medium);
+        outcome.Rule.Note.ShouldBe($"Listed on 1 of 3 blocklists: {name}");
+        outcome.Evidence.Checks[0].Name.ShouldBe(name); // problems first
+    }
+
+    [Fact]
+    public void WithoutASpamhausKey_TheDetailsSaySo()
+    {
+        Evaluate(Abuse(0), [Check(Psbl, ZoneAnswer.NotListed)], feodo: false)!
+            .Evidence.Checks.Single(c => c.Name == "Spamhaus ZEN").Status.ShouldBe("Not checked");
     }
 
     [Fact]
@@ -153,6 +230,10 @@ public sealed class IpReputationTests
         ScanModules.ReferencePrefix(ScanModules.IpReputation).ShouldBe("RT-IP");
         ScanModules.IdentifierTypes[ScanModules.RepuTrac].ShouldContain(ScanModules.IpAddressType);
     }
+
+    private static readonly DnsResponse NotFound = new(DnsOutcome.NxDomain, []);
+
+    private static DnsBlocklist Named(string name) => Blocklists.For(null).Single(l => l.Name == name);
 
     private static IpReputationOutcome? Evaluate(AbuseLookup abuse, ListCheck[] lists, bool? feodo) =>
         IpReputationRules.Evaluate(new IpReputationFacts(IPAddress.Parse("203.0.113.7"), abuse, lists, feodo, null));
