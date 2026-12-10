@@ -125,7 +125,7 @@ public sealed class IpReputationTests
         twoLists.Rule.Severity.ShouldBe(FindingSeverity.High);
         twoLists.Score.ShouldBe(50); // 40 for the worst list + 10 for the second
         twoLists.Evidence.Facets!["threats"].ShouldBe(["Spam"]);
-        twoLists.Sources.ShouldBe(["SpamCop", "PSBL"], ignoreOrder: true); // for the scan log
+        twoLists.Rule.Note.ShouldBe("Listed on 2 of 3 blacklists: SpamCop, PSBL");
 
         var botnet = Evaluate(Abuse(0), [], feodo: true)!;
         botnet.Rule.Severity.ShouldBe(FindingSeverity.Critical);
@@ -192,13 +192,13 @@ public sealed class IpReputationTests
     }
 
     [Theory]
-    [InlineData("SPFBL", "127.0.0.2", "Bad reputation confirmed by complaints", "Spam activity", "Spam")]
-    [InlineData("Barracuda", "127.0.0.2", "Source of spam or unwanted traffic", "Spam activity", "Spam")]
-    [InlineData("SINGULARis", "127.0.0.3", "Source of spam or unwanted traffic", "Spam activity", "Spam")]
-    [InlineData("ImproWare Spam", "127.0.0.8", "Contacted a spam trap", "Spam activity", "Spam")]
-    [InlineData("DroneBL", "127.0.0.13", "Password guessing (brute force)", "Attacks and abuse reports", "Attacks")]
-    [InlineData("DroneBL", "127.0.0.6", "Worm or spambot", "Malware and botnet", "Malware")]
-    public void Listings_OfTheAddressItself_Count(string name, string code, string category, string check, string threat)
+    [InlineData("SPFBL", "127.0.0.2", "Bad reputation confirmed by complaints", "Spam")]
+    [InlineData("Barracuda", "127.0.0.2", "Source of spam or unwanted traffic", "Spam")]
+    [InlineData("SINGULARis", "127.0.0.3", "Source of spam or unwanted traffic", "Spam")]
+    [InlineData("ImproWare Spam", "127.0.0.8", "Contacted a spam trap", "Spam")]
+    [InlineData("DroneBL", "127.0.0.13", "Password guessing (brute force)", "Attacks")]
+    [InlineData("DroneBL", "127.0.0.6", "Worm or spambot", "Malware")]
+    public void Listings_OfTheAddressItself_Count(string name, string code, string issue, string threat)
     {
         var list = Named(name);
 
@@ -206,25 +206,29 @@ public sealed class IpReputationTests
 
         outcome.Reputation.ShouldBe(IpReputationRules.Listed);
         outcome.Rule.Severity.ShouldBe(FindingSeverity.Medium);
-        outcome.Rule.Note.ShouldBe("Listed on 1 of 3 blacklists");
+        outcome.Rule.Note.ShouldBe($"Listed on 1 of 3 blacklists: {name}");
         outcome.Evidence.Facets!["threats"].ShouldBe([threat]);
-        outcome.Evidence.Checks.Single(c => c.Name == check).Lines.ShouldContain(category);
+
+        // Where it was detected, the issue, the proof and where to ask for removal.
+        var detection = outcome.Evidence.Checks[1];
+        detection.Name.ShouldBe(name);
+        detection.Status.ShouldBe("Listed");
+        detection.Lines.ShouldBe([$"Issue: {issue}", $"Type: {threat}"]);
+        detection.Records.ShouldBe([$"7.113.0.203.{list.Zone} → {code}"]);
+        detection.Recommendation.ShouldContain(list.RemovalUrl);
     }
 
     [Fact]
-    public void TheResult_NeverNamesASource()
+    public void OnlyDetectingSources_AreNamed()
     {
-        var lists = Blocklists.For("abcdefghijklmnopqrstuvwxyz");
-        var checks = lists.Select(l => new ListCheck(l, Blocklists.Interpret(l, Answer("127.0.0.2")))).ToArray();
+        const string key = "abcdefghijklmnopqrstuvwxyz";
+        var clean = Evaluate(Abuse(0), [.. Blocklists.For(key).Select(l => Check(l, ZoneAnswer.NotListed))], feodo: false)!;
+        clean.Evidence.Checks.Select(c => c.Name).ShouldBe(["Blacklist status", "Spam activity", "Attacks and abuse reports", "Malware and botnet"]);
+        clean.Evidence.Checks.ShouldAllBe(c => c.Tone == "good" && c.Records.Count == 0);
 
-        var outcome = Evaluate(Abuse(90), checks, feodo: true)!;
-        var stored = System.Text.Json.JsonSerializer.Serialize(outcome.Evidence) + outcome.Rule.Note;
-
-        outcome.Evidence.Checks.Select(c => c.Name).ShouldBe(["Blacklist status", "Spam activity", "Attacks and abuse reports", "Malware and botnet"]);
-        foreach (var secret in lists.SelectMany(l => new[] { l.Name, l.DisplayZone }).Concat(["AbuseIPDB", "Feodo", "Spamhaus", "http"]))
-        {
-            stored.ShouldNotContain(secret);
-        }
+        var listed = Evaluate(Abuse(64), [Check(Psbl, ZoneAnswer.NotListed), Listed(SpamCop), Listed(Spamhaus)], feodo: true)!;
+        listed.Evidence.Checks.Select(c => c.Name).ShouldBe(["Blacklist status", "abuse.ch Feodo Tracker", "Spamhaus ZEN", "SpamCop", "AbuseIPDB"]);
+        System.Text.Json.JsonSerializer.Serialize(listed.Evidence).ShouldNotContain(key); // the DQS key stays secret
     }
 
     [Fact]

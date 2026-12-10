@@ -13,7 +13,7 @@ public static class IpReputationColumns
 
     /// <summary>
     /// Summary groups behind its KPI cards and charts: reputation (Clean / Reported / Listed), threats (Spam,
-    /// Attacks, Malware; "None" when clean) and country. The names of the sources are never shown.
+    /// Attacks, Malware; "None" when clean) and country. Sources are named only in the details of a detection.
     /// </summary>
     public static readonly IReadOnlySet<string> Groups = new HashSet<string>(StringComparer.Ordinal) { "reputation", "threats", "country" };
 

@@ -156,7 +156,6 @@ internal sealed partial class IpReputationScanner(
                 if (outcome.Reputation == IpReputationRules.Listed)
                 {
                     listed++;
-                    LogListed(logger, run.Job.Id, ip, string.Join(", ", outcome.Sources));
                 }
 
                 var asset = await AddressAssets.GetOrAddAsync(db, run.Job.OrganizationId, ip, target.IdentifierId, clock.UtcNow, cancellationToken).ConfigureAwait(false);
@@ -274,10 +273,6 @@ internal sealed partial class IpReputationScanner(
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Scan {ScanId}: IP Reputation {Domain} – {Addresses} addresses checked, {Listed} listed, {Edge} CDN addresses skipped, {NotChecked} not checked")]
     private static partial void LogChecked(ILogger logger, Guid scanId, string domain, int addresses, int listed, int edge, int notChecked);
-
-    /// <summary>The only place that names the lists an address is on (the results do not).</summary>
-    [LoggerMessage(Level = LogLevel.Information, Message = "Scan {ScanId}: {Ip} is listed on {Lists}")]
-    private static partial void LogListed(ILogger logger, Guid scanId, string ip, string lists);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Scan {ScanId}: blocklist {List} failed its test or stopped answering; skipped this scan")]
     private static partial void LogListDown(ILogger logger, Guid scanId, string list);

@@ -519,8 +519,8 @@ export const moduleViews: Record<string, ModuleViewSpec> = {
   },
 
   // ───────────────────────────── RepuTrac ─────────────────────────────
-  // IP Reputation: one row per public IP of the organisation; score 100 = clean. Results never name the
-  // sources that were checked.
+  // IP Reputation: one row per public IP of the organisation; score 100 = clean. The details name a
+  // source only where it detected something.
   'reputrac/ip-reputation': {
     idPrefix: 'RT-IP',
     kpis: [

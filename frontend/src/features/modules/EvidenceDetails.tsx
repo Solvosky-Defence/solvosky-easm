@@ -13,7 +13,8 @@ interface MailCheck {
   recommendation: string
 }
 
-const MAX_CARDS = 8
+/** An address on many blacklists has one card per detection. */
+const MAX_CARDS = 30
 const MAX_LINES = 30
 
 /** Reads the cards from the finding evidence; anything unexpected is dropped (all values shown as plain text). */
@@ -153,7 +154,7 @@ const TABLE_HEADERS = ['Check', 'Result', 'What was found', 'Evidence', 'Recomme
 
 /**
  * The same evidence as a table: one row per check, columns as in the results table above it. The Evidence column is
- * left out when no check has any (IP Reputation shows results only).
+ * left out when no check has any (a clean IP Reputation result).
  */
 function EvidenceTable({
   checks,

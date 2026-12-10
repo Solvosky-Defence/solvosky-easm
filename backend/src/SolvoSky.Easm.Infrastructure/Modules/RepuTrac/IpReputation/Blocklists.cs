@@ -25,7 +25,7 @@ internal enum ListImpact
     Critical,
 }
 
-/// <summary>The kinds of bad activity the results show (never the name of the source).</summary>
+/// <summary>The kinds of bad activity a listing can mean.</summary>
 [Flags]
 internal enum Threat
 {
@@ -45,7 +45,7 @@ internal enum ZoneAnswer
 }
 
 /// <summary>One reason a list gives for an address (decoded from its 127.0.0.x answer).</summary>
-/// <param name="Category">Plain words, shown to the customer: never the name of a list.</param>
+/// <param name="Category">The issue in plain words, shown to the customer.</param>
 internal sealed record BlocklistHit(string Category, ListImpact Impact, string Code, Threat Threat = Threat.Spam);
 
 /// <summary>The answer of one list for one address.</summary>

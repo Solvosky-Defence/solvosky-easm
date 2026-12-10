@@ -16,8 +16,7 @@ internal sealed record ListCheck(DnsBlocklist List, BlocklistResult Result);
 /// <param name="Country">Country name for the table when AbuseIPDB gives none (from the IP location data).</param>
 internal sealed record IpReputationFacts(IPAddress Address, AbuseLookup Abuse, IReadOnlyList<ListCheck> Lists, bool? Feodo, string? Country);
 
-/// <param name="Sources">The lists the address is on, for the scan log only (never stored or shown).</param>
-internal sealed record IpReputationOutcome(string Reputation, int Score, RuleResult Rule, FindingEvidence Evidence, IReadOnlyList<string> Sources);
+internal sealed record IpReputationOutcome(string Reputation, int Score, RuleResult Rule, FindingEvidence Evidence);
 
 /// <summary>
 /// IP Reputation rules. Reputation score = 100 − risk, where risk is the AbuseIPDB score or the worst listing
@@ -27,8 +26,8 @@ internal sealed record IpReputationOutcome(string Reputation, int Score, RuleRes
 /// Severity: Critical – botnet C&amp;C (Feodo Tracker), Spamhaus DROP, or AbuseIPDB score 75+; High – Spamhaus SBL / CSS
 /// / XBL, AbuseIPDB 25–74 or two or more lists; Medium – one community list or AbuseIPDB 1–24; Low – clean.
 /// <para>
-/// The stored result never names a source, a query or a removal page: customers see what was found (blacklist status,
-/// spam, attacks, malware), not where it was looked up. The scanner logs the names for the operator.
+/// A source is named only where it detected something: then the result shows where, what the issue is, the proof and how
+/// to fix it. Sources without a detection are never named, only counted ("not listed on any of N").
 /// </para>
 /// </summary>
 internal static class IpReputationRules
@@ -37,7 +36,8 @@ internal static class IpReputationRules
     public const string Reported = "Reported";
     public const string Listed = "Listed";
 
-    private const string FeodoSource = "Feodo Tracker";
+    public const string AbuseIpDbName = "AbuseIPDB";
+    public const string FeodoName = "abuse.ch Feodo Tracker";
 
     /// <summary>The outcome, or null when no source could be checked (the last result is then kept).</summary>
     public static IpReputationOutcome? Evaluate(IpReputationFacts facts)
@@ -57,13 +57,14 @@ internal static class IpReputationRules
             .ToList();
         if (facts.Feodo == true)
         {
-            hits.Add((FeodoSource, new BlocklistHit("Botnet command-and-control server", ListImpact.Critical, "listed", Threat.Malware)));
+            hits.Add((FeodoName, new BlocklistHit("Botnet command-and-control server", ListImpact.Critical, "listed", Threat.Malware)));
         }
 
         var answered = facts.Lists.Count(l => l.Result.Answer != ZoneAnswer.Unavailable) + (facts.Feodo is null ? 0 : 1);
         var bad = hits.Where(h => h.Hit.Impact >= ListImpact.Minor).ToList();
         var badSources = bad.Select(h => h.Source).Distinct(StringComparer.Ordinal).ToList();
         var abuse = facts.Abuse.Report?.Score ?? 0;
+        var threats = bad.Aggregate(abuse > 0 ? Threat.Attack : Threat.None, (all, h) => all | h.Hit.Threat);
         var worst = bad.Count == 0 ? 0 : bad.Max(h => Penalty(h.Hit.Impact));
         var risk = Math.Min(100, Math.Max(abuse, worst) + (10 * Math.Max(0, badSources.Count - 1)));
         var score = 100 - risk;
@@ -76,8 +77,8 @@ internal static class IpReputationRules
         var reports = facts.Abuse.Report?.Reports ?? 0;
         var note = reputation switch
         {
-            Listed => $"Listed on {Number(badSources.Count)} of {Count(answered, "blacklist")}" + (abuse > 0 ? $"; abuse score {Number(abuse)} of 100" : string.Empty),
-            Reported => $"Reported for abuse: score {Number(abuse)} of 100, {Count(reports, "report")} in 90 days",
+            Listed => $"Listed on {Number(badSources.Count)} of {Count(answered, "blacklist")}: {string.Join(", ", badSources)}" + (abuse > 0 ? $"; {AbuseIpDbName} score {Number(abuse)}" : string.Empty),
+            Reported => $"Reported for abuse: {AbuseIpDbName} score {Number(abuse)}, {Count(reports, "report")} in 90 days",
             _ => answered > 0 ? $"Not listed on any of {Count(answered, "blacklist")} checked" : "No abuse reports",
         };
 
@@ -93,7 +94,7 @@ internal static class IpReputationRules
         var facets = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal)
         {
             ["reputation"] = [reputation],
-            ["threats"] = Threats(bad.Select(h => h.Hit.Threat), abuse),
+            ["threats"] = ThreatNames(threats),
             ["country"] = [country ?? "Unknown"],
         };
 
@@ -105,20 +106,31 @@ internal static class IpReputationRules
             covered |= Threat.Attack;
         }
 
-        var found = bad.Select(h => h.Hit).ToList();
-        EvidenceCard[] cards =
-        [
-            BlacklistCard(badSources.Count, answered),
-            ThreatCard("Spam activity", Threat.Spam, covered, found, "No spam activity reported", "Find what sends spam from this server (a hacked mailbox or website, an open relay) and stop it."),
-            AttackCard(facts.Abuse.Report, covered, found),
-            ThreatCard("Malware and botnet", Threat.Malware, covered, found, "Not known as infected or as part of a botnet", "Isolate the server, scan it for malware, then clean or rebuild it."),
-        ];
-        return new IpReputationOutcome(reputation, score, new RuleResult(severity, note), new FindingEvidence(note, null, columns, cards, facets), badSources);
+        var cards = new List<EvidenceCard> { BlacklistCard(badSources.Count, answered) };
+        cards.AddRange(facts.Lists
+            .Select(l => (l.List, Hits: l.Result.Hits.Where(h => h.Impact >= ListImpact.Minor).ToList()))
+            .Where(l => l.Hits.Count > 0)
+            .OrderByDescending(l => l.Hits.Max(h => h.Impact))
+            .Select(l => ListingCard(facts.Address, l.List, l.Hits)));
+        if (facts.Feodo == true)
+        {
+            cards.Insert(1, FeodoCard); // the worst detection first
+        }
+
+        if (facts.Abuse.Report is { Score: > 0 } report)
+        {
+            cards.Add(AbuseCard(facts.Address, report));
+        }
+
+        // What was looked for and not found, without naming the sources.
+        AddClean(cards, "Spam activity", Threat.Spam, covered, threats, "No spam activity reported");
+        AddClean(cards, "Attacks and abuse reports", Threat.Attack, covered, threats, "No attacks or abuse confirmed");
+        AddClean(cards, "Malware and botnet", Threat.Malware, covered, threats, "Not known as infected or as part of a botnet");
+        return new IpReputationOutcome(reputation, score, new RuleResult(severity, note), new FindingEvidence(note, null, columns, cards, facets));
     }
 
-    private static List<string> Threats(IEnumerable<Threat> listed, int abuse)
+    private static List<string> ThreatNames(Threat all)
     {
-        var all = listed.Aggregate(abuse > 0 ? Threat.Attack : Threat.None, (a, t) => a | t);
         var names = new List<string>();
         if (all.HasFlag(Threat.Spam))
         {
@@ -156,57 +168,80 @@ internal static class IpReputationRules
                 Tone.Bad,
                 [$"Listed on {Number(listed)} of {Count(answered, "blacklist")} checked"],
                 [],
-                "Fix the causes below. Many listings end on their own once the activity stops; the next scan checks again.");
+                "Fix the issues below first, then request removal from each blacklist. The next scan checks again.");
 
-    private static EvidenceCard ThreatCard(string name, Threat threat, Threat covered, List<BlocklistHit> found, string clean, string advice)
+    /// <summary>One blacklist the address is on: where, the issue, the answer as proof and how to get off it.</summary>
+    private static EvidenceCard ListingCard(IPAddress address, DnsBlocklist list, List<BlocklistHit> hits)
     {
-        var lines = Reasons(found, threat);
-        return lines.Count > 0 ? new EvidenceCard(name, "Detected", Tone.Bad, lines, [], advice)
-            : covered.HasFlag(threat) ? new EvidenceCard(name, "Clean", Tone.Good, [clean], [], "No action needed.")
-            : NotChecked(name);
+        var threats = hits.Aggregate(Threat.None, (all, h) => all | h.Threat);
+        var query = Blocklists.QueryName(address, list.DisplayZone);
+        return new EvidenceCard(
+            list.Name,
+            "Listed",
+            Tone.Bad,
+            [.. hits.Select(h => $"Issue: {h.Category}").Distinct(StringComparer.Ordinal), $"Type: {string.Join(", ", ThreatNames(threats))}"],
+            query is null ? [] : [$"{query} → {string.Join(", ", hits.Select(h => h.Code))}"],
+            $"{Advice(threats)} Then request removal at {list.RemovalUrl}.");
     }
 
-    /// <summary>Attacks: the blacklist reasons together with the abuse reports of the last 90 days.</summary>
-    private static EvidenceCard AttackCard(AbuseReport? report, Threat covered, List<BlocklistHit> found)
+    private static readonly EvidenceCard FeodoCard = new(
+        FeodoName,
+        "Listed",
+        Tone.Bad,
+        ["Issue: Botnet command-and-control server seen in the last 30 days", "Type: Malware"],
+        [FeodoTrackerList.Url],
+        $"{Advice(Threat.Malware)} Then ask abuse.ch for removal.");
+
+    private static EvidenceCard AbuseCard(IPAddress address, AbuseReport report)
     {
-        const string name = "Attacks and abuse reports";
-        var lines = Reasons(found, Threat.Attack);
-        var listed = lines.Count > 0;
-        var score = report?.Score ?? 0;
-        if (report is not null && (score > 0 || report.Reports > 0))
+        var lines = new List<string>
         {
-            lines.Add($"Abuse score {Number(score)} of 100");
-            lines.Add($"{Count(report.Reports, "report")} from {Count(report.Reporters, "reporter")} in the last 90 days");
-            if (report.LastReportedAt is { } last)
-            {
-                lines.Add($"Last reported {last.ToOffset(IstCalendar.Offset).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}");
-            }
+            $"Issue: Reported for abuse, score {Number(report.Score)} of 100",
+            "Type: Attacks",
+            $"{Count(report.Reports, "report")} from {Count(report.Reporters, "reporter")} in the last 90 days",
+        };
+        if (report.LastReportedAt is { } last)
+        {
+            lines.Add($"Last reported {last.ToOffset(IstCalendar.Offset).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}");
         }
 
-        if (listed || score > 0)
+        if (report.UsageType is { } usage)
         {
-            return new EvidenceCard(
-                name,
-                listed ? "Detected" : "Reported",
-                listed || score >= 25 ? Tone.Bad : Tone.Warn,
-                lines,
-                [],
-                "Find what on this server attacks others (a compromised service, an open proxy, malware) and fix it; reports lose weight over 90 days.");
+            lines.Add($"Usage type: {usage}");
         }
 
-        if (!covered.HasFlag(Threat.Attack))
+        if (report.Isp is { } isp)
         {
-            return NotChecked(name);
+            lines.Add($"ISP: {isp}");
         }
 
-        return new EvidenceCard(name, "Clean", Tone.Good, lines.Count > 0 ? lines : ["No attacks or abuse reported"], [], "No action needed.");
+        return new EvidenceCard(
+            AbuseIpDbName,
+            "Reported",
+            report.Score >= 25 ? Tone.Bad : Tone.Warn,
+            lines,
+            [$"https://www.abuseipdb.com/check/{address}"],
+            $"{Advice(Threat.Attack)} Reports lose weight over 90 days.");
+    }
+
+    private static string Advice(Threat threats) =>
+        threats.HasFlag(Threat.Malware) ? "Isolate the server, scan it for malware, then clean or rebuild it."
+        : threats.HasFlag(Threat.Attack) ? "Find what on this server attacks others (a compromised service, an open proxy, malware) and fix it."
+        : "Find what sends spam from this server (a hacked mailbox or website, an open relay) and stop it.";
+
+    /// <summary>Adds the row of a threat that was not detected: clean, or not checked when no source could tell.</summary>
+    private static void AddClean(List<EvidenceCard> cards, string name, Threat threat, Threat covered, Threat detected, string clean)
+    {
+        if (!detected.HasFlag(threat))
+        {
+            cards.Add(covered.HasFlag(threat)
+                ? new EvidenceCard(name, "Clean", Tone.Good, [clean], [], "No action needed.")
+                : NotChecked(name));
+        }
     }
 
     private static EvidenceCard NotChecked(string name) =>
         new(name, "Not checked", Tone.Neutral, ["Could not be checked in this scan; checked again on the next one."], [], "No action needed.");
-
-    private static List<string> Reasons(List<BlocklistHit> found, Threat threat) =>
-        [.. found.Where(h => h.Threat == threat).Select(h => h.Category).Distinct(StringComparer.Ordinal)];
 
     private static string Number(int value) => value.ToString(CultureInfo.InvariantCulture);
 
