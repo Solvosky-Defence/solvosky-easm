@@ -69,6 +69,8 @@
     -->
     <!-- GHSA-846f-f764-76mx (DoS in SignedCms.CheckSignature), via Microsoft.EntityFrameworkCore.Design. Patched: 10.0.13 (kept in line with the other 10.0.15 packages) -->
     <PackageVersion Include="System.Security.Cryptography.Pkcs" Version="10.0.15" />
+    <!-- GHSA-jhxf-6qff-p2jg / CVE-2026-128145 (denial of service), via Microsoft.AspNetCore.Authentication.JwtBearer (Microsoft.IdentityModel.Tokens). Patched: 10.0.16 -->
+    <PackageVersion Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
     <!-- GHSA-mggc-4xg6-vcxf, GHSA-q939-rpr3-3284 (SCP command injection / path traversal), via Testcontainers. Patched: 2026.0.0 -->
     <PackageVersion Include="SSH.NET" Version="2026.0.0" />
   </ItemGroup>
