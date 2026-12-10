@@ -81,6 +81,19 @@ function oneReason(code: string): string {
   if (code === 'spamhaus_off') return 'Spamhaus key not set: Spamhaus ZEN not checked'
   if (code === 'abuseipdb_limit')
     return 'AbuseIPDB daily limit reached: blocklists only for the rest'
+  if (code === 'no_software_seen')
+    return 'No known server software seen yet: run InfraSight and SurfaceWatch first'
+  if (code.startsWith('versions_hidden_')) {
+    return `${counted(code, 'versions_hidden_', 'software product')} without an exact version (cannot be checked)`
+  }
+  if (code.startsWith('cve_data_unavailable_')) {
+    return `CVE data of ${counted(code, 'cve_data_unavailable_', 'software product')} could not be read; earlier results kept`
+  }
+  if (code.startsWith('cves_capped_')) {
+    return `${counted(code, 'cves_capped_', 'less dangerous CVE')} not listed (100 per software and server)`
+  }
+  if (code === 'cisa_kev_unavailable')
+    return 'CISA list of exploited vulnerabilities could not be read (NVD data used)'
   if (code.startsWith('whois_') || code.startsWith('rdap_')) return 'Registry did not answer'
   return code.replaceAll('_', ' ')
 }

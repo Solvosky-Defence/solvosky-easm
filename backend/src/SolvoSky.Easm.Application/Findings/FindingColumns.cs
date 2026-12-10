@@ -6,6 +6,7 @@ using SolvoSky.Easm.Application.Modules.InfraSight;
 using SolvoSky.Easm.Application.Modules.MailShield;
 using SolvoSky.Easm.Application.Modules.RepuTrac;
 using SolvoSky.Easm.Application.Modules.SurfaceWatch;
+using SolvoSky.Easm.Application.Modules.VulnIntel;
 using SolvoSky.Easm.Application.Scanning;
 using SolvoSky.Easm.Domain.Results;
 
@@ -97,6 +98,10 @@ public static class FindingColumns
 
             case ScanModules.DomainReputation:
                 DomainReputationColumns.Fill(data, row);
+                break;
+
+            case ScanModules.Vulnerabilities:
+                VulnerabilitiesColumns.Fill(data, row);
                 break;
 
             default:

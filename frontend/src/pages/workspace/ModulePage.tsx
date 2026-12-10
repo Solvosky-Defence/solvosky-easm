@@ -17,6 +17,7 @@ import { FindingDrawer } from '../../features/modules/FindingDrawer'
 import { FindingEvidence, FindingHistorySection } from '../../features/modules/FindingEvidence'
 import { IpTrackingDetails } from '../../features/modules/IpTrackingDetails'
 import { OpenPortDetails } from '../../features/modules/OpenPortDetails'
+import { VulnerabilityDetails } from '../../features/modules/VulnerabilityDetails'
 import {
   sortableKeysFor,
   downloadFindingsCsv,
@@ -147,6 +148,7 @@ function ModuleView({
   const viewKey = subKey ? `${moduleKey}/${subKey}` : ''
   const ipTracking = viewKey === IP_TRACKING
   const openPorts = viewKey === OPEN_PORTS
+  const vulnerabilities = viewKey === VULNERABILITIES
   const evidenceSource = PLAIN_ROWS.has(viewKey)
     ? undefined
     : (EVIDENCE_VIEWS[viewKey] ?? EVIDENCE_SOURCES[moduleKey])
@@ -358,18 +360,23 @@ function ModuleView({
               openPorts
                 ? (row) =>
                     row.findingId ? <OpenPortDetails findingId={String(row.findingId)} /> : null
-                : evidenceSource
+                : vulnerabilities
                   ? (row) =>
-                      !row.findingId ? null : ipTracking ? (
-                        <IpTrackingDetails findingId={String(row.findingId)} />
-                      ) : (
-                        <EvidenceDetails
-                          findingId={String(row.findingId)}
-                          source={evidenceSource}
-                          layout={EVIDENCE_VIEWS[viewKey] ? 'table' : 'cards'}
-                        />
-                      )
-                  : undefined
+                      row.findingId ? (
+                        <VulnerabilityDetails findingId={String(row.findingId)} />
+                      ) : null
+                  : evidenceSource
+                    ? (row) =>
+                        !row.findingId ? null : ipTracking ? (
+                          <IpTrackingDetails findingId={String(row.findingId)} />
+                        ) : (
+                          <EvidenceDetails
+                            findingId={String(row.findingId)}
+                            source={evidenceSource}
+                            layout={EVIDENCE_VIEWS[viewKey] ? 'table' : 'cards'}
+                          />
+                        )
+                    : undefined
             }
             emptyTitle="No results yet – they appear after the first scan of your verified identifiers"
             server={{
@@ -510,6 +517,9 @@ const IP_TRACKING = 'infrasight/historic-ip'
 
 /** Open Ports rows expand into every domain on the IP address and the other ports open on it. */
 const OPEN_PORTS = 'surfacewatch/open-ports'
+
+/** Vulnerabilities rows expand into what to do, the risk, where the software runs and the sources. */
+const VULNERABILITIES = 'vulnintel/vulnerabilities'
 
 function summaryGroup(
   summary: FindingSummary | undefined,

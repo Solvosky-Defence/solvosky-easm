@@ -126,6 +126,12 @@ public sealed class ScanningOptions
 
     internal int SafeReputationMaxAddresses => Math.Clamp(ReputationMaxAddresses, 10, 500);
 
+    /// <summary>
+    /// VulnIntel: optional NIST NVD API key (free; secret store). Without it NVD allows 5 requests in 30 seconds instead
+    /// of 50, so the first scan of a day takes a few minutes longer. The results are the same.
+    /// </summary>
+    public string? NvdApiKey { get; set; }
+
     internal TimeSpan SafeHistoryRetention => TimeSpan.FromDays(Math.Clamp(HistoryRetentionDays, 30, 3650));
 
     public string UserAgent { get; set; } = "SolvoSkyDefender-Scanner/1.0 (+https://solvosky.in/scanner)";

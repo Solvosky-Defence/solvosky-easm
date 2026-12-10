@@ -64,6 +64,12 @@ dotnet user-secrets set "Scanning:AbuseIpDbKey" "<ABUSEIPDB_KEY>"
 dotnet user-secrets set "Scanning:SpamhausDqsKey" "<SPAMHAUS_DQS_KEY>"
 dotnet user-secrets set "Scanning:AbuseChAuthKey" "<ABUSECH_AUTH_KEY>"
 ```
+Optional – VulnIntel (Worker only; free key from nvd.nist.gov/developers/request-an-api-key). The results are the same
+without it, only the first scan of a day takes a few minutes longer:
+```powershell
+cd D:\Development\Solvosky-EASM\backend\src\SolvoSky.Easm.Worker
+dotnet user-secrets set "Scanning:NvdApiKey" "<NVD_KEY>"
+```
 The API **refuses to start** without `ConnectionStrings:Postgres` – this is intentional (settings are validated at startup).
 
 ## 3a. Create / update the database tables (migrations)

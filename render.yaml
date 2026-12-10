@@ -76,6 +76,9 @@ services:
         sync: false
       - key: Scanning__AbuseChAuthKey
         sync: false
+      # VulnIntel: free NIST NVD key (optional, only makes the first scan of a day faster)
+      - key: Scanning__NvdApiKey
+        sync: false
 
   # Redis-compatible cache (internal only: no address outside Render can connect)
   - type: keyvalue
