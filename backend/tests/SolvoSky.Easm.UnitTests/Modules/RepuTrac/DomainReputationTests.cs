@@ -174,6 +174,71 @@ public sealed class DomainReputationTests
         listed.Evidence.Facets!["lists"].ShouldBe([DomainReputationRules.PhishuntName]);
     }
 
+    [Fact]
+    public void OnlySourcesThatDetectedSomething_AreNamed()
+    {
+        var clean = Evaluate([new ListCheck(Dbl, BlocklistResult.NotListed), new ListCheck(Surbl, BlocklistResult.NotListed)], "Valid", null, null)!;
+        clean.Evidence.Checks.ShouldNotContain(c => c.Name == DomainBlocklists.SpamhausDbl || c.Name == DomainBlocklists.Surbl);
+        clean.Evidence.Checks.Single(c => c.Name == "Blacklist status").Status.ShouldBe("Not listed");
+        clean.Issue.ShouldBeNull();
+
+        var listed = Evaluate([Listed(Dbl, "127.0.1.4"), new ListCheck(Surbl, BlocklistResult.NotListed)], "Valid", null, null)!;
+        listed.Evidence.Checks.ShouldContain(c => c.Name == DomainBlocklists.SpamhausDbl && c.Status == "Listed");
+        listed.Evidence.Checks.ShouldNotContain(c => c.Name == DomainBlocklists.Surbl);
+        listed.Evidence.Columns["where"].Text.ShouldBe($"Listed on {DomainBlocklists.SpamhausDbl}");
+    }
+
+    [Fact]
+    public void Subdomains_AreCounted_AndAListedOneLowersTheDomainsScore()
+    {
+        var clean = EvaluateWithSubdomains(new SubdomainCheck(150, []));
+        clean.Score.ShouldBe(100);
+        clean.Reputation.ShouldBe(DomainReputationRules.Clean);
+        clean.Evidence.Columns["where"].Text.ShouldBe("150 subdomains checked");
+
+        var listed = EvaluateWithSubdomains(new SubdomainCheck(150, [new ListedSubdomain("blog.example.com", "Phishing", ListImpact.Critical)]));
+        listed.Score.ShouldBe(60);
+        listed.Reputation.ShouldBe(DomainReputationRules.SubdomainListed);
+        listed.Rule.Severity.ShouldBe(FindingSeverity.Medium);
+        listed.Evidence.Columns["blacklists"].Text.ShouldBe("0"); // the domain itself is on no list
+        listed.Evidence.Columns["where"].Text.ShouldBe("1 subdomain listed");
+        listed.Evidence.Checks.Single(c => c.Name == "Subdomains").Lines.ShouldContain("blog.example.com: Phishing");
+    }
+
+    [Fact]
+    public void SubdomainListing_IsNotARepeatOfItsDomainsListing()
+    {
+        var listed = Listed(Dbl, "127.0.1.2").Result;
+        var abused = Listed(Dbl, "127.0.1.104").Result;
+
+        // The list answers for every name below a listed domain: the same listing, shown once on the domain.
+        DomainReputationRules.OwnListing(Listed(Dbl, "127.0.1.2").Result, listed).Answer.ShouldBe(ZoneAnswer.NotListed);
+
+        // Only the subdomain is listed, or it is listed for another reason.
+        DomainReputationRules.OwnListing(abused, BlocklistResult.NotListed).Hits.ShouldBe(abused.Hits);
+        DomainReputationRules.OwnListing(abused, listed).Hits.ShouldBe(abused.Hits);
+
+        // Without an answer for the domain (or for the subdomain) nothing is claimed.
+        DomainReputationRules.OwnListing(abused, BlocklistResult.Unavailable).Answer.ShouldBe(ZoneAnswer.Unavailable);
+        DomainReputationRules.OwnListing(BlocklistResult.Unavailable, listed).Answer.ShouldBe(ZoneAnswer.Unavailable);
+    }
+
+    [Fact]
+    public void ListedSubdomain_NamesItsDomain()
+    {
+        var outcome = DomainReputationRules.Evaluate(new DomainReputationFacts(
+            "blog.example.com", [Listed(Dbl, "127.0.1.104")], UrlhausLookup.NotConfigured, PhishingCheck.NotListed, "Valid", null, null, Now, Parent: "example.com"))!;
+
+        outcome.Reputation.ShouldBe(DomainReputationRules.Listed);
+        outcome.Issue.ShouldNotBeNull();
+        outcome.Evidence.Columns["where"].Text.ShouldBe($"Subdomain of example.com · Listed on {DomainBlocklists.SpamhausDbl}");
+        outcome.Evidence.Checks.ShouldNotContain(c => c.Name == "Domain age (WHOIS)");
+    }
+
+    private static DomainReputationOutcome EvaluateWithSubdomains(SubdomainCheck subdomains) =>
+        DomainReputationRules.Evaluate(new DomainReputationFacts(
+            "example.com", [new ListCheck(Surbl, BlocklistResult.NotListed)], UrlhausLookup.NotConfigured, PhishingCheck.NotListed, "Valid", null, null, Now, Subdomains: subdomains))!;
+
     private static UrlhausLookup Found(UrlhausReport report) => new(UrlhausStatus.Found, report);
 
     private static DomainReputationOutcome? Evaluate(

@@ -12,6 +12,8 @@ namespace SolvoSky.Easm.Infrastructure.Modules.RepuTrac.DomainReputation;
 /// <param name="RegisteredAt">Registration date from WHOIS WatchGuard, null when unknown.</param>
 /// <param name="Urlhaus">abuse.ch URLhaus host answer (malware download URLs on the domain).</param>
 /// <param name="Phishing">phishunt.io phishing list: Checked false = the list could not be read; Match = the listed entry.</param>
+/// <param name="Parent">Set for a subdomain that is listed itself: the verified domain it was found under.</param>
+/// <param name="Subdomains">What was found on the domain's live subdomains; null when there are none (or for a subdomain).</param>
 internal sealed record DomainReputationFacts(
     string Domain,
     IReadOnlyList<ListCheck> Lists,
@@ -20,7 +22,14 @@ internal sealed record DomainReputationFacts(
     string? CertState,
     string? MailStatus,
     DateTimeOffset? RegisteredAt,
-    DateTimeOffset Now);
+    DateTimeOffset Now,
+    string? Parent = null,
+    SubdomainCheck? Subdomains = null);
+
+/// <summary>The live subdomains of a domain: how many were checked, and the ones that are listed themselves.</summary>
+internal sealed record SubdomainCheck(int Checked, IReadOnlyList<ListedSubdomain> Listed);
+
+internal sealed record ListedSubdomain(string Name, string Issue, ListImpact Impact);
 
 internal sealed record PhishingCheck(bool Checked, string? Match)
 {
@@ -28,7 +37,8 @@ internal sealed record PhishingCheck(bool Checked, string? Match)
     public static readonly PhishingCheck NotListed = new(true, null);
 }
 
-internal sealed record DomainReputationOutcome(string Reputation, int Score, RuleResult Rule, FindingEvidence Evidence);
+/// <param name="Issue">The worst listing in plain words; null when not listed.</param>
+internal sealed record DomainReputationOutcome(string Reputation, int Score, RuleResult Rule, FindingEvidence Evidence, string? Issue, ListImpact Impact);
 
 /// <summary>
 /// Domain Reputation rules. Sources: the DNS blocklists (Spamhaus DBL, SURBL), abuse.ch URLhaus (malware URLs on the
@@ -40,11 +50,19 @@ internal sealed record DomainReputationOutcome(string Reputation, int Score, Rul
 /// a spoofable email domain 15 (partial protection 5). Severity: Critical – phishing, malware or botnet listing; High –
 /// a spam or compromised-site listing, or trust under 50; Medium – a minor listing or trust under 75; else Low.
 /// The listings decide; the other signals come from earlier CertPulse, WHOIS and Email Security scans.
+/// <para>
+/// Subdomains: lists answer for a whole domain, so a listing the parent has too is not repeated. A subdomain listed on
+/// its own (a hacked site) gets its own row, scored by the same rules without the age and e-mail signals, and costs the
+/// parent 40 (phishing, malware, botnet), 30 (spam, compromised) or 10 (minor). A source is named only where it
+/// detected something, as in IP Reputation.
+/// </para>
 /// </summary>
 internal static class DomainReputationRules
 {
     public const string Clean = "Clean";
     public const string Listed = "Listed";
+    public const string SubdomainListed = "Subdomain listed";
+    private const int MaxNamesShown = 10;
 
     public const string Secure = "Secure";
     public const string Insecure = "Insecure";
@@ -108,22 +126,35 @@ internal static class DomainReputationRules
             _ => 0,
         };
 
-        var score = Math.Clamp(100 - listPenalty - sslPenalty - agePenalty - mailPenalty, 0, 100);
+        var listedSubdomains = facts.Subdomains?.Listed ?? [];
+        var subdomainPenalty = listedSubdomains.Count == 0 ? 0 : listedSubdomains.Max(l => l.Impact) switch
+        {
+            ListImpact.Critical => 40,
+            ListImpact.Major => 30,
+            _ => 10,
+        };
+
+        var score = Math.Clamp(100 - listPenalty - sslPenalty - agePenalty - mailPenalty - subdomainPenalty, 0, 100);
         var severity = bad.Any(h => h.Hit.Impact == ListImpact.Critical) ? FindingSeverity.Critical
             : bad.Any(h => h.Hit.Impact == ListImpact.Major) || score < 50 ? FindingSeverity.High
             : bad.Count > 0 || score < 75 ? FindingSeverity.Medium
             : FindingSeverity.Low;
-        var reputation = badSources.Count > 0 ? Listed : Clean;
-        var worst = bad.OrderByDescending(h => h.Hit.Impact).Select(h => h.Hit.Category).FirstOrDefault();
-        var note = reputation == Listed
-            ? $"Listed on {string.Join(", ", badSources)}: {worst}"
-            : $"Not listed on any checked blocklist; trust score {Number(score)}";
+        var reputation = badSources.Count > 0 ? Listed : listedSubdomains.Count > 0 ? SubdomainListed : Clean;
+        var worst = bad.OrderByDescending(h => h.Hit.Impact).Select(h => h.Hit).FirstOrDefault();
+        var answered = facts.Lists.Count(l => l.Result.Answer != ZoneAnswer.Unavailable)
+            + (facts.Urlhaus.Report is null ? 0 : 1)
+            + (facts.Phishing.Checked ? 1 : 0);
+        var subdomainNote = listedSubdomains.Count > 0 ? $"; {Count(listedSubdomains.Count, "subdomain")} listed" : string.Empty;
+        var note = (worst is null
+            ? $"Not listed on any of {Count(answered, "blacklist")} checked"
+            : $"Listed on {Number(badSources.Count)} of {Count(answered, "blacklist")}: {string.Join(", ", badSources)} ({worst.Category})") + subdomainNote;
 
         var columns = new Dictionary<string, CellValue>(StringComparer.Ordinal)
         {
             ["score"] = new(Number(score), score >= 75 ? Tone.Good : score >= 50 ? Tone.Warn : Tone.Bad),
             ["blacklists"] = new(Number(badSources.Count), badSources.Count == 0 ? Tone.Good : Tone.Bad),
             ["ssl"] = new(sslText, sslTone),
+            ["where"] = new(Where(facts, badSources, listedSubdomains), Tone.Neutral),
         };
         var facets = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal)
         {
@@ -132,14 +163,139 @@ internal static class DomainReputationRules
             ["ssl"] = [sslFacet],
         };
 
-        var cards = new List<EvidenceCard>();
-        cards.AddRange(facts.Lists.Select(l => ListCard(facts.Domain, l)));
-        cards.Add(UrlhausCard(facts.Urlhaus, urlhausHit));
-        cards.Add(PhishingCard(facts.Phishing));
+        var cards = new List<EvidenceCard>
+        {
+            TrustCard(facts, score, listPenalty, sslPenalty, agePenalty, mailPenalty, subdomainPenalty),
+            StatusCard(badSources.Count, answered),
+        };
+        cards.AddRange(facts.Lists.Where(l => l.Result.Answer == ZoneAnswer.Listed).Select(l => ListCard(facts.Domain, l)));
+        if (urlhausHit is not null && facts.Urlhaus.Report is { } report)
+        {
+            cards.Add(UrlhausCard(report, urlhausHit));
+        }
+
+        if (facts.Phishing.Match is { } match)
+        {
+            cards.Add(PhishingCard(match));
+        }
+
+        if (facts.Subdomains is { } subdomains)
+        {
+            cards.Add(SubdomainsCard(subdomains, subdomainPenalty));
+        }
+
         cards.Add(SslCard(facts.CertState, sslPenalty));
-        cards.Add(AgeCard(facts.RegisteredAt, ageDays, agePenalty));
-        cards.Add(MailCard(facts.MailStatus, mailPenalty));
-        return new DomainReputationOutcome(reputation, score, new RuleResult(severity, note), new FindingEvidence(note, null, columns, cards, facets));
+        if (facts.Parent is null)
+        {
+            cards.Add(AgeCard(facts.RegisteredAt, ageDays, agePenalty));
+            cards.Add(MailCard(facts.MailStatus, mailPenalty));
+        }
+
+        return new DomainReputationOutcome(
+            reputation, score, new RuleResult(severity, note), new FindingEvidence(note, null, columns, cards, facets), worst?.Category, worst?.Impact ?? ListImpact.Info);
+    }
+
+    /// <summary>
+    /// A list's answer for a subdomain without what it already says about the parent domain: lists answer "listed" for
+    /// every name below a listed domain, which is one problem, not one per subdomain. Without an answer for the parent
+    /// nothing can be told apart, so the subdomain counts as not checked.
+    /// </summary>
+    public static BlocklistResult OwnListing(BlocklistResult subdomain, BlocklistResult parent)
+    {
+        ArgumentNullException.ThrowIfNull(subdomain);
+        ArgumentNullException.ThrowIfNull(parent);
+        if (parent.Answer == ZoneAnswer.Unavailable)
+        {
+            return BlocklistResult.Unavailable;
+        }
+
+        if (subdomain.Answer != ZoneAnswer.Listed)
+        {
+            return subdomain;
+        }
+
+        var own = subdomain.Hits.Where(h => !parent.Hits.Contains(h)).ToList();
+        return own.Count == 0 ? BlocklistResult.NotListed : new BlocklistResult(ZoneAnswer.Listed, own);
+    }
+
+    /// <summary>Line under the domain in the table.</summary>
+    private static string Where(DomainReputationFacts facts, List<string> badSources, IReadOnlyList<ListedSubdomain> listedSubdomains)
+    {
+        var parts = new List<string>();
+        if (facts.Parent is { } parent)
+        {
+            parts.Add($"Subdomain of {parent}");
+        }
+
+        if (badSources.Count > 0)
+        {
+            parts.Add($"Listed on {string.Join(", ", badSources)}");
+        }
+
+        if (listedSubdomains.Count > 0)
+        {
+            parts.Add($"{Count(listedSubdomains.Count, "subdomain")} listed");
+        }
+        else if (facts.Subdomains is { Checked: > 0 } subdomains)
+        {
+            parts.Add($"{Count(subdomains.Checked, "subdomain")} checked");
+        }
+
+        return string.Join(" · ", parts);
+    }
+
+    /// <summary>The name itself and how its trust score was worked out.</summary>
+    private static EvidenceCard TrustCard(DomainReputationFacts facts, int score, int list, int ssl, int age, int mail, int subdomain)
+    {
+        var lines = new List<string> { $"{(facts.Parent is null ? "Domain" : "Subdomain")}: {facts.Domain}" };
+        if (facts.Parent is { } parent)
+        {
+            lines.Add($"Found under: {parent}");
+        }
+
+        var costs = new (string Name, int Cost)[]
+        {
+            ("blacklists", list), ("listed subdomain", subdomain), ("certificate", ssl), ("domain age", age), ("e-mail spoofing", mail),
+        };
+        var counted = costs.Where(c => c.Cost > 0).ToList();
+        var why = counted.Count == 0
+            ? "Nothing was found, so the score stays 100."
+            : $"100 − {string.Join(" − ", counted.Select(c => $"{Number(c.Cost)} ({c.Name})"))} = {Number(score)}{(counted.Sum(c => c.Cost) > 100 ? " (never below 0)" : string.Empty)}.";
+        return new EvidenceCard(
+            facts.Parent is null ? "Domain" : "Subdomain",
+            $"Score {Number(score)}/100",
+            score >= 75 ? Tone.Good : score >= 50 ? Tone.Warn : Tone.Bad,
+            lines,
+            [],
+            $"How the score is worked out: {why}");
+    }
+
+    private static EvidenceCard StatusCard(int listed, int answered) => listed == 0
+        ? new EvidenceCard("Blacklist status", "Not listed", Tone.Good, [$"Not listed on any of {Count(answered, "blacklist")} checked"], [], "No action needed.")
+        : new EvidenceCard("Blacklist status", "Listed", Tone.Bad, [$"Listed on {Number(listed)} of {Count(answered, "blacklist")} checked"], [], "Fix the issues below first, then request removal. The next scan checks again.");
+
+    private static EvidenceCard SubdomainsCard(SubdomainCheck check, int penalty)
+    {
+        if (check.Listed.Count == 0)
+        {
+            return new EvidenceCard("Subdomains", "Clean", Tone.Good, [$"{Count(check.Checked, "live subdomain")} checked, 0 listed on their own"], [], "No action needed.");
+        }
+
+        var lines = new List<string> { $"{Number(check.Listed.Count)} of {Count(check.Checked, "live subdomain")} listed" };
+        lines.AddRange(check.Listed.Take(MaxNamesShown).Select(l => $"{l.Name}: {l.Issue}"));
+        if (check.Listed.Count > MaxNamesShown)
+        {
+            lines.Add($"+{Number(check.Listed.Count - MaxNamesShown)} more");
+        }
+
+        lines.Add(Cost(penalty));
+        return new EvidenceCard(
+            "Subdomains",
+            $"{Number(check.Listed.Count)} listed",
+            Tone.Bad,
+            lines,
+            [],
+            "Each listed subdomain has its own row in the table with the details and the fix.");
     }
 
     private static int Penalty(ListImpact impact) => impact switch
@@ -169,25 +325,9 @@ internal static class DomainReputationRules
             : new BlocklistHit("Old malware URLs, all offline", ListImpact.Info, urls);
     }
 
-    private static EvidenceCard UrlhausCard(UrlhausLookup lookup, BlocklistHit? hit)
+    private static EvidenceCard UrlhausCard(UrlhausReport report, BlocklistHit hit)
     {
-        const string Name = "URLhaus (abuse.ch)";
-        if (lookup.Status == UrlhausStatus.NotConfigured)
-        {
-            return new EvidenceCard(Name, "Not configured", Tone.Neutral, ["No abuse.ch Auth-Key is set, so URLhaus was not asked."], [], "Add the abuse.ch Auth-Key in the secret store to include URLhaus.");
-        }
-
-        if (lookup.Report is not { } report)
-        {
-            return new EvidenceCard(Name, "Not checked", Tone.Neutral, ["URLhaus did not answer this scan."], [], "No action needed for this source.");
-        }
-
-        if (hit is null)
-        {
-            return new EvidenceCard(Name, "Not listed", Tone.Good, ["No malware URLs reported on this domain."], [], "No action needed.");
-        }
-
-        var lines = new List<string> { hit.Category, $"{hit.Code} on record, {Number(report.Online)} online" };
+        var lines = new List<string> { $"Issue: {hit.Category}", $"{hit.Code} on record, {Number(report.Online)} online" };
         if (report.Threats.Count > 0)
         {
             lines.Add($"Threat: {string.Join(", ", report.Threats)}");
@@ -199,7 +339,7 @@ internal static class DomainReputationRules
         }
 
         return new EvidenceCard(
-            Name,
+            "URLhaus (abuse.ch)",
             hit.Impact >= ListImpact.Minor ? "Listed" : "History",
             hit.Impact == ListImpact.Critical ? Tone.Bad : hit.Impact == ListImpact.Minor ? Tone.Warn : Tone.Neutral,
             lines,
@@ -209,34 +349,24 @@ internal static class DomainReputationRules
                 : "The URLs are offline; check the site was cleaned and patched so it is not abused again.");
     }
 
-    private static EvidenceCard PhishingCard(PhishingCheck check) => check switch
-    {
-        { Checked: false } => new EvidenceCard("phishunt.io", "Not checked", Tone.Neutral, ["The phishing list could not be downloaded this scan."], [], "No action needed for this source."),
-        { Match: { } match } => new EvidenceCard(
-            "phishunt.io",
-            "Listed",
-            Tone.Bad,
-            ["Reported as hosting phishing pages", $"Listed entry: {match}"],
-            [],
-            "Check the site for phishing pages (fake login or payment pages), remove them and secure the site; the list drops domains that are no longer phishing."),
-        _ => new EvidenceCard("phishunt.io", "Not listed", Tone.Good, ["Not on the phishing domain list"], [], "No action needed."),
-    };
+    private static EvidenceCard PhishingCard(string match) => new(
+        PhishuntName,
+        "Listed",
+        Tone.Bad,
+        ["Issue: Reported as hosting phishing pages", $"Listed entry: {match}"],
+        [],
+        "Check the site for phishing pages (fake login or payment pages), remove them and secure the site; the list drops domains that are no longer phishing.");
 
     private static EvidenceCard ListCard(string domain, ListCheck check)
     {
-        var query = DomainBlocklists.QueryName(domain, check.List.DisplayZone);
-        return check.Result.Answer switch
-        {
-            ZoneAnswer.Listed => new EvidenceCard(
-                check.List.Name,
-                "Listed",
-                Tone.Bad,
-                [.. check.Result.Hits.Select(h => $"{h.Category} ({h.Code})")],
-                [$"{query} → {string.Join(", ", check.Result.Hits.Select(h => h.Code).Distinct(StringComparer.Ordinal))}"],
-                $"Find and remove the cause (phishing pages, malware, spam links on the site or a hacked page), then request removal at {check.List.RemovalUrl}."),
-            ZoneAnswer.NotListed => new EvidenceCard(check.List.Name, "Not listed", Tone.Good, [$"Not on {check.List.Name}"], [$"{query} → not listed"], "No action needed."),
-            _ => new EvidenceCard(check.List.Name, "Not checked", Tone.Neutral, ["The list did not answer its test query; it was skipped this scan."], [], "No action needed for this source."),
-        };
+        var codes = string.Join(", ", check.Result.Hits.Select(h => h.Code).Distinct(StringComparer.Ordinal));
+        return new EvidenceCard(
+            check.List.Name,
+            "Listed",
+            Tone.Bad,
+            [.. check.Result.Hits.Select(h => $"Issue: {h.Category}")],
+            [$"{DomainBlocklists.QueryName(domain, check.List.DisplayZone)} → {codes}"],
+            $"Find and remove the cause (phishing pages, malware, spam links on the site or a hacked page), then request removal at {check.List.RemovalUrl}.");
     }
 
     private static EvidenceCard SslCard(string? state, int penalty) => state is null
@@ -272,4 +402,6 @@ internal static class DomainReputationRules
     private static string Cost(int penalty) => penalty == 0 ? "No effect on the trust score" : $"Trust score −{Number(penalty)}";
 
     private static string Number(int value) => value.ToString(CultureInfo.InvariantCulture);
+
+    private static string Count(int value, string noun) => $"{Number(value)} {noun}{(value == 1 ? string.Empty : "s")}";
 }

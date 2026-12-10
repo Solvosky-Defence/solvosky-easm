@@ -559,15 +559,16 @@ export const moduleViews: Record<string, ModuleViewSpec> = {
       ],
     },
   },
-  // Domain Reputation: one row per verified domain or subdomain; trust score 100 = trusted (domain blocklists plus
-  // the CertPulse certificate, WHOIS domain age and Email Spoofing results).
+  // Domain Reputation: one row per verified domain or subdomain, and one per found subdomain that is listed itself
+  // (clean ones are only counted); trust score 100 = trusted (domain blocklists plus the CertPulse certificate, WHOIS
+  // domain age and Email Spoofing results).
   'reputrac/domain-reputation': {
     idPrefix: 'RT-DM',
     kpis: [
-      total('Monitored domains', 'Domains and subdomains checked'),
+      total('Monitored domains', 'Your domains and listed subdomains'),
       criticalHigh('Low trust', 'Critical or high risk'),
       where('Insecure SSL', 'ssl', 'Insecure', 'high', 'Expired or invalid certificate'),
-      where('Clean', 'reputation', 'Clean', 'emerald', 'On no blocklist'),
+      where('Clean', 'reputation', 'Clean', 'emerald', 'No listing, subdomains included'),
     ],
     charts: [
       {
@@ -589,7 +590,8 @@ export const moduleViews: Record<string, ModuleViewSpec> = {
       searchPlaceholder: 'Search domains…',
       columns: [
         alertId,
-        col('domain', 'Domain', 'domain'),
+        // Second line: the blacklists the domain is on and its subdomains (checked or listed).
+        { ...col('domain', 'Domain', 'domain'), subKey: 'where' },
         col('score', 'Trust score', 'score'),
         status,
         col('blacklists', 'Blacklists', 'blacklist'),
