@@ -179,7 +179,11 @@ export const useSaveScanningSettings = () =>
       (await apiClient.put<ScanningSettingsResponse>(`${base}/scanning`, input)).data,
   )
 
-const moduleViews = [catalogKeys.modules, workspaceKeys.modules, [...adminKeys.all, 'activity']]
+const moduleViews = () => [
+  catalogKeys.modules,
+  workspaceKeys.modules,
+  [...adminKeys.all, 'activity'],
+]
 
 export interface ModuleUpdate {
   code: string
@@ -189,7 +193,7 @@ export interface ModuleUpdate {
 }
 
 export const useSaveModule = () =>
-  useSave(settingsKeys.modules, moduleViews, async ({ code, ...body }: ModuleUpdate) => {
+  useSave(settingsKeys.modules, moduleViews(), async ({ code, ...body }: ModuleUpdate) => {
     const url = `${base}/modules/${encodeURIComponent(code)}`
     return (await apiClient.put<ModuleSettingsResponse>(url, body)).data
   })
@@ -197,7 +201,7 @@ export const useSaveModule = () =>
 export const useReorderModules = () =>
   useSave(
     settingsKeys.modules,
-    moduleViews,
+    moduleViews(),
     async (codes: string[]) =>
       (await apiClient.put<ModuleSettingsResponse>(`${base}/module-order`, { codes })).data,
   )
