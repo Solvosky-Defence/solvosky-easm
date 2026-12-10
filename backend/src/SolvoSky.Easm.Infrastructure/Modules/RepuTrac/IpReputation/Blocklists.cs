@@ -84,6 +84,12 @@ internal sealed record DnsBlocklist(string Name, string Zone, string DisplayZone
 
     /// <summary>False: the list publishes no test entry (127.0.0.2); its name servers are looked up instead.</summary>
     public bool HasTestEntry { get; init; } = true;
+
+    /// <summary>
+    /// True: there is no way to test that the list is alive, so only a listing is believed. "Not listed" is read as
+    /// "no answer" and the list is then not counted among the checked ones.
+    /// </summary>
+    public bool OnlyListingsCount { get; init; }
 }
 
 /// <summary>
@@ -246,6 +252,19 @@ internal static class Blocklists
         LowTrust("Pedantic", "spam.pedantic.org", "http://www.pedantic.org/"),
         LowTrust("ScientificSpam", "bl.scientificspam.net", "https://www.scientificspam.net/"),
         LowTrust("ZapBL", "dnsbl.zapbl.net", "https://zapbl.net/lookup"),
+
+        // Lists other checkers use that cannot be tested for being alive: reported only when they contain the address.
+        Unverified("DNS Servicios", "rbl.dns-servicios.com", "http://rbl.dns-servicios.com/") with
+        {
+            Category = "Source of spam or unwanted traffic",
+            Impact = ListImpact.Minor,
+        },
+        Unverified("PolSpam", "bl.rbl.polspam.pl", "https://polspam.pl/"), // lists 8.8.8.8 and Outlook
+        Unverified("Fast.net", "fnrbl.fast.net", "https://multirbl.valli.org/detail/fnrbl.fast.net.html"), // home connections
+        Unverified("Kempt.net", "dnsbl.kempt.net", "http://www.kempt.net/dnsbl/"),
+        Unverified("DNSBL Ukraine", "dnsbl.net.ua", "https://multirbl.valli.org/detail/dnsbl.net.ua.html"),
+        Unverified("TRIUMF", "rbl2.triumf.ca", "https://multirbl.valli.org/detail/rbl2.triumf.ca.html"),
+        Unverified("Scrollout F1", "bl.rbl.scrolloutf1.com", "http://www.scrolloutf1.com/"),
         List("South Korean networks", "korea.services.net", "http://korea.services.net/") with
         {
             Category = "The address range belongs to a South Korean network (the list contains good and bad ones)",
@@ -262,6 +281,12 @@ internal static class Blocklists
         Impact = ListImpact.Info,
         LowImpactStatus = "Low-trust list",
         NetworkAdvice = $"Usually no action needed. If e-mail from this address is refused, ask for removal at {removalUrl}.",
+    };
+
+    private static DnsBlocklist Unverified(string name, string zone, string removalUrl) => LowTrust(name, zone, removalUrl) with
+    {
+        Category = "Listed by a small list whose rules are not clear",
+        OnlyListingsCount = true,
     };
 
     /// <summary>
@@ -342,6 +367,12 @@ internal static class Blocklists
     {
         ArgumentNullException.ThrowIfNull(list);
         ArgumentNullException.ThrowIfNull(test);
+        ArgumentNullException.ThrowIfNull(control);
+        if (list.OnlyListingsCount)
+        {
+            return control.Outcome != DnsOutcome.Error && Interpret(list, control).Answer != ZoneAnswer.Listed;
+        }
+
         var alive = list.HasTestEntry
             ? Interpret(list, test).Answer == ZoneAnswer.Listed
             : test.Outcome == DnsOutcome.NoError; // a closed zone does not exist (NXDOMAIN) or gives an error
@@ -358,9 +389,10 @@ internal static class Blocklists
             return BlocklistResult.Unavailable;
         }
 
+        var notListed = list.OnlyListingsCount ? BlocklistResult.Unavailable : BlocklistResult.NotListed;
         if (response.Outcome == DnsOutcome.NxDomain)
         {
-            return BlocklistResult.NotListed;
+            return notListed;
         }
 
         var codes = response.Answers
@@ -369,7 +401,7 @@ internal static class Blocklists
             .ToList();
         if (codes.Count == 0)
         {
-            return BlocklistResult.NotListed;
+            return notListed;
         }
 
         // 127.255.255.x: the list refused the query (public resolver, over quota, bad key). Anything outside

@@ -85,10 +85,10 @@ internal static class IpReputationRules
         var reports = facts.Abuse.Report?.Reports ?? 0;
         var note = reputation switch
         {
-            Listed => $"Listed on {Number(badSources.Count)} of {Count(answered, "blacklist")}: {string.Join(", ", badSources)}" + (abuse > 0 ? $"; {AbuseIpDbName} score {Number(abuse)}" : string.Empty) + networkNote,
+            Listed => $"Listed on {Number(badSources.Count + networks.Count)} of {Count(answered, "blacklist")}: {string.Join(", ", badSources)}" + (abuse > 0 ? $"; {AbuseIpDbName} score {Number(abuse)}" : string.Empty) + networkNote,
             Reported => $"Reported for abuse: {AbuseIpDbName} score {Number(abuse)}, {Count(reports, "report")} in 90 days{networkNote}",
             _ when answered == 0 => "No abuse reports",
-            _ when networks.Count > 0 => $"Not blacklisted ({Number(answered)} checked){networkNote}",
+            _ when networks.Count > 0 => $"Listed on {Number(networks.Count)} of {Count(answered, "blacklist")}, low impact only: {string.Join(", ", networks.Select(n => n.List.Name))}",
             _ => $"Not listed on any of {Count(answered, "blacklist")} checked",
         };
 
@@ -219,7 +219,7 @@ internal static class IpReputationRules
 
         var further = FurtherLists(lists);
         var why = risk == 0
-            ? "Nothing was found, so the score stays 100."
+            ? "Nothing was found that affects the score, so it stays 100."
             : $"100 − {Number(risk)} ({(byReports ? "abuse reports" : "worst blacklist")})"
                 + (further > 0 ? $" − {Number(further)} ({Count(lists - 1, "further blacklist")})" : string.Empty)
                 + (risk + further > 100 ? " = 0 (never below 0)." : $" = {Number(score)}.");
@@ -237,17 +237,30 @@ internal static class IpReputationRules
         _ => 0,
     };
 
-    private static EvidenceCard BlacklistCard(int listed, int answered, int networks) => answered == 0
-        ? NotChecked("Blacklist status")
-        : listed == 0
-            ? new EvidenceCard("Blacklist status", "Not listed", Tone.Good, [networks > 0 ? $"Not blacklisted ({Count(answered, "blacklist")} checked); {Count(networks, "low-impact listing")} below" : $"Not listed on any of {Count(answered, "blacklist")} checked"], [], "No action needed.")
-            : new EvidenceCard(
-                "Blacklist status",
-                "Listed",
-                Tone.Bad,
-                [$"Listed on {Number(listed)} of {Count(answered, "blacklist")} checked"],
-                [],
-                "Fix the issues below first, then request removal from each blacklist. The next scan checks again.");
+    /// <summary>The same count other checkers show (every listing), and how many of them affect the score.</summary>
+    private static EvidenceCard BlacklistCard(int listed, int answered, int lowImpact)
+    {
+        const string name = "Blacklist status";
+        if (answered == 0)
+        {
+            return NotChecked(name);
+        }
+
+        if (listed + lowImpact == 0)
+        {
+            return new EvidenceCard(name, "Not listed", Tone.Good, [$"Not listed on any of {Count(answered, "blacklist")} checked"], [], "No action needed.");
+        }
+
+        var lines = new List<string> { $"Listed on {Number(listed + lowImpact)} of {Count(answered, "blacklist")} checked" };
+        if (lowImpact > 0)
+        {
+            lines.Add($"Affecting the score: {Number(listed)}, low impact: {Number(lowImpact)}");
+        }
+
+        return listed > 0
+            ? new EvidenceCard(name, "Listed", Tone.Bad, lines, [], "Fix the issues below first, then request removal from each blacklist. The next scan checks again.")
+            : new EvidenceCard(name, "Low impact only", Tone.Warn, lines, [], "Nothing that affects the score. See the rows below for details.");
+    }
 
     /// <summary>One blacklist the address is on: where, the issue, the answer as proof and how to get off it.</summary>
     private static EvidenceCard ListingCard(IPAddress address, DnsBlocklist list, List<BlocklistHit> hits)

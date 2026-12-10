@@ -21,11 +21,11 @@ param(
 $ErrorActionPreference = 'Stop'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
-# The lists in the code: List("Name", "zone", ...) and LowTrust("Name", "zone", ...).
+# The lists in the code: List("Name", "zone", ...) LowTrust(...) and Unverified(...).
 $source = Join-Path $PSScriptRoot '..\backend\src\SolvoSky.Easm.Infrastructure\Modules\RepuTrac\IpReputation\Blocklists.cs'
 $code = Get-Content -Raw -Path $source
 $used = [ordered]@{}
-foreach ($match in [regex]::Matches($code, '(List|LowTrust)\("([^"]+)", "([^"]+)", "')) {
+foreach ($match in [regex]::Matches($code, '(List|LowTrust|Unverified)\("([^"]+)", "([^"]+)", "')) {
     $used[$match.Groups[3].Value] = [pscustomobject]@{ Name = $match.Groups[2].Value; LowTrust = $match.Groups[1].Value -eq 'LowTrust' }
 }
 
@@ -56,9 +56,7 @@ function Get-LeftOutReason([string] $zone) {
         '^talosintelligence' { return 'web site only, no lookup service' }
         '^bogons\.cymru' { return 'unused address space only; never a public address' }
         '^cart00ney' { return 'closed' }
-        '^bl\.rbl\.polspam|^rbl\.dns-servicios' { return 'cannot be tested for being alive; polspam lists 8.8.8.8' }
-        '^fnrbl\.fast' { return 'no published meaning; lists home connections' }
-        '^(blacklist\.woody|cdl\.anti-spam|db\.wpbl|dnsbl\.anticaptcha|dnsbl\.inps|duinv\.|orvedb\.|dynip\.|ix\.dnsbl|proxy\.bl|relays\.|short\.rbl|virus\.rbl|ubl\.|wormrbl|dnsbl\.kempt|dnsbl\.net\.ua|rbl2\.triumf|bl\.rbl\.scrolloutf1)' { return 'no longer gives usable answers' }
+        '^(blacklist\.woody|cdl\.anti-spam|db\.wpbl|dnsbl\.anticaptcha|dnsbl\.inps|duinv\.|orvedb\.|dynip\.|ix\.dnsbl|proxy\.bl|relays\.|short\.rbl|virus\.rbl|ubl\.|wormrbl)' { return 'no longer gives usable answers' }
     }
 
     return $null

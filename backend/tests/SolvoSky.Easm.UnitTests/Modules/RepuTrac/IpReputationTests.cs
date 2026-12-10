@@ -139,7 +139,7 @@ public sealed class IpReputationTests
 
         outcome.Reputation.ShouldBe(IpReputationRules.Clean);
         outcome.Rule.Severity.ShouldBe(FindingSeverity.Low);
-        outcome.Rule.Note.ShouldBe("Not blacklisted (2 checked); low-impact: Spamhaus ZEN");
+        outcome.Rule.Note.ShouldBe("Listed on 1 of 2 blacklists, low impact only: Spamhaus ZEN");
     }
 
     [Fact]
@@ -147,13 +147,13 @@ public sealed class IpReputationTests
     {
         var zones = Blocklists.For(null).Select(l => l.Zone).ToList();
 
-        zones.Count.ShouldBe(37);
+        zones.Count.ShouldBe(44);
         zones.ShouldBeUnique();
         zones.ShouldContain("b.barracudacentral.org");
         zones.ShouldContain("dnsbl.dronebl.org");
         // Closed, or refusing public resolvers: they would always look "not listed".
         zones.ShouldNotContain(z => z.EndsWith("sorbs.net", StringComparison.Ordinal) || z.EndsWith("spamrats.com", StringComparison.Ordinal));
-        Blocklists.For("abcdefghijklmnopqrstuvwxyz").Count.ShouldBe(38);
+        Blocklists.For("abcdefghijklmnopqrstuvwxyz").Count.ShouldBe(45);
     }
 
     [Fact]
@@ -197,6 +197,7 @@ public sealed class IpReputationTests
         outcome.Evidence.Facets!["threats"].ShouldBe(["None"]);
         outcome.Evidence.Checks.ShouldNotContain(c => c.Tone == "bad");
         outcome.Evidence.Checks.Count(c => c.Name == name && c.Tone == "warn").ShouldBe(shown ? 1 : 0);
+        outcome.Evidence.Checks.Single(c => c.Name == "Blacklist status").Status.ShouldBe(shown ? "Low impact only" : "Not listed");
         outcome.Rule.Note!.Contains(name, StringComparison.Ordinal).ShouldBe(shown);
     }
 
@@ -230,6 +231,29 @@ public sealed class IpReputationTests
         detection.Lines.ShouldBe([$"Issue: {issue}", $"Type: {threat}"]);
         detection.Records.ShouldBe([$"7.113.0.203.{list.Zone} → {code}"]);
         detection.Recommendation.ShouldContain(list.RemovalUrl);
+    }
+
+    [Fact]
+    public void AListThatCannotBeTested_IsBelievedOnlyWhenItListsTheAddress()
+    {
+        var list = Named("DNS Servicios");
+
+        Blocklists.Interpret(list, NotFound).Answer.ShouldBe(ZoneAnswer.Unavailable); // not counted as checked
+        Blocklists.Interpret(list, Answer("127.0.0.2")).Answer.ShouldBe(ZoneAnswer.Listed);
+        Blocklists.IsWorking(list, DnsResponse.Failed, NotFound).ShouldBeTrue();
+        Blocklists.IsWorking(list, DnsResponse.Failed, Answer("127.0.0.2")).ShouldBeFalse(); // lists everything
+        Blocklists.IsWorking(list, DnsResponse.Failed, DnsResponse.Failed).ShouldBeFalse();
+    }
+
+    [Fact]
+    public void TheListingCount_IsTheOneOtherCheckersShow()
+    {
+        var level3 = Named("UCEPROTECT Level 3");
+        var outcome = Evaluate(Abuse(0), [Listed(SpamCop), new ListCheck(level3, Blocklists.Interpret(level3, Answer("127.0.0.2")))], feodo: false)!;
+
+        outcome.Rule.Note.ShouldBe("Listed on 2 of 3 blacklists: SpamCop; low-impact: UCEPROTECT Level 3");
+        outcome.Evidence.Checks[1].Lines.ShouldBe(["Listed on 2 of 3 blacklists checked", "Affecting the score: 1, low impact: 1"]);
+        outcome.Score.ShouldBe(60); // the low-impact one costs nothing
     }
 
     [Fact]

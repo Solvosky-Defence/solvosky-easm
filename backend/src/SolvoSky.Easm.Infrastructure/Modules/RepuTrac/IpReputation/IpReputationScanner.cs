@@ -138,7 +138,7 @@ internal sealed partial class IpReputationScanner(
                     }
 
                     var list = lists[i].Name;
-                    failures[list] = checks[i].Result.Answer == ZoneAnswer.Unavailable ? failures.GetValueOrDefault(list) + 1 : 0;
+                    failures[list] = checks[i].Result.Answer == ZoneAnswer.Unavailable && !lists[i].OnlyListingsCount ? failures.GetValueOrDefault(list) + 1 : 0;
                     if (failures[list] >= MaxFailuresInARow && working.Remove(list))
                     {
                         LogListDown(logger, run.Job.Id, list);
@@ -189,7 +189,7 @@ internal sealed partial class IpReputationScanner(
                 notes.Add(SpamhausOffCode);
             }
 
-            if (lists.Count - working.Count + (botnets is null ? 1 : 0) is > 0 and var down)
+            if (lists.Count(l => !l.OnlyListingsCount && !working.Contains(l.Name)) + (botnets is null ? 1 : 0) is > 0 and var down)
             {
                 notes.Add($"{ListsDownCode}{down}");
             }
