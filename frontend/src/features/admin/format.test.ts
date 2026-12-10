@@ -21,6 +21,7 @@ import type { AdminUser } from './api'
 describe('termEnd', () => {
   it('matches the API rules for each term', () => {
     expect(termEnd('2026-11-30', 'Trial')).toBe('2026-12-15')
+    expect(termEnd('2026-11-30', 'Trial', 30)).toBe('2026-12-30')
     expect(termEnd('2026-11-30', 'OneYear')).toBe('2027-11-30')
     expect(termEnd('2026-11-30', 'ThreeYears')).toBe('2029-11-30')
   })

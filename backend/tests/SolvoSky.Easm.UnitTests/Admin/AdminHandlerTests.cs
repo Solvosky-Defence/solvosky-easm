@@ -9,6 +9,7 @@ using SolvoSky.Easm.Application.Common.Time;
 using SolvoSky.Easm.Application.Identity;
 using SolvoSky.Easm.Application.Notifications;
 using SolvoSky.Easm.Application.Scanning;
+using SolvoSky.Easm.Application.Settings;
 using SolvoSky.Easm.Domain.Audit;
 using SolvoSky.Easm.Domain.Identity;
 using SolvoSky.Easm.Domain.Notifications;
@@ -35,12 +36,13 @@ public sealed class AdminHandlerTests
     private readonly UserInvitations _invitations;
     private readonly FakeEmailOutbox _outbox = new();
     private readonly FakeScanQueue _queue = new();
+    private readonly FakeSettings _settings = new();
     private readonly IdentifierOnboarding _onboarding;
 
     public AdminHandlerTests()
     {
         _context = new AdminContext(new FakeCurrentUser(AdminId), new FixedClock(Now), _store);
-        _invitations = new UserInvitations(_store, new FakeHasher(), new FakeSettings(), _context, _outbox);
+        _invitations = new UserInvitations(_store, new FakeHasher(), _settings, _context, _outbox);
         _onboarding = new IdentifierOnboarding(_store, _context, _queue);
     }
 
@@ -69,12 +71,36 @@ public sealed class AdminHandlerTests
         [new IdentifierInput("domain", "Northstar.Example.com"), new IdentifierInput("keyword", "Northstar Pay")],
         new FirstAdminInput("Priya Mehta", "Priya@Example.com"));
 
+    // ── Trial length (Platform settings → General) ────────────────────────────────────────────────────
+
+    [Fact]
+    public async Task CreateOrganization_UsesTheTrialLengthFromPlatformSettings()
+    {
+        _settings.Numbers[GeneralSettingKeys.TrialDays] = 30;
+
+        await new CreateOrganizationHandler(_store, _context, _invitations, _onboarding, _settings).HandleAsync(NewRequest(), default);
+
+        _store.Organizations.Single().EndsOn.ShouldBe(Today.AddDays(30));
+    }
+
+    [Fact]
+    public async Task EditingARunningTrial_KeepsItsEndDate_WhenTheTrialLengthChanged()
+    {
+        var organization = AddOrganization(term: SubscriptionTerm.Trial);
+        _settings.Numbers[GeneralSettingKeys.TrialDays] = 7;
+        var request = new ChangeSubscriptionRequest(PlanTier.Starter, ["assetscope"], SubscriptionTerm.Trial, Today, null, 0, SubscriptionStatus.Trial);
+
+        await new ChangeSubscriptionHandler(_store, _context, _settings).HandleAsync(organization.Id, request, default);
+
+        organization.EndsOn.ShouldBe(Today.AddDays(SubscriptionTerms.TrialDays));
+    }
+
     // ── Organisations ─────────────────────────────────────────────────────────────────────────────────
 
     [Fact]
     public async Task CreateOrganization_StoresOrganisationHistoryIdentifiersAdminAndAudit()
     {
-        var result = await new CreateOrganizationHandler(_store, _context, _invitations, _onboarding).HandleAsync(NewRequest(), default);
+        var result = await new CreateOrganizationHandler(_store, _context, _invitations, _onboarding, _settings).HandleAsync(NewRequest(), default);
 
         var organization = _store.Organizations.Single();
         organization.Reference.ShouldBe(result.Reference);
@@ -108,7 +134,7 @@ public sealed class AdminHandlerTests
     public async Task CreateOrganization_RejectsDuplicateNamesUnknownModulesAndBadIdentifiers()
     {
         AddOrganization("Northstar");
-        var handler = new CreateOrganizationHandler(_store, _context, _invitations, _onboarding);
+        var handler = new CreateOrganizationHandler(_store, _context, _invitations, _onboarding, _settings);
 
         (await Should.ThrowAsync<ConflictException>(() => handler.HandleAsync(NewRequest("NORTHSTAR"), default))).Code.ShouldBe("organization_name_taken");
         (await Should.ThrowAsync<BusinessRuleException>(() => handler.HandleAsync(NewRequest("Other") with { Modules = ["no-such-module"] }, default)))
@@ -127,7 +153,7 @@ public sealed class AdminHandlerTests
     public async Task CreateOrganization_EnforcesTheIdentifierAllowance()
     {
         var request = NewRequest() with { Allowances = new AllowancesDto(1, 1, 1) };
-        (await Should.ThrowAsync<BusinessRuleException>(() => new CreateOrganizationHandler(_store, _context, _invitations, _onboarding).HandleAsync(request, default)))
+        (await Should.ThrowAsync<BusinessRuleException>(() => new CreateOrganizationHandler(_store, _context, _invitations, _onboarding, _settings).HandleAsync(request, default)))
             .Code.ShouldBe("identifier_allowance_reached");
     }
 
@@ -201,7 +227,7 @@ public sealed class AdminHandlerTests
     public async Task Renew_MustExtend_AndCanChangeThePackage()
     {
         var organization = AddOrganization();
-        var handler = new RenewSubscriptionHandler(_store, _context);
+        var handler = new RenewSubscriptionHandler(_store, _context, _settings);
 
         var shorter = new RenewSubscriptionRequest(true, null, null, SubscriptionTerm.Custom, Today, organization.EndsOn, 0);
         (await Should.ThrowAsync<BusinessRuleException>(() => handler.HandleAsync(organization.Id, shorter, default))).Code.ShouldBe("invalid_renewal");
@@ -235,7 +261,7 @@ public sealed class AdminHandlerTests
         var organization = AddOrganization();
         var request = new ChangeSubscriptionRequest(PlanTier.Professional, ["assetscope"], SubscriptionTerm.Custom, Today, Today.AddDays(90), 5000, SubscriptionStatus.Cancelled);
 
-        await new ChangeSubscriptionHandler(_store, _context).HandleAsync(organization.Id, request, default);
+        await new ChangeSubscriptionHandler(_store, _context, _settings).HandleAsync(organization.Id, request, default);
 
         organization.EndsOn.ShouldBe(Today.AddDays(90));
         organization.SubscriptionStatus.ShouldBe(SubscriptionStatus.Cancelled);
@@ -625,9 +651,14 @@ public sealed class AdminHandlerTests
 
     private sealed class FakeSettings : IPlatformSettings
     {
-        public Task<int> GetIntAsync(string key, int defaultValue, CancellationToken cancellationToken) => Task.FromResult(defaultValue);
+        public Dictionary<string, int> Numbers { get; } = [];
+
+        public Task<int> GetIntAsync(string key, int defaultValue, CancellationToken cancellationToken) =>
+            Task.FromResult(Numbers.TryGetValue(key, out var value) ? value : defaultValue);
 
         public Task<bool> GetBoolAsync(string key, bool defaultValue, CancellationToken cancellationToken) => Task.FromResult(defaultValue);
+
+        public Task<string> GetStringAsync(string key, string defaultValue, CancellationToken cancellationToken) => Task.FromResult(defaultValue);
     }
 
     /// <summary>In-memory IAdminStore with the same semantics as the EF implementation (soft delete = removed from lists).</summary>

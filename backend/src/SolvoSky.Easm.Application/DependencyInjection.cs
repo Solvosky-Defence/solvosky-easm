@@ -9,6 +9,7 @@ using SolvoSky.Easm.Application.Dashboard;
 using SolvoSky.Easm.Application.Findings;
 using SolvoSky.Easm.Application.Identity;
 using SolvoSky.Easm.Application.Scanning;
+using SolvoSky.Easm.Application.Settings;
 using SolvoSky.Easm.Application.Workspace;
 
 namespace SolvoSky.Easm.Application;
@@ -51,6 +52,7 @@ public static class DependencyInjection
         services.AddScoped<RequestLostAuthenticatorCodeHandler>();
         services.AddScoped<VerifyLostAuthenticatorCodeHandler>();
         services.AddScoped<SessionValidator>();
+        services.AddScoped<Reauthentication>();
 
         return services;
     }
@@ -76,6 +78,16 @@ public static class DependencyInjection
         services.AddScoped<CancelScanHandler>();
         services.AddScoped<GetScanningStatusHandler>();
         services.AddScoped<SetScanningEnabledHandler>();
+
+        // Platform settings (General, Modules, Scanning).
+        services.AddScoped<SettingsEditor>();
+        services.AddScoped<GetGeneralSettingsHandler>();
+        services.AddScoped<UpdateGeneralSettingsHandler>();
+        services.AddScoped<GetScanningSettingsHandler>();
+        services.AddScoped<UpdateScanningSettingsHandler>();
+        services.AddScoped<GetModuleSettingsHandler>();
+        services.AddScoped<UpdateModuleHandler>();
+        services.AddScoped<ReorderModulesHandler>();
 
         services.AddScoped<CreateUserHandler>();
         services.AddScoped<UpdateUserHandler>();

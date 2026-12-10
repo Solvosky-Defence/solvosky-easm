@@ -22,7 +22,7 @@ public sealed class AdminScanningController : AdminControllerBase
 
     [HttpPut("kill-switch")]
     [RequirePermission(Permissions.PlatformSettingsManage)]
-    [EndpointSummary("Switch scanning on or off platform-wide (off stops every scan at once)")]
+    [EndpointSummary("Switch scanning on or off platform-wide (off stops every scan at once); asks for the password and authenticator code again")]
     [ProducesResponseType<ScanningStatusDto>(StatusCodes.Status200OK)]
     public Task<ScanningStatusDto> SetKillSwitch([FromBody] SetScanningEnabledRequest request, [FromServices] SetScanningEnabledHandler handler, CancellationToken cancellationToken) =>
         handler.HandleAsync(request, cancellationToken);

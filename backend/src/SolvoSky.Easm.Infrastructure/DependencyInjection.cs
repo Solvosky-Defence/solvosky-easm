@@ -16,6 +16,7 @@ using SolvoSky.Easm.Application.Findings;
 using SolvoSky.Easm.Application.Identity;
 using SolvoSky.Easm.Application.Notifications;
 using SolvoSky.Easm.Application.Scanning;
+using SolvoSky.Easm.Application.Settings;
 using SolvoSky.Easm.Application.Workspace;
 using SolvoSky.Easm.Infrastructure.Admin;
 using SolvoSky.Easm.Infrastructure.Caching;
@@ -34,6 +35,7 @@ using SolvoSky.Easm.Infrastructure.Scanning;
 using SolvoSky.Easm.Infrastructure.Scanning.Dns;
 using SolvoSky.Easm.Infrastructure.Scanning.Geo;
 using SolvoSky.Easm.Infrastructure.Security;
+using SolvoSky.Easm.Infrastructure.Settings;
 using SolvoSky.Easm.Infrastructure.Time;
 using SolvoSky.Easm.Infrastructure.Workspace;
 
@@ -67,6 +69,8 @@ public static class DependencyInjection
         services.AddOptions<ScanningOptions>();
         services.AddScoped<IScanQueue, ScanQueue>();
         services.AddScoped<IScanAdministration, ScanAdministration>();
+        services.AddScoped<ISettingsStore, SettingsStore>();
+        services.AddSingleton<IScanningServerDefaults, ScanningServerDefaults>();
         services.AddScoped<IFindingQueries, FindingQueries>();
         services.AddScoped<IDashboardQueries, DashboardQueries>();
         services.AddScoped<IFindingStore, FindingStore>();
@@ -83,6 +87,11 @@ public static class DependencyInjection
     public static IServiceCollection AddScanEngine(this IServiceCollection services)
     {
         ArgumentNullException.ThrowIfNull(services);
+
+        // Scanner settings: configuration plus the values saved in the CPanel, re-read while the Worker runs.
+        services.AddSingleton<LiveScanningOptions>();
+        services.AddSingleton<Microsoft.Extensions.Options.IOptions<ScanningOptions>>(sp => sp.GetRequiredService<LiveScanningOptions>());
+        services.AddScoped<ScanningSettingsRefresher>();
 
         // Shared core.
         services.AddScannerHttpClient(DohClient.HttpClientName, TimeSpan.FromSeconds(15));

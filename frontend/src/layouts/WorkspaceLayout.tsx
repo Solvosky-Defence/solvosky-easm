@@ -17,6 +17,7 @@ import type { CatalogStatus, ModuleDefinition } from '../features/catalog/api'
 import { allowedItems, organisationStatus, PERMISSIONS } from '../features/workspace/access'
 import { useMe, useWorkspaceModules } from '../features/workspace/api'
 import { describeError } from '../lib/api/errors'
+import { DEFAULT_TIME_ZONE } from '../lib/datetime'
 import { AppHeader } from './AppHeader'
 import { NavGroup, NavItemLink, NavSection, SidebarShell, SubNavLink } from './Sidebar'
 import type { NavItem } from './Sidebar'
@@ -145,7 +146,8 @@ export function WorkspaceLayout() {
           status={organisationStatus(me)}
         />
         <main className="min-w-0 flex-1 overflow-y-auto px-6 py-5">
-          <Outlet />
+          {/* Drawn again when the display time zone changes, so no table keeps times in the old zone. */}
+          <Outlet key={me?.timeZone ?? DEFAULT_TIME_ZONE} />
         </main>
       </div>
     </div>

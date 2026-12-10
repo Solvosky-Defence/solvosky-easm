@@ -11,6 +11,7 @@ import {
   useScans,
 } from './api'
 import type { ListParams, ScanListItem, ScanStatus, ScanTrigger } from './api'
+import { timeZoneLabel } from '../../lib/datetime'
 import { apiMessage, formatDateTime } from './format'
 import { SkeletonRows, SkeletonStatusRow } from '../../components/ui/Skeleton'
 import { ConfirmModal, Modal, RowButton, Stacked, StatusBadge } from './ui'
@@ -169,7 +170,7 @@ export function ScansTable({
   const columns: AdminColumn<ScanListItem>[] = [
     {
       key: 'at',
-      header: 'Requested (IST)',
+      header: `Requested (${timeZoneLabel()})`,
       hideable: false,
       className: 'w-44',
       render: (s) => (

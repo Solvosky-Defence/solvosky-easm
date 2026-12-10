@@ -4,6 +4,8 @@ using FluentValidation;
 
 using SolvoSky.Easm.Application.Common.Exceptions;
 using SolvoSky.Easm.Application.Common.Validation;
+using SolvoSky.Easm.Application.Identity;
+using SolvoSky.Easm.Application.Settings;
 using SolvoSky.Easm.Domain.Identity;
 using SolvoSky.Easm.Domain.Scanning;
 using SolvoSky.Easm.Domain.Scope;
@@ -146,20 +148,35 @@ internal static class OrganizationChecks
     public static async Task<Organization> LoadAsync(IAdminStore store, Guid id, CancellationToken cancellationToken) =>
         await store.FindOrganizationAsync(id, cancellationToken) ?? throw new NotFoundException("organization");
 
-    public static SubscriptionTerms Terms(PlanTier plan, SubscriptionTerm term, DateOnly start, DateOnly? end, decimal amount)
+    /// <summary>Current length of a free trial (Platform settings → General).</summary>
+    public static async Task<int> TrialDaysAsync(IPlatformSettings settings, CancellationToken cancellationToken) =>
+        Math.Clamp(
+            await settings.GetIntAsync(GeneralSettingKeys.TrialDays, SubscriptionTerms.TrialDays, cancellationToken),
+            1,
+            SubscriptionTerms.MaxTrialDays);
+
+    public static SubscriptionTerms Terms(PlanTier plan, SubscriptionTerm term, DateOnly start, DateOnly? end, decimal amount, int trialDays)
     {
-        var endsOn = term == SubscriptionTerm.Custom ? end!.Value : SubscriptionTerms.EndFor(start, term);
+        var endsOn = term == SubscriptionTerm.Custom ? end!.Value : SubscriptionTerms.EndFor(start, term, trialDays);
         var terms = new SubscriptionTerms(plan, term, start, endsOn, amount);
         return terms.Problem() is { } problem
             ? throw new BusinessRuleException("invalid_subscription", "Invalid subscription", problem)
             : terms;
     }
 
-    public static async Task<List<string>> ModulesAsync(IAdminStore store, IReadOnlyList<string> requested, CancellationToken cancellationToken)
+    /// <param name="current">
+    /// Modules the organisation already has. They stay allowed when a module is hidden in Platform settings, so
+    /// hiding one never blocks editing the organisations that use it.
+    /// </param>
+    public static async Task<List<string>> ModulesAsync(
+        IAdminStore store,
+        IReadOnlyList<string> requested,
+        IReadOnlyCollection<string> current,
+        CancellationToken cancellationToken)
     {
         var known = await store.GetModuleCodesAsync(cancellationToken);
         var modules = requested.Select(m => m.Trim().ToLowerInvariant()).Distinct(StringComparer.Ordinal).ToList();
-        if (modules.Count == 0 || modules.Any(m => !known.Contains(m)))
+        if (modules.Count == 0 || modules.Any(m => !known.Contains(m) && !current.Contains(m)))
         {
             throw new BusinessRuleException("invalid_module", "Unknown module", "One or more selected modules do not exist in the module catalogue.");
         }
@@ -232,7 +249,12 @@ internal static class OrganizationChecks
 // ── Handlers ──────────────────────────────────────────────────────────────────────────────────────────
 
 /// <summary>One-form onboarding (SRS FR-ADM-ORG-03): organisation, subscription, modules, allowances, identifiers, first Org Admin.</summary>
-public sealed class CreateOrganizationHandler(IAdminStore store, AdminContext context, UserInvitations invitations, IdentifierOnboarding onboarding)
+public sealed class CreateOrganizationHandler(
+    IAdminStore store,
+    AdminContext context,
+    UserInvitations invitations,
+    IdentifierOnboarding onboarding,
+    IPlatformSettings settings)
 {
     public async Task<CreateOrganizationResult> HandleAsync(CreateOrganizationRequest request, CancellationToken cancellationToken)
     {
@@ -240,8 +262,9 @@ public sealed class CreateOrganizationHandler(IAdminStore store, AdminContext co
         var today = context.Today;
 
         await OrganizationChecks.EnsureNameFreeAsync(store, request.Name, null, cancellationToken);
-        var modules = await OrganizationChecks.ModulesAsync(store, request.Modules, cancellationToken);
-        var terms = OrganizationChecks.Terms(request.Plan, request.Term, request.StartsOn, request.EndsOn, request.Amount);
+        var modules = await OrganizationChecks.ModulesAsync(store, request.Modules, [], cancellationToken);
+        var trialDays = await OrganizationChecks.TrialDaysAsync(settings, cancellationToken);
+        var terms = OrganizationChecks.Terms(request.Plan, request.Term, request.StartsOn, request.EndsOn, request.Amount, trialDays);
         var allowances = request.Allowances is { } a ? new Allowances(a.OrgAdmins, a.Analysts, a.Identifiers) : PlanDefaults.For(request.Plan);
         var identifiers = await OrganizationChecks.IdentifiersAsync(
             store, request.Identifiers ?? [], new HashSet<string>(), allowances.Identifiers, cancellationToken);
@@ -287,7 +310,7 @@ public sealed class UpdateOrganizationHandler(IAdminStore store, AdminContext co
             throw new BusinessRuleException("invalid_date", "Invalid date", "The onboarded date cannot be in the future.");
         }
 
-        var modules = await OrganizationChecks.ModulesAsync(store, request.Modules, cancellationToken);
+        var modules = await OrganizationChecks.ModulesAsync(store, request.Modules, organization.Modules, cancellationToken);
         var usage = await store.GetUsageAsync(id, cancellationToken);
         var allowances = new Allowances(request.Allowances.OrgAdmins, request.Allowances.Analysts, request.Allowances.Identifiers);
         if (allowances.OrgAdmins < usage.OrgAdmins || allowances.Analysts < usage.Analysts || allowances.Identifiers < usage.Identifiers)
@@ -374,14 +397,18 @@ public sealed class DeleteOrganizationHandler(IAdminStore store, AdminContext co
     }
 }
 
-public sealed class ChangeSubscriptionHandler(IAdminStore store, AdminContext context)
+public sealed class ChangeSubscriptionHandler(IAdminStore store, AdminContext context, IPlatformSettings settings)
 {
     public async Task HandleAsync(Guid id, ChangeSubscriptionRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
         var organization = await OrganizationChecks.LoadAsync(store, id, cancellationToken);
-        var modules = await OrganizationChecks.ModulesAsync(store, request.Modules, cancellationToken);
-        var terms = OrganizationChecks.Terms(request.Plan, request.Term, request.StartsOn, request.EndsOn, request.Amount);
+        var modules = await OrganizationChecks.ModulesAsync(store, request.Modules, organization.Modules, cancellationToken);
+        // Editing a running trial keeps its end date, even when the trial length setting changed since it started.
+        var trialDays = request.Term == SubscriptionTerm.Trial && organization.Term == SubscriptionTerm.Trial && request.StartsOn == organization.StartsOn
+            ? organization.EndsOn.DayNumber - organization.StartsOn.DayNumber
+            : await OrganizationChecks.TrialDaysAsync(settings, cancellationToken);
+        var terms = OrganizationChecks.Terms(request.Plan, request.Term, request.StartsOn, request.EndsOn, request.Amount, trialDays);
 
         organization.ChangeSubscription(terms, request.Status);
         organization.SetModules(modules);
@@ -391,14 +418,15 @@ public sealed class ChangeSubscriptionHandler(IAdminStore store, AdminContext co
     }
 }
 
-public sealed class RenewSubscriptionHandler(IAdminStore store, AdminContext context)
+public sealed class RenewSubscriptionHandler(IAdminStore store, AdminContext context, IPlatformSettings settings)
 {
     public async Task HandleAsync(Guid id, RenewSubscriptionRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
         var organization = await OrganizationChecks.LoadAsync(store, id, cancellationToken);
         var plan = request.KeepPackage ? organization.Plan : request.Plan!.Value;
-        var terms = OrganizationChecks.Terms(plan, request.Term, request.StartsOn, request.EndsOn, request.Amount);
+        var trialDays = await OrganizationChecks.TrialDaysAsync(settings, cancellationToken);
+        var terms = OrganizationChecks.Terms(plan, request.Term, request.StartsOn, request.EndsOn, request.Amount, trialDays);
 
         if (terms.EndsOn <= context.Today || terms.EndsOn <= organization.EndsOn)
         {
@@ -407,7 +435,7 @@ public sealed class RenewSubscriptionHandler(IAdminStore store, AdminContext con
 
         if (!request.KeepPackage)
         {
-            organization.SetModules(await OrganizationChecks.ModulesAsync(store, request.Modules!, cancellationToken));
+            organization.SetModules(await OrganizationChecks.ModulesAsync(store, request.Modules!, organization.Modules, cancellationToken));
         }
 
         organization.Renew(terms, context.Today);

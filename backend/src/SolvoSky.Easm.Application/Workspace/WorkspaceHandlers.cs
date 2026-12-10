@@ -4,6 +4,8 @@ using SolvoSky.Easm.Application.Common.Exceptions;
 using SolvoSky.Easm.Application.Common.Paging;
 using SolvoSky.Easm.Application.Common.Security;
 using SolvoSky.Easm.Application.Common.Time;
+using SolvoSky.Easm.Application.Identity;
+using SolvoSky.Easm.Application.Settings;
 using SolvoSky.Easm.Domain.Identity;
 
 namespace SolvoSky.Easm.Application.Workspace;
@@ -68,7 +70,8 @@ public sealed class GetMeHandler(
     IWorkspaceQueries queries,
     IPermissionReader permissions,
     ModuleAccess moduleAccess,
-    IClock clock)
+    IClock clock,
+    IPlatformSettings settings)
 {
     public async Task<MeResponse> HandleAsync(CancellationToken cancellationToken)
     {
@@ -95,7 +98,8 @@ public sealed class GetMeHandler(
             new MeUserDto(user.Id, user.Reference, user.DisplayName, user.Email, user.Role),
             organization,
             modules.Select(m => m.Code).ToList(),
-            granted.Order(StringComparer.Ordinal).ToList());
+            granted.Order(StringComparer.Ordinal).ToList(),
+            await settings.GetStringAsync(GeneralSettingKeys.TimeZone, DisplayTimeZones.Default, cancellationToken));
     }
 }
 

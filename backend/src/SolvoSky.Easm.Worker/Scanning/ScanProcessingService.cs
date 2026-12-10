@@ -24,17 +24,16 @@ internal sealed partial class ScanProcessingService(
             return;
         }
 
-        var parallel = options.Value.SafeParallelScans;
-        var running = new List<Task>(parallel);
+        var running = new List<Task>();
         using var timer = new PeriodicTimer(Interval);
-        LogStarted(logger, parallel);
+        LogStarted(logger);
 
         try
         {
             do
             {
                 running.RemoveAll(t => t.IsCompleted);
-                while (running.Count < parallel && !stoppingToken.IsCancellationRequested)
+                while (running.Count < options.Value.SafeParallelScans && !stoppingToken.IsCancellationRequested)
                 {
                     var scanId = await TryClaimAsync(stoppingToken).ConfigureAwait(false);
                     if (scanId is null)
@@ -61,6 +60,8 @@ internal sealed partial class ScanProcessingService(
         try
         {
             await using var scope = scopes.CreateAsyncScope();
+            // Saved platform settings (speed limits, switches, parallel scans) apply from the next scan on.
+            await scope.ServiceProvider.GetRequiredService<ScanningSettingsRefresher>().RefreshAsync(stoppingToken).ConfigureAwait(false);
             return await scope.ServiceProvider.GetRequiredService<IScanJobProcessor>().ClaimNextAsync(stoppingToken).ConfigureAwait(false);
         }
         catch (Exception exception) when (!stoppingToken.IsCancellationRequested)
@@ -92,8 +93,8 @@ internal sealed partial class ScanProcessingService(
         }
     }
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "Scan processing started: up to {Parallel} scan(s) in parallel")]
-    private static partial void LogStarted(ILogger logger, int parallel);
+    [LoggerMessage(Level = LogLevel.Information, Message = "Scan processing started")]
+    private static partial void LogStarted(ILogger logger);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Scan processing is switched off (Scanning:ProcessScans = false)")]
     private static partial void LogDisabled(ILogger logger);

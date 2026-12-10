@@ -1,4 +1,5 @@
 import { toApiError } from '../../lib/api/errors'
+import { localDateTime } from '../../lib/datetime'
 import type { AdminUser, PlanTier, SubscriptionTerm } from './api'
 
 // Formatting and quick client-side checks for the CPanel. The API validates everything again.
@@ -11,10 +12,7 @@ export function todayIso(): string {
 }
 
 export function formatDateTime(iso: string | null | undefined): string {
-  if (!iso) return 'Not recorded'
-  const date = new Date(iso)
-  if (Number.isNaN(date.getTime())) return 'Not recorded'
-  return date.toLocaleString('en-IN', { timeZone: IST, dateStyle: 'medium', timeStyle: 'short' })
+  return localDateTime(iso) ?? 'Not recorded'
 }
 
 export function formatDate(isoDate: string | null | undefined): string {
@@ -47,14 +45,19 @@ export function remainingLabel(days: number): string {
       : `${days} days remaining`
 }
 
-export const TRIAL_DAYS = 15
+/** Trial length until the current one (Platform settings → General) is loaded. */
+export const DEFAULT_TRIAL_DAYS = 15
 
 /** End date for a term (same rule as the API). Custom terms keep the chosen end date. */
-export function termEnd(start: string, term: SubscriptionTerm): string {
+export function termEnd(
+  start: string,
+  term: SubscriptionTerm,
+  trialDays: number = DEFAULT_TRIAL_DAYS,
+): string {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(start) || term === 'Custom') return ''
   const date = new Date(`${start}T00:00:00Z`)
   if (term === 'Trial') {
-    date.setUTCDate(date.getUTCDate() + TRIAL_DAYS)
+    date.setUTCDate(date.getUTCDate() + trialDays)
   } else {
     const month = date.getUTCMonth()
     date.setUTCFullYear(date.getUTCFullYear() + (term === 'ThreeYears' ? 3 : 1))

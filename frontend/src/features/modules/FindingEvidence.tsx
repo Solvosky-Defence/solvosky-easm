@@ -1,5 +1,5 @@
 import { FactsSkeleton, Skeleton } from '../../components/ui/Skeleton'
-import { formatIst } from '../../lib/datetime'
+import { formatLocal } from '../../lib/datetime'
 import { changedFields, useFinding, useFindingHistory } from './findings-api'
 import type { AssetChange, AssetEvidence, WhoisEvidence } from './findings-api'
 
@@ -26,12 +26,12 @@ export function FindingEvidence({ findingId }: { findingId: string }) {
         Evidence
       </h3>
       <dl className="divide-y divide-border/60">
-        <Fact label="First seen" value={formatIst(data.row.firstSeenAt)} />
-        <Fact label="Last seen" value={formatIst(data.row.lastSeenAt)} />
+        <Fact label="First seen" value={formatLocal(data.row.firstSeenAt)} />
+        <Fact label="Last seen" value={formatLocal(data.row.lastSeenAt)} />
         {data.statusChangedAt && (
           <Fact
             label="Status set"
-            value={`${formatIst(data.statusChangedAt)}${data.statusChangedByName ? ` by ${data.statusChangedByName}` : data.autoResolvedAt ? ' automatically' : ''}`}
+            value={`${formatLocal(data.statusChangedAt)}${data.statusChangedByName ? ` by ${data.statusChangedByName}` : data.autoResolvedAt ? ' automatically' : ''}`}
           />
         )}
         {data.whois ? <WhoisFacts whois={data.whois} /> : <AssetFacts asset={data.asset} />}
@@ -71,7 +71,7 @@ function showValue(field: string, value: unknown): string {
     return '—'
   if (Array.isArray(value)) return value.map(String).join(', ')
   if (typeof value === 'boolean') return value ? 'Yes' : 'No'
-  if (typeof value === 'string' && field.endsWith('At')) return formatIst(value) || value
+  if (typeof value === 'string' && field.endsWith('At')) return formatLocal(value) || value
   if (typeof value === 'object') return JSON.stringify(value)
   return String(value)
 }
@@ -101,7 +101,7 @@ export function FindingHistorySection({ findingId }: { findingId: string }) {
       </h3>
       <p className="py-1 text-xs text-muted-foreground">
         {data.seenInScans > 0
-          ? `Seen in ${data.seenInScans} scan${data.seenInScans === 1 ? '' : 's'}${data.firstScanSeenAt ? ` since ${formatIst(data.firstScanSeenAt)}` : ''}`
+          ? `Seen in ${data.seenInScans} scan${data.seenInScans === 1 ? '' : 's'}${data.firstScanSeenAt ? ` since ${formatLocal(data.firstScanSeenAt)}` : ''}`
           : 'Scan history starts with the next scan'}
       </p>
       {shown.length === 0 ? (
@@ -131,7 +131,7 @@ function ChangeEntry({ change, previous }: { change: AssetChange; previous?: Ass
   return (
     <li className="py-2 text-xs">
       <div className="mb-1 flex items-center justify-between gap-2">
-        <span className="font-medium">{formatIst(change.observedAt)}</span>
+        <span className="font-medium">{formatLocal(change.observedAt)}</span>
         <span className="text-[10px] uppercase tracking-wider text-muted-foreground">
           {previous ? 'Changed' : 'First recorded'}
         </span>
@@ -188,7 +188,7 @@ function AssetFacts({ asset }: { asset: AssetEvidence }) {
       <Fact label="Page title" value={asset.httpTitle} />
       <Fact label="Server" value={asset.httpServer} />
       <Fact label="Found via" value={asset.sources.join(', ')} />
-      <Fact label="Last checked" value={formatIst(asset.lastCheckedAt)} />
+      <Fact label="Last checked" value={formatLocal(asset.lastCheckedAt)} />
     </>
   )
 }
@@ -197,8 +197,8 @@ function WhoisFacts({ whois }: { whois: WhoisEvidence }) {
   return (
     <>
       <Fact label="Registrar" value={whois.registrar} />
-      <Fact label="Registered" value={formatIst(whois.registeredAt)} />
-      <Fact label="Expires" value={formatIst(whois.expiresAt)} />
+      <Fact label="Registered" value={formatLocal(whois.registeredAt)} />
+      <Fact label="Expires" value={formatLocal(whois.expiresAt)} />
       <Fact label="Name servers" value={whois.nameServers.join(', ')} mono />
       <Fact label="Registry status" value={whois.statusCodes.join(', ')} mono />
       <Fact label="Transfer lock" value={whois.hasTransferLock ? 'Yes' : 'No'} />
@@ -217,17 +217,17 @@ function WhoisFacts({ whois }: { whois: WhoisEvidence }) {
       {whois.registrarChangedAt && (
         <Fact
           label="Registrar change"
-          value={`${formatIst(whois.registrarChangedAt)} (was ${whois.previousRegistrar ?? 'unknown'})`}
+          value={`${formatLocal(whois.registrarChangedAt)} (was ${whois.previousRegistrar ?? 'unknown'})`}
         />
       )}
       {whois.nameServersChangedAt && (
         <Fact
           label="Name server change"
-          value={`${formatIst(whois.nameServersChangedAt)} (was ${whois.previousNameServers.join(', ') || 'unknown'})`}
+          value={`${formatLocal(whois.nameServersChangedAt)} (was ${whois.previousNameServers.join(', ') || 'unknown'})`}
         />
       )}
       <Fact label="Source" value={`${whois.source} · ${whois.server}`} mono />
-      <Fact label="Fetched" value={formatIst(whois.fetchedAt)} />
+      <Fact label="Fetched" value={formatLocal(whois.fetchedAt)} />
     </>
   )
 }

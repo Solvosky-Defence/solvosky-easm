@@ -17,7 +17,7 @@ internal sealed partial class AutoScanService(
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        if (!options.Value.ProcessScans || !options.Value.AutoScans)
+        if (!options.Value.ProcessScans)
         {
             LogOff(logger);
             return;
@@ -31,6 +31,12 @@ internal sealed partial class AutoScanService(
                 try
                 {
                     await using var scope = scopes.CreateAsyncScope();
+                    await scope.ServiceProvider.GetRequiredService<ScanningSettingsRefresher>().RefreshAsync(stoppingToken).ConfigureAwait(false);
+                    if (!options.Value.AutoScans)
+                    {
+                        continue; // switched off (Platform settings → Scanning, or Scanning:AutoScans); checked again on the next tick
+                    }
+
                     var queued = await scope.ServiceProvider.GetRequiredService<AutoScanScheduler>().QueueDueAsync(stoppingToken).ConfigureAwait(false);
                     if (queued > 0)
                     {
@@ -50,7 +56,7 @@ internal sealed partial class AutoScanService(
         }
     }
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "Automatic scans are switched off (Scanning:ProcessScans / Scanning:AutoScans); only requested scans run")]
+    [LoggerMessage(Level = LogLevel.Information, Message = "This process does not run scans (Scanning:ProcessScans = false), so it queues no automatic scans either")]
     private static partial void LogOff(ILogger logger);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Queued {Count} automatic scan(s)")]

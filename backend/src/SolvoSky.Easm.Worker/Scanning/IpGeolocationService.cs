@@ -1,3 +1,4 @@
+using SolvoSky.Easm.Infrastructure.Scanning;
 using SolvoSky.Easm.Infrastructure.Scanning.Geo;
 
 namespace SolvoSky.Easm.Worker.Scanning;
@@ -23,6 +24,7 @@ internal sealed partial class IpGeolocationService(IServiceScopeFactory scopes, 
                 try
                 {
                     await using var scope = scopes.CreateAsyncScope();
+                    await scope.ServiceProvider.GetRequiredService<ScanningSettingsRefresher>().RefreshAsync(stoppingToken).ConfigureAwait(false);
                     await scope.ServiceProvider.GetRequiredService<IpGeolocationRefresher>().RefreshAsync(stoppingToken).ConfigureAwait(false);
                 }
                 catch (Exception exception) when (!stoppingToken.IsCancellationRequested)

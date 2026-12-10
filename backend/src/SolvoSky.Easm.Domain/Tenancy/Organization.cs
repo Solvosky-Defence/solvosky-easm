@@ -66,13 +66,18 @@ public static class PlanDefaults
 /// <summary>One subscription period: plan, duration, dates and amount (SRS FR-ADM-SUB-03/05).</summary>
 public sealed record SubscriptionTerms(PlanTier Plan, SubscriptionTerm Term, DateOnly StartsOn, DateOnly EndsOn, decimal Amount)
 {
+    /// <summary>Default trial length; the current one is the platform setting <c>subscription.trial-days</c>.</summary>
     public const int TrialDays = 15;
+
+    /// <summary>Longest trial the platform setting allows.</summary>
+    public const int MaxTrialDays = 90;
+
     public const decimal MaxAmount = 1_000_000_000m;
 
     /// <summary>End date calculated from the start date (all terms except Custom).</summary>
-    public static DateOnly EndFor(DateOnly start, SubscriptionTerm term) => term switch
+    public static DateOnly EndFor(DateOnly start, SubscriptionTerm term, int trialDays = TrialDays) => term switch
     {
-        SubscriptionTerm.Trial => start.AddDays(TrialDays),
+        SubscriptionTerm.Trial => start.AddDays(trialDays),
         SubscriptionTerm.OneYear => start.AddYears(1),
         SubscriptionTerm.ThreeYears => start.AddYears(3),
         _ => throw new ArgumentOutOfRangeException(nameof(term), "Custom terms have a chosen end date."),
@@ -86,7 +91,14 @@ public sealed record SubscriptionTerms(PlanTier Plan, SubscriptionTerm Term, Dat
             return "The end date must be after the start date.";
         }
 
-        if (Term != SubscriptionTerm.Custom && EndsOn != EndFor(StartsOn, Term))
+        // The trial length is a platform setting, so an existing trial may be longer or shorter than today's value.
+        var datesMatch = Term switch
+        {
+            SubscriptionTerm.Custom => true,
+            SubscriptionTerm.Trial => EndsOn <= StartsOn.AddDays(MaxTrialDays),
+            _ => EndsOn == EndFor(StartsOn, Term),
+        };
+        if (!datesMatch)
         {
             return "The dates do not match the selected duration.";
         }

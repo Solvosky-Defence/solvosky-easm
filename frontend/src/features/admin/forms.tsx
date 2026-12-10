@@ -46,6 +46,7 @@ import {
 } from './format'
 import { Skeleton, SkeletonGroup } from '../../components/ui/Skeleton'
 import { Field, Help, Modal, RowButton, StatusBadge, fieldClass } from './ui'
+import { useTrialDays } from './settings-api'
 import { useModuleOptions } from './use-module-options'
 
 // Create / edit dialogs for the CPanel. Quick checks here; the API validates and enforces every rule and its
@@ -131,9 +132,10 @@ interface Period {
 }
 
 function PeriodFields({ value, onChange }: { value: Period; onChange: (p: Period) => void }) {
+  const trialDays = useTrialDays()
   const set = (changes: Partial<Period>) => {
     const next = { ...value, ...changes }
-    if (next.term !== 'Custom') next.end = termEnd(next.start, next.term)
+    if (next.term !== 'Custom') next.end = termEnd(next.start, next.term, trialDays)
     if (next.term === 'Trial') next.amount = '0'
     onChange(next)
   }
@@ -148,7 +150,7 @@ function PeriodFields({ value, onChange }: { value: Period; onChange: (p: Period
         >
           {TERMS.map((t) => (
             <option key={t} value={t}>
-              {TERM_LABELS[t]}
+              {t === 'Trial' ? `${TERM_LABELS.Trial} – ${trialDays} days` : TERM_LABELS[t]}
             </option>
           ))}
         </select>
@@ -165,7 +167,7 @@ function PeriodFields({ value, onChange }: { value: Period; onChange: (p: Period
         <input
           type="date"
           className={fieldClass}
-          value={value.end}
+          value={value.end || termEnd(value.start, value.term, trialDays)}
           readOnly={value.term !== 'Custom'}
           onChange={(e) => set({ end: e.target.value })}
         />
@@ -471,7 +473,7 @@ export function CreateOrganizationForm({
   const [period, setPeriod] = useState<Period>(() => ({
     term: 'Trial',
     start: todayIso(),
-    end: termEnd(todayIso(), 'Trial'),
+    end: '', // shown by PeriodFields, which knows the current trial length
     amount: '0',
   }))
   const [adminName, setAdminName] = useState('')

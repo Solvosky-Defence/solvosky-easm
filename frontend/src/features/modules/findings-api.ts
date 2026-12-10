@@ -1,6 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { apiClient } from '../../lib/api/client'
-import { formatIst } from '../../lib/datetime'
+import { formatLocal } from '../../lib/datetime'
 import type { FindingStatus, ResultRow, RowActivity, Severity } from './types'
 
 // Findings API (backend: Api/Controllers/FindingsController.cs, Application/Findings). Generic per
@@ -261,7 +261,7 @@ const EVENT_TEXT: Record<FindingEventKind, (e: FindingEvent) => string> = {
 /** History entries in the Comments & History dialog (oldest first; the dialog shows newest first). */
 export function toActivity(events: FindingEvent[]): RowActivity[] {
   return events.map((e): RowActivity => ({
-    at: formatIst(e.at),
+    at: formatLocal(e.at),
     kind: e.kind === 'Comment' ? 'comment' : 'status',
     text: `${EVENT_TEXT[e.kind](e)}${e.actorName ? ` — ${e.actorName}` : e.kind === 'Comment' ? '' : ' — scanner'}`,
   }))

@@ -1,10 +1,12 @@
+using System.Globalization;
+
 using SolvoSky.Easm.Domain.Common;
 using SolvoSky.Easm.Domain.Identity;
 
 namespace SolvoSky.Easm.Domain.Catalog;
 
 // Platform-wide catalogues (SRS 3.7, ADR 0002). Not tenant-owned. Referenced in code by stable codes.
-// Seeded by migrations; editing from the Admin Panel (Platform settings) is added in Phase C.
+// Seeded by migrations; modules, sub-modules and platform settings are edited in CPanel → Platform settings.
 
 /// <summary>Release status shown in the UI: Hidden items are never returned to the frontend.</summary>
 public enum CatalogStatus
@@ -18,6 +20,8 @@ public enum CatalogStatus
 /// <summary>A security module in the workspace sidebar (SRS FR-DYN-01), e.g. <c>surfacewatch</c>.</summary>
 public sealed class ModuleDefinition : Entity
 {
+    public const int NameMaxLength = 100;
+
     private readonly List<SubModuleDefinition> _subModules = [];
 
     private ModuleDefinition()
@@ -41,6 +45,15 @@ public sealed class ModuleDefinition : Entity
     public CatalogStatus Status { get; private set; }
 
     public IReadOnlyCollection<SubModuleDefinition> SubModules => _subModules;
+
+    /// <summary>Changes what people see; the code, icon and route stay fixed because code refers to them.</summary>
+    public void Update(string name, CatalogStatus status)
+    {
+        Name = CatalogName.Normalise(name);
+        Status = status;
+    }
+
+    public void MoveTo(int displayOrder) => DisplayOrder = displayOrder;
 }
 
 /// <summary>A page of a module (SRS 5.2), e.g. SurfaceWatch → Open Ports.</summary>
@@ -66,6 +79,25 @@ public sealed class SubModuleDefinition : Entity
 
     /// <summary>Result table columns of this page, in display order (SRS FR-DYN-15).</summary>
     public IReadOnlyCollection<ColumnDefinition> Columns => _columns;
+
+    public void Update(string name, CatalogStatus status, int displayOrder)
+    {
+        Name = CatalogName.Normalise(name);
+        Status = status;
+        DisplayOrder = displayOrder;
+    }
+}
+
+internal static class CatalogName
+{
+    public static string Normalise(string name)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        var value = name.Trim();
+        return value.Length <= ModuleDefinition.NameMaxLength
+            ? value
+            : throw new ArgumentException("The name is too long.", nameof(name));
+    }
 }
 
 /// <summary>
@@ -210,7 +242,37 @@ public sealed class PlatformSetting : Entity
 
     public string? Description { get; private set; }
 
-    /// <summary>Changes a Boolean setting (e.g. the scanning kill switch). Other types change through migrations.</summary>
+    /// <summary>
+    /// A setting that is stored the first time a Super Admin changes it. Until then there is no row and the server's
+    /// own configuration applies.
+    /// </summary>
+    public static PlatformSetting Create(string key, SettingValueType valueType, string value, string description)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(key);
+        var setting = new PlatformSetting { Key = key, ValueType = valueType, Description = description };
+        setting.SetValue(value);
+        return setting;
+    }
+
+    /// <summary>Changes the value. It must parse as the setting's type; the allowed range is checked by the use case.</summary>
+    public void SetValue(string value)
+    {
+        ArgumentNullException.ThrowIfNull(value);
+        var valid = ValueType switch
+        {
+            SettingValueType.Integer => int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out _),
+            SettingValueType.Boolean => value is "true" or "false",
+            _ => value.Length is > 0 and <= 1000,
+        };
+        if (!valid)
+        {
+            throw new ArgumentException($"The value does not fit setting {Key}.", nameof(value));
+        }
+
+        Value = value;
+    }
+
+    /// <summary>Changes a Boolean setting (e.g. the scanning kill switch).</summary>
     public void SetBoolean(bool value)
     {
         if (ValueType != SettingValueType.Boolean)

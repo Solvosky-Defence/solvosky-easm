@@ -37,7 +37,7 @@ Security Policy (`connect-src 'self'`) all stay same-origin, exactly as in local
 | API + Worker | Render free web service (one container) | 512 MB, small CPU share; sleeps after 15 idle minutes – queued scans and e-mails wait until the next visit wakes it, and a scan cut off by sleep is retried |
 | Database | Render free Postgres | 1 GB, **deleted 30 days after creation** (14-day grace), no backups – test data only |
 | Cache | Render free Key Value | 25 MB, not persisted |
-| Scans | In the API container | Only requested scans: onboarding first scans and **Scan now**. Daily Auto scans are off (`Scanning__AutoScans`); IP location lookups are on (`Scanning__GeoLocation`, light HTTPS calls, cached 30 days); one scan at a time |
+| Scans | In the API container | Only requested scans: onboarding first scans and **Scan now**. Daily Auto scans are off (`Scanning__AutoScans`, or CPanel → Platform settings → Scanning, which wins once changed there); IP location lookups are on (`Scanning__GeoLocation`, light HTTPS calls, cached 30 days); one scan at a time |
 
 ## Rules
 

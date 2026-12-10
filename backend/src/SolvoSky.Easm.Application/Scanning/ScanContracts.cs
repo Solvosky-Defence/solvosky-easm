@@ -94,6 +94,24 @@ public static class ScanSettingKeys
     public const string Enabled = "scanning.enabled";
 
     public const string DailyManualLimit = "scanning.daily-manual-limit";
+
+    // Stored only once a Super Admin changes them; until then the Worker's own configuration applies.
+
+    public const string AutoScans = "scanning.auto-scans";
+
+    public const string AutoIntervalHours = "scanning.auto-interval-hours";
+
+    public const string ParallelScans = "scanning.parallel-scans";
+
+    public const string DnsPerSecond = "scanning.dns-per-second";
+
+    public const string HttpPerSecond = "scanning.http-per-second";
+
+    public const string PortScan = "scanning.port-scan";
+
+    public const string WafProbe = "scanning.waf-probe";
+
+    public const string IpLocation = "scanning.ip-location";
 }
 
 /// <summary>Reasons a scan is skipped (stored as the scan's error code, shown in the CPanel).</summary>

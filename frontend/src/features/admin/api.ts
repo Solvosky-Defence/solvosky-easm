@@ -247,7 +247,7 @@ export const isScanActive = (status: ScanStatus) => status === 'Queued' || statu
 // ── Labels ────────────────────────────────────────────────────────────────────────────────────────────
 
 export const TERM_LABELS: Record<SubscriptionTerm, string> = {
-  Trial: 'Free trial – 15 days',
+  Trial: 'Free trial',
   OneYear: '1 year subscription',
   ThreeYears: '3 year subscription',
   Custom: 'Custom dates',
@@ -551,12 +551,10 @@ export const useStartScan = () =>
 export const useCancelScan = () =>
   useAdminMutation((id: string) => post(`${base}/scans/${id}/cancel`))
 
-/** Platform kill switch: off stops every scan at once. */
+/** Platform kill switch: off stops every scan at once. Needs the password and authenticator code again. */
 export const useSetScanningEnabled = () =>
-  useAdminMutation(async (enabled: boolean) => {
-    const response = await apiClient.put<ScanningStatus>(`${base}/scanning/kill-switch`, {
-      enabled,
-    })
+  useAdminMutation(async (input: { enabled: boolean; password: string; code?: string }) => {
+    const response = await apiClient.put<ScanningStatus>(`${base}/scanning/kill-switch`, input)
     return response.data
   })
 

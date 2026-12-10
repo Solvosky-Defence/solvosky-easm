@@ -53,7 +53,7 @@ import { useMe } from '../../features/workspace/api'
 import { moduleView } from '../../features/modules/view-specs'
 import { describeError } from '../../lib/api/errors'
 import { cn } from '../../lib/cn'
-import { formatIst } from '../../lib/datetime'
+import { formatLocal } from '../../lib/datetime'
 import { PageHeader } from '../PageHeader'
 
 /**
@@ -456,7 +456,7 @@ function LiveCommentsDialog({
 function scanLine(scan: ScanBrief): string {
   if (scan.status === 'Queued') return 'Scan queued'
   if (scan.status === 'Running') return `Scanning now (${scan.progressPercent}%)`
-  const when = formatIst(scan.finishedAt ?? scan.createdAt)
+  const when = formatLocal(scan.finishedAt ?? scan.createdAt)
   return scan.status === 'Succeeded'
     ? `Last scanned ${when}`
     : `Last scan ${scan.status.toLowerCase()} ${when}`

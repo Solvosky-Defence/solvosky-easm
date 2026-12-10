@@ -11,6 +11,8 @@ import {
   Users,
 } from 'lucide-react'
 import { Outlet } from 'react-router'
+import { useMe } from '../features/workspace/api'
+import { DEFAULT_TIME_ZONE } from '../lib/datetime'
 import { AppHeader } from './AppHeader'
 import { NavItemLink, NavSection, SidebarShell } from './Sidebar'
 import type { NavItem } from './Sidebar'
@@ -59,6 +61,8 @@ const adminSections: { title: string; items: NavItem[] }[] = [
 ]
 
 export function AdminLayout() {
+  const { data: me } = useMe()
+
   return (
     <div className="flex h-screen gap-3 overflow-hidden bg-background p-3">
       <SidebarShell tagline="Super Admin" footer="Platform administration · all actions audited">
@@ -78,7 +82,8 @@ export function AdminLayout() {
           status="All organisations"
         />
         <main className="min-w-0 flex-1 overflow-y-auto px-6 py-6 xl:px-8">
-          <Outlet />
+          {/* Drawn again when the display time zone changes, so no table keeps times in the old zone. */}
+          <Outlet key={me?.timeZone ?? DEFAULT_TIME_ZONE} />
         </main>
       </div>
     </div>

@@ -53,13 +53,15 @@ public sealed record MeOrganizationDto(
 
 /// <summary>
 /// Who is signed in and what they may use (SRS FR-ROLE-07): the UI adapts to it, the API enforces it again on
-/// every request. Contains no secrets (no hashes, stamps, MFA data or session IDs).
+/// every request. Contains no secrets (no hashes, stamps, MFA data or session IDs). <c>TimeZone</c> is the IANA zone
+/// the UI shows times in (Platform settings → General).
 /// </summary>
 public sealed record MeResponse(
     MeUserDto User,
     MeOrganizationDto? Organization,
     IReadOnlyList<string> Modules,
-    IReadOnlyList<string> Permissions);
+    IReadOnlyList<string> Permissions,
+    string TimeZone);
 
 public sealed record WatchListItemDto(
     Guid Id,

@@ -15,6 +15,7 @@ import {
   useUsers,
 } from './api'
 import type { Activity, AdminUser, Identifier, Invitation, ListParams } from './api'
+import { timeZoneLabel } from '../../lib/datetime'
 import { apiMessage, formatDateTime, invitationLine } from './format'
 import { InvitationDialog, ReviewIdentifierDialog, UserForm } from './forms'
 import { ConfirmModal, RowButton, Stacked, StatusBadge } from './ui'
@@ -343,7 +344,7 @@ export function ActivityTable({
   const columns: AdminColumn<Activity>[] = [
     {
       key: 'at',
-      header: 'Date (IST)',
+      header: `Date (${timeZoneLabel()})`,
       hideable: false,
       className: 'w-52',
       render: (a) => <span className="tabular-nums">{formatDateTime(a.occurredAt)}</span>,

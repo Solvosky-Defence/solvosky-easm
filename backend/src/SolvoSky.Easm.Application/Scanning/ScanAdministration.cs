@@ -1,8 +1,10 @@
 using FluentValidation;
 
 using SolvoSky.Easm.Application.Admin;
+using SolvoSky.Easm.Application.Authentication;
 using SolvoSky.Easm.Application.Common.Exceptions;
 using SolvoSky.Easm.Application.Common.Paging;
+using SolvoSky.Easm.Application.Common.Validation;
 using SolvoSky.Easm.Application.Identity;
 using SolvoSky.Easm.Domain.Scanning;
 
@@ -57,7 +59,19 @@ public sealed record ScanDetailDto(ScanListItemDto Scan, IReadOnlyList<ScanStepD
 /// </param>
 public sealed record ScanningStatusDto(bool Enabled, int DailyManualLimit, int Queued, int Running, DateTimeOffset? OldestWaitingSince);
 
-public sealed record SetScanningEnabledRequest(bool Enabled);
+/// <param name="Password">The Super Admin's own password, asked again for this action (SRS FR-AUTH-12).</param>
+/// <param name="Code">Current authenticator code (required when the account uses two-step verification).</param>
+public sealed record SetScanningEnabledRequest(bool Enabled, string? Password = null, string? Code = null);
+
+public sealed class SetScanningEnabledRequestValidator : AbstractValidator<SetScanningEnabledRequest>
+{
+    public SetScanningEnabledRequestValidator()
+    {
+        RuleFor(x => x.Password).NotEmpty().WithMessage("Enter your password.");
+        RuleFor(x => x.Password).Must(p => p is null || p.Length <= 1024).WithMessage("The password is too long.");
+        RuleFor(x => x.Code).SafeText(20);
+    }
+}
 
 public sealed class ScanListQuery : PagedQuery
 {
@@ -182,12 +196,21 @@ public sealed class GetScanningStatusHandler(IScanAdministration scans, IPlatfor
     }
 }
 
-/// <summary>Platform kill switch (SRS FR-SCN, plan "Abuse of Scan now"): off stops every scan at once.</summary>
-public sealed class SetScanningEnabledHandler(IScanAdministration scans, IAdminStore store, AdminContext context, GetScanningStatusHandler status)
+/// <summary>
+/// Platform kill switch (SRS FR-SCN, plan "Abuse of Scan now"): off stops every scan at once. Needs the Super Admin's
+/// password and authenticator code again (FR-AUTH-12).
+/// </summary>
+public sealed class SetScanningEnabledHandler(
+    IScanAdministration scans,
+    IAdminStore store,
+    AdminContext context,
+    GetScanningStatusHandler status,
+    Reauthentication reauthentication)
 {
     public async Task<ScanningStatusDto> HandleAsync(SetScanningEnabledRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
+        await reauthentication.ConfirmAsync(request.Password, request.Code, cancellationToken);
         await scans.SetScanningEnabledAsync(request.Enabled, cancellationToken);
         context.Audit(
             null,

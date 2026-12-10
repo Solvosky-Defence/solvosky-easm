@@ -451,7 +451,7 @@ public sealed class AssetScopeApiTests(PostgresApiFactory factory) : IClassFixtu
         var tenant = await CreateOrganizationAsync(app, superAdmin, AssetScope);
         try
         {
-            using var off = await superAdmin.PutAsJsonAsync("/api/v1/admin/scanning/kill-switch", new { enabled = false });
+            using var off = await superAdmin.PutAsJsonAsync("/api/v1/admin/scanning/kill-switch", new { enabled = false, password = Password });
             off.StatusCode.ShouldBe(HttpStatusCode.OK);
             (await JsonAsync(off)).GetProperty("enabled").GetBoolean().ShouldBeFalse();
 
@@ -461,7 +461,7 @@ public sealed class AssetScopeApiTests(PostgresApiFactory factory) : IClassFixtu
         }
         finally
         {
-            (await superAdmin.PutAsJsonAsync("/api/v1/admin/scanning/kill-switch", new { enabled = true })).StatusCode.ShouldBe(HttpStatusCode.OK);
+            (await superAdmin.PutAsJsonAsync("/api/v1/admin/scanning/kill-switch", new { enabled = true, password = Password })).StatusCode.ShouldBe(HttpStatusCode.OK);
         }
 
         (await JsonAsync(await superAdmin.GetAsync("/api/v1/admin/scanning"))).GetProperty("enabled").GetBoolean().ShouldBeTrue();

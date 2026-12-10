@@ -4,6 +4,7 @@ using SolvoSky.Easm.Application.Common.Exceptions;
 using SolvoSky.Easm.Application.Common.Paging;
 using SolvoSky.Easm.Application.Common.Security;
 using SolvoSky.Easm.Application.Common.Time;
+using SolvoSky.Easm.Application.Identity;
 using SolvoSky.Easm.Application.Workspace;
 using SolvoSky.Easm.Domain.Identity;
 using SolvoSky.Easm.Domain.Tenancy;
@@ -34,7 +35,7 @@ public sealed class WorkspaceHandlerTests
         var registry = new GetModuleRegistryHandler(new FakeRegistryReader(), new PassThroughCache());
         var access = new ModuleAccess(context, _queries, registry);
         _queries.User = new MeUserRow(UserId, "UR-2026-001", "Test User", "user@example.com", role, superAdmin ? null : OrgA);
-        var me = new GetMeHandler(context, _queries, new FakePermissions(), access, new FixedClock());
+        var me = new GetMeHandler(context, _queries, new FakePermissions(), access, new FixedClock(), new FakeSettings());
         return (access, me);
     }
 
@@ -136,6 +137,15 @@ public sealed class WorkspaceHandlerTests
     private sealed class FixedClock : IClock
     {
         public DateTimeOffset UtcNow => new(2026, 11, 30, 6, 30, 0, TimeSpan.Zero);
+    }
+
+    private sealed class FakeSettings : IPlatformSettings
+    {
+        public Task<int> GetIntAsync(string key, int defaultValue, CancellationToken cancellationToken) => Task.FromResult(defaultValue);
+
+        public Task<bool> GetBoolAsync(string key, bool defaultValue, CancellationToken cancellationToken) => Task.FromResult(defaultValue);
+
+        public Task<string> GetStringAsync(string key, string defaultValue, CancellationToken cancellationToken) => Task.FromResult(defaultValue);
     }
 
     private sealed class FakePermissions : IPermissionReader

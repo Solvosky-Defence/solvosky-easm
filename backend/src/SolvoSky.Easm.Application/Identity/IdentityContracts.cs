@@ -63,6 +63,9 @@ public interface IPlatformSettings
 
     /// <summary>true/false setting; anything else (or a missing row) gives <paramref name="defaultValue"/>.</summary>
     Task<bool> GetBoolAsync(string key, bool defaultValue, CancellationToken cancellationToken);
+
+    /// <summary>Text setting; a missing or empty one gives <paramref name="defaultValue"/>.</summary>
+    Task<string> GetStringAsync(string key, string defaultValue, CancellationToken cancellationToken);
 }
 
 /// <summary>Keys of platform settings used by identity features.</summary>

@@ -157,7 +157,15 @@ in parallel (still paced by `HttpProbesPerSecond`), and existing findings are lo
 Typical time: 1–3 minutes per domain with a few hundred subdomains; much longer only when crt.sh is slow or
 Cert Spotter rate-limits (set `CertSpotterApiKey`).
 
-Platform settings (database, CPanel → Scans): `scanning.enabled` (kill switch) and `scanning.daily-manual-limit`.
+**Platform settings → Scanning (CPanel).** Stored in `catalog.platform_settings`: `scanning.enabled` (kill switch),
+`scanning.daily-manual-limit`, `scanning.auto-scans`, `scanning.auto-interval-hours`, `scanning.parallel-scans`,
+`scanning.dns-per-second`, `scanning.http-per-second`, `scanning.port-scan`, `scanning.waf-probe` and
+`scanning.ip-location`. Except for the first two, a row exists only after a Super Admin changed the value; until then
+the Worker's `Scanning` configuration applies and the page shows "Server default". **A saved value wins over the
+configuration**, so later changes to e.g. `Scanning__AutoScans` have no effect for it. The Worker reads the settings
+again before every claim (5 s), scheduler tick (5 min) and location run (15 min) – no restart. The page shows the
+*API's* copy of the defaults: when the API and the Worker run in separate containers, give both the same `Scanning`
+values. Never seed these keys in a migration without checking for existing rows (unique key).
 
 ## Email Security (module code `mailshield`)
 One finding per verified domain and sub-module, on a `MailDomain` asset; DNS answers need both resolvers to agree,
@@ -232,7 +240,8 @@ Customer workspace (permission in brackets):
 CPanel (Super Admin):
 - `POST /api/v1/admin/organizations/{id}/scans` `{ moduleCode, subModuleCode? }` → 202, or 422 with the skip reason
 - `GET /api/v1/admin/scans`, `GET /api/v1/admin/scans/{id}`, `POST /api/v1/admin/scans/{id}/cancel`
-- `GET /api/v1/admin/scanning`, `PUT /api/v1/admin/scanning/kill-switch` `{ enabled }` (platform.settings.manage)
+- `GET /api/v1/admin/scanning`, `PUT /api/v1/admin/scanning/kill-switch` `{ enabled, password, code }` (platform.settings.manage; password and authenticator code again – 422 `reauthentication_failed`, five failures block for 15 minutes)
+- `GET|PUT /api/v1/admin/settings/scanning` (platform.settings.manage)
 
 ## Troubleshooting
 | Symptom | Check |

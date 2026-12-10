@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { apiClient } from '../../lib/api/client'
+import { setDisplayTimeZone } from '../../lib/datetime'
 import type { UserRole } from '../auth/api'
 import type { ModuleDefinition } from '../catalog/api'
 
@@ -26,6 +27,8 @@ export interface Me {
   organization?: MeOrganization
   modules: string[]
   permissions: string[]
+  /** IANA zone times are shown in (Platform settings → General). */
+  timeZone?: string
 }
 
 export type WatchListStatus = 'Pending' | 'Verified' | 'Rejected'
@@ -48,7 +51,11 @@ export const workspaceKeys = {
 export function useMe() {
   return useQuery({
     queryKey: workspaceKeys.me,
-    queryFn: async ({ signal }) => (await apiClient.get<Me>('/me', { signal })).data,
+    queryFn: async ({ signal }) => {
+      const me = (await apiClient.get<Me>('/me', { signal })).data
+      setDisplayTimeZone(me.timeZone)
+      return me
+    },
     staleTime: 60_000,
   })
 }

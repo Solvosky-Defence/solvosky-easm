@@ -1,9 +1,15 @@
+using System.Globalization;
+
+using SolvoSky.Easm.Application.Scanning;
+using SolvoSky.Easm.Application.Settings;
+
 namespace SolvoSky.Easm.Infrastructure.Scanning;
 
 /// <summary>
 /// Scanner settings (section <c>Scanning</c>). Every value has a safe default and is clamped, so a typo cannot
 /// turn the scanner into a flood. Data sources and resolvers are fixed in code, not configurable, so configuration
-/// can never point the scanner at an internal host (SSRF).
+/// can never point the scanner at an internal host (SSRF). The values offered in CPanel → Platform settings → Scanning
+/// can be changed there; a saved value wins over the configuration (<see cref="LiveScanningOptions"/>).
 /// </summary>
 public sealed class ScanningOptions
 {
@@ -145,4 +151,39 @@ public sealed class ScanningOptions
     internal string SafeUserAgent => string.IsNullOrWhiteSpace(UserAgent) || UserAgent.Length > 200 || UserAgent.Any(char.IsControl)
         ? "SolvoSkyDefender-Scanner/1.0"
         : UserAgent.Trim();
+
+    /// <summary>A copy with the saved platform settings applied. Unknown or unreadable values are ignored.</summary>
+    internal ScanningOptions With(IReadOnlyDictionary<string, string> saved)
+    {
+        var copy = (ScanningOptions)MemberwiseClone();
+        copy.AutoScans = Switch(ScanSettingKeys.AutoScans, AutoScans);
+        copy.AutoScanIntervalHours = Number(ScanSettingKeys.AutoIntervalHours, AutoScanIntervalHours);
+        copy.MaxParallelScans = Number(ScanSettingKeys.ParallelScans, MaxParallelScans);
+        copy.DnsQueriesPerSecond = Number(ScanSettingKeys.DnsPerSecond, DnsQueriesPerSecond);
+        copy.HttpProbesPerSecond = Number(ScanSettingKeys.HttpPerSecond, HttpProbesPerSecond);
+        copy.PortScan = Switch(ScanSettingKeys.PortScan, PortScan);
+        copy.WafProbe = Switch(ScanSettingKeys.WafProbe, WafProbe);
+        copy.GeoLocation = Switch(ScanSettingKeys.IpLocation, GeoLocation);
+        return copy;
+
+        int Number(string key, int fallback) =>
+            saved.TryGetValue(key, out var text) && int.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var value) ? value : fallback;
+
+        bool Switch(string key, bool fallback) =>
+            saved.TryGetValue(key, out var text) && bool.TryParse(text, out var value) ? value : fallback;
+    }
+
+    /// <summary>The values in effect as platform settings (shown in the CPanel until somebody changes them).</summary>
+    internal IReadOnlyDictionary<string, string> ToSettings() => new Dictionary<string, string>(StringComparer.Ordinal)
+    {
+        [ScanSettingKeys.DailyManualLimit] = "10",
+        [ScanSettingKeys.AutoScans] = SettingText.Of(AutoScans),
+        [ScanSettingKeys.AutoIntervalHours] = SettingText.Of((int)SafeAutoInterval.TotalHours),
+        [ScanSettingKeys.ParallelScans] = SettingText.Of(SafeParallelScans),
+        [ScanSettingKeys.DnsPerSecond] = SettingText.Of(SafeDnsRate),
+        [ScanSettingKeys.HttpPerSecond] = SettingText.Of(SafeHttpRate),
+        [ScanSettingKeys.PortScan] = SettingText.Of(PortScan),
+        [ScanSettingKeys.WafProbe] = SettingText.Of(WafProbe),
+        [ScanSettingKeys.IpLocation] = SettingText.Of(GeoLocation),
+    };
 }

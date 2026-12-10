@@ -8,6 +8,7 @@ using SolvoSky.Easm.Application;
 using SolvoSky.Easm.Application.Catalog;
 using SolvoSky.Easm.Application.Common.Caching;
 using SolvoSky.Easm.Infrastructure;
+using SolvoSky.Easm.Infrastructure.Scanning;
 
 // Minimal console logger for startup failures; replaced by the configured logger once the host is built.
 Log.Logger = new LoggerConfiguration().WriteTo.Console().CreateLogger();
@@ -23,6 +24,9 @@ try
     });
 
     builder.AddApiLogging();
+
+    // Scanner defaults shown in Platform settings; the API itself never scans.
+    builder.Services.Configure<ScanningOptions>(builder.Configuration.GetSection(ScanningOptions.SectionName));
 
     builder.Services
         .AddApiSettings(builder.Environment)
@@ -50,8 +54,8 @@ try
 
     app.UseApiPipeline();
 
-    // The module registry (sidebar, table columns) is reference data cached in Redis for an hour. It only changes
-    // with a migration or a release, which always restarts the API – so start every API with a fresh copy.
+    // The module registry (sidebar, table columns) is reference data cached in Redis for an hour. Platform settings
+    // refresh it on save; a migration or release restarts the API – so start every API with a fresh copy.
     await ReferenceDataCache.ClearOnStartupAsync(app.Services);
 
     await app.RunAsync();
