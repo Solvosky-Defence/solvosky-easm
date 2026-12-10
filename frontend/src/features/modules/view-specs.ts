@@ -519,12 +519,13 @@ export const moduleViews: Record<string, ModuleViewSpec> = {
   },
 
   // ───────────────────────────── RepuTrac ─────────────────────────────
-  // IP Reputation: one row per public IP of the organisation; score 100 = clean (AbuseIPDB + DNS blocklists).
+  // IP Reputation: one row per public IP of the organisation; score 100 = clean. The details name a
+  // source only where it detected something.
   'reputrac/ip-reputation': {
     idPrefix: 'RT-IP',
     kpis: [
       total('Monitored IPs', 'Public addresses checked'),
-      where('Blacklisted', 'reputation', 'Listed', 'critical', 'On one or more blocklists'),
+      where('Blacklisted', 'reputation', 'Listed', 'critical', 'On one or more blacklists'),
       where('Reported', 'reputation', 'Reported', 'amber', 'Abuse reports, not listed'),
       where('Clean', 'reputation', 'Clean', 'emerald', 'No listing or reports'),
     ],
@@ -536,10 +537,10 @@ export const moduleViews: Record<string, ModuleViewSpec> = {
         groupBy: 'reputation',
       },
       {
-        title: 'Blacklist Hits',
-        subtitle: 'Addresses per blocklist',
+        title: 'Threats Found',
+        subtitle: 'Addresses by type of bad activity',
         kind: 'bar',
-        groupBy: 'lists',
+        groupBy: 'threats',
       },
     ],
     table: {
@@ -548,7 +549,8 @@ export const moduleViews: Record<string, ModuleViewSpec> = {
       searchPlaceholder: 'Search IPs…',
       columns: [
         alertId,
-        col('ip', 'IP address', 'mono'),
+        // Second line: the blacklists the address is on and the host it belongs to.
+        { ...col('ip', 'IP address', 'mono'), subKey: 'where' },
         col('score', 'Reputation score', 'score'),
         status,
         severity('Risk'),

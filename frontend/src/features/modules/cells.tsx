@@ -246,6 +246,8 @@ export function Cell({
           />
         )
       case 'score': {
+        // No score is not a score of 0 (which would read as the worst result).
+        if (value === null || value === undefined || value === '') return <span>—</span>
         const score = Math.max(0, Math.min(100, Number(value) || 0))
         const color =
           score >= 70 ? 'var(--emerald)' : score >= 40 ? 'var(--amber)' : 'var(--critical)'

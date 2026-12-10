@@ -65,7 +65,12 @@ internal sealed partial class ScanJobRunner(
     private const int PostScanGeoLookups = 25;
     private static readonly TimeSpan HeartbeatInterval = TimeSpan.FromMinutes(1);
 
-    /// <summary>Claims the next due scan, if any. Returns its ID.</summary>
+    /// <summary>
+    /// Claims the next due scan, if any. Returns its ID. The first scan of a module that works on the hosts AssetScope
+    /// finds (InfraSight, SurfaceWatch, RepuTrac) waits for the organisation's AssetScope scan: started together, it
+    /// would see only the identifiers themselves and miss every subdomain. A failed AssetScope scan that waits for its
+    /// retry holds nobody up.
+    /// </summary>
     public async Task<Guid?> ClaimNextAsync(CancellationToken cancellationToken)
     {
         var now = clock.UtcNow;
@@ -82,6 +87,13 @@ internal sealed partial class ScanJobRunner(
                           SELECT 1 FROM scanning.scans r
                            WHERE r.organization_id = q.organization_id AND r.module_code = q.module_code
                              AND r.id <> q.id AND r.status = 'Running' AND r.locked_until >= {now})
+                      AND NOT (
+                          q.trigger = 'Onboarding' AND q.module_code IN ('infrasight', 'surfacewatch', 'reputrac')
+                          AND EXISTS (
+                              SELECT 1 FROM scanning.scans a
+                               WHERE a.organization_id = q.organization_id AND a.module_code = 'assetscope'
+                                 AND ((a.status = 'Running' AND a.locked_until >= {now})
+                                   OR (a.status = 'Queued' AND a.next_attempt_at <= {now}))))
                     ORDER BY q.next_attempt_at
                     LIMIT 1
                       FOR UPDATE SKIP LOCKED)

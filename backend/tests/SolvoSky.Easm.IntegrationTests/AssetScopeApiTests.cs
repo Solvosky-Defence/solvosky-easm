@@ -443,6 +443,38 @@ public sealed class AssetScopeApiTests(PostgresApiFactory factory) : IClassFixtu
         other.GetProperty("points").EnumerateArray().Any(p => p.GetProperty("ips").EnumerateArray().Any(x => x.GetString() == ip)).ShouldBeFalse();
     }
 
+    /// <summary>The table columns of RepuTrac come from the scan evidence: without it every address showed "—" and 0/100.</summary>
+    [Fact]
+    public async Task RepuTracFindings_ShowTheirEvidenceColumns()
+    {
+        await using var app = NoMfa(factory);
+        using var superAdmin = Client(app, await SuperAdminTokenAsync(factory, app));
+        var tenant = await CreateOrganizationAsync(app, superAdmin, ["reputrac"]);
+        await factory.WithDbAsync(async db =>
+        {
+            var now = DateTimeOffset.UtcNow;
+            var address = Asset.Discover(tenant.Id, AssetKind.IpAddress, "203.0.113.7", "203.0.113.7", null, baseline: true, now);
+            var finding = Finding.Open(tenant.Id, Reference("RT-IP"), "reputrac", "ip-reputation", "ip-reputation", address.Id,
+                Fingerprint("203.0.113.7"), "203.0.113.7", "Listed on 1 of 19 blacklists: Barracuda", FindingSeverity.Medium, now);
+            finding.SetEvidence("""
+                {"summary":"Listed","columns":{"ip":{"text":"203.0.113.7","tone":"neutral"},"score":{"text":"60","tone":"warn"},
+                 "country":{"text":"India","tone":"neutral"},"where":{"text":"Listed on Barracuda","tone":"neutral"}},"checks":[]}
+                """);
+            db.AddRange(address, finding);
+            await db.SaveChangesAsync();
+            return finding.Id;
+        });
+        using var orgAdmin = Client(app, tenant.AdminToken);
+
+        var list = await JsonAsync(await orgAdmin.GetAsync("/api/v1/modules/reputrac/ip-reputation/findings"));
+
+        var data = list.GetProperty("items")[0].GetProperty("data");
+        data.GetProperty("ip").GetString().ShouldBe("203.0.113.7");
+        data.GetProperty("score").GetString().ShouldBe("60");
+        data.GetProperty("country").GetString().ShouldBe("India");
+        data.GetProperty("where").GetString().ShouldBe("Listed on Barracuda");
+    }
+
     [Fact]
     public async Task KillSwitch_StopsEveryScan()
     {

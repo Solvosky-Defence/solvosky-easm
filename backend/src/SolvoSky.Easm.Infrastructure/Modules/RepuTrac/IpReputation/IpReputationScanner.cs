@@ -20,7 +20,7 @@ namespace SolvoSky.Easm.Infrastructure.Modules.RepuTrac.IpReputation;
 /// malware. Addresses: the live hosts AssetScope found for each verified domain or subdomain (resolved again on both
 /// resolvers) and verified IP identifiers. CDN / WAF edge addresses are skipped – they are shared by many sites and
 /// say nothing about the organisation. Per address: the AbuseIPDB score (when a key is set, cached 24 h), DNS
-/// blocklists (SpamCop, PSBL, Spamhaus ZEN with a DQS key – each tested once per scan with its test entry) and the
+/// blocklists (<see cref="Blocklists"/>, asked side by side, each tested once per scan with its test entries) and the
 /// abuse.ch Feodo Tracker botnet list. Only the public address is ever sent. One finding per address; an address where
 /// no source could be checked keeps its last result.
 /// </summary>
@@ -40,10 +40,14 @@ internal sealed partial class IpReputationScanner(
     /// <summary>AbuseIPDB lookups per second (well inside its limits).</summary>
     private const int AbuseLookupsPerSecond = 2;
 
+    /// <summary>A list that gives no usable answer this many times in a row is skipped for the rest of the scan.</summary>
+    private const int MaxFailuresInARow = 3;
+
     public const string NotCheckedCode = "addresses_not_checked_";
     public const string EdgeSkippedCode = "cdn_addresses_skipped_";
     public const string AbuseLimitCode = "abuseipdb_limit";
     public const string AbuseOffCode = "abuseipdb_off";
+    public const string SpamhausOffCode = "spamhaus_off";
     public const string ListsDownCode = "blocklists_unavailable_";
 
     public string ModuleCode => ScanModules.RepuTrac;
@@ -53,7 +57,7 @@ internal sealed partial class IpReputationScanner(
     /// <summary>Addresses of domains and subdomains, and IP address identifiers.</summary>
     public IReadOnlySet<ScanTargetKind> TargetKinds => ScanTarget.NamesAndAddresses;
 
-    private sealed record Candidate(IPAddress Address, bool Edge);
+    private sealed record Candidate(IPAddress Address, bool Edge, SortedSet<string> Hosts);
 
     public async Task RunAsync(ScanRunContext run, CancellationToken cancellationToken)
     {
@@ -63,21 +67,23 @@ internal sealed partial class IpReputationScanner(
         using var abusePacer = new Pacer(AbuseLookupsPerSecond);
         var dns = new DnsVerifier(doh, dnsPacer);
 
-        // Lists that answer their test entry now; a list that does not is skipped for the whole scan.
+        // Lists that pass their tests now; a list that does not is skipped for the whole scan.
         var lists = Blocklists.For(settings.SpamhausDqsKey);
-        var working = new List<DnsBlocklist>();
-        foreach (var list in lists)
+        var tests = await Task.WhenAll(lists.Select(l => IsWorkingAsync(l, dnsPacer, cancellationToken))).ConfigureAwait(false);
+        var working = new HashSet<string>(StringComparer.Ordinal);
+        for (var i = 0; i < lists.Count; i++)
         {
-            var test = await QueryAsync(Blocklists.TestName(list.Zone), dnsPacer, cancellationToken).ConfigureAwait(false);
-            if (Blocklists.Interpret(list, test).Answer == ZoneAnswer.Listed)
+            if (tests[i])
             {
-                working.Add(list);
+                working.Add(lists[i].Name);
             }
             else
             {
-                LogListDown(logger, run.Job.Id, list.Name);
+                LogListDown(logger, run.Job.Id, lists[i].Name);
             }
         }
+
+        var failures = new Dictionary<string, int>(StringComparer.Ordinal);
 
         var botnets = await feodo.GetAsync(clock.UtcNow, cancellationToken).ConfigureAwait(false);
         var abuseLimited = false;
@@ -122,18 +128,24 @@ internal sealed partial class IpReputationScanner(
                     abuse = AbuseLookup.Limited;
                 }
 
-                var checks = new List<ListCheck>(lists.Count);
-                foreach (var list in lists)
+                var asked = lists.Select(l => working.Contains(l.Name) ? Blocklists.QueryName(address, l.Zone) : null).ToList();
+                var checks = await Task.WhenAll(lists.Select((l, i) => CheckAsync(l, asked[i], dnsPacer, cancellationToken))).ConfigureAwait(false);
+                for (var i = 0; i < checks.Length; i++)
                 {
-                    var name = working.Contains(list) ? Blocklists.QueryName(address, list.Zone) : null;
-                    checks.Add(new ListCheck(
-                        list,
-                        name is null
-                            ? BlocklistResult.Unavailable
-                            : Blocklists.Interpret(list, await QueryAsync(name, dnsPacer, cancellationToken).ConfigureAwait(false))));
+                    if (asked[i] is null)
+                    {
+                        continue;
+                    }
+
+                    var list = lists[i].Name;
+                    failures[list] = checks[i].Result.Answer == ZoneAnswer.Unavailable && !lists[i].OnlyListingsCount ? failures.GetValueOrDefault(list) + 1 : 0;
+                    if (failures[list] >= MaxFailuresInARow && working.Remove(list))
+                    {
+                        LogListDown(logger, run.Job.Id, list);
+                    }
                 }
 
-                var facts = new IpReputationFacts(address, abuse, checks, botnets?.Contains(ip), countries.GetValueOrDefault(ip));
+                var facts = new IpReputationFacts(address, abuse, checks, botnets?.Contains(ip), countries.GetValueOrDefault(ip), target.Value, [.. candidate.Hosts.OrderBy(h => h.Length)]);
                 if (IpReputationRules.Evaluate(facts) is not { } outcome)
                 {
                     notChecked++;
@@ -172,7 +184,12 @@ internal sealed partial class IpReputationScanner(
                 notes.Add(AbuseLimitCode);
             }
 
-            if (lists.Count - working.Count + (botnets is null ? 1 : 0) is > 0 and var down)
+            if (!lists.Any(l => l.Spamhaus))
+            {
+                notes.Add(SpamhausOffCode);
+            }
+
+            if (lists.Count(l => !l.OnlyListingsCount && !working.Contains(l.Name)) + (botnets is null ? 1 : 0) is > 0 and var down)
             {
                 notes.Add($"{ListsDownCode}{down}");
             }
@@ -194,7 +211,7 @@ internal sealed partial class IpReputationScanner(
         {
             if (IpRanges.IsPublic(target.Address))
             {
-                map[target.Address.ToString()] = new Candidate(target.Address, Edge: false); // verified by the customer: always checked
+                map[target.Address.ToString()] = new Candidate(target.Address, Edge: false, []); // verified by the customer: always checked
             }
 
             return map;
@@ -208,7 +225,9 @@ internal sealed partial class IpReputationScanner(
             {
                 var ip = address.ToString();
                 var edge = behindEdge || EdgeNetworks.IsEdgeAddress(address);
-                map[ip] = map.TryGetValue(ip, out var known) ? known with { Edge = known.Edge || edge } : new Candidate(address, edge);
+                var candidate = map.TryGetValue(ip, out var known) ? known with { Edge = known.Edge || edge } : new Candidate(address, edge, new SortedSet<string>(StringComparer.Ordinal));
+                candidate.Hosts.Add(host.Asset.Value);
+                map[ip] = candidate;
             }
         }
 
@@ -229,19 +248,34 @@ internal sealed partial class IpReputationScanner(
         return map;
     }
 
+    private async Task<bool> IsWorkingAsync(DnsBlocklist list, Pacer pacer, CancellationToken cancellationToken)
+    {
+        var test = list.HasTestEntry
+            ? await QueryAsync(Blocklists.TestName(list.Zone), DnsRecordType.A, pacer, cancellationToken).ConfigureAwait(false)
+            : await QueryAsync(list.Zone, DnsRecordType.NS, pacer, cancellationToken).ConfigureAwait(false);
+        var control = await QueryAsync(Blocklists.ControlName(list.Zone), DnsRecordType.A, pacer, cancellationToken).ConfigureAwait(false);
+        return Blocklists.IsWorking(list, test, control);
+    }
+
+    /// <param name="name">The name to ask; null when the list is skipped or has no data for this kind of address.</param>
+    private async Task<ListCheck> CheckAsync(DnsBlocklist list, string? name, Pacer pacer, CancellationToken cancellationToken) =>
+        new(list, name is null
+            ? BlocklistResult.Unavailable
+            : Blocklists.Interpret(list, await QueryAsync(name, DnsRecordType.A, pacer, cancellationToken).ConfigureAwait(false)));
+
     /// <summary>One blocklist question: Google's resolver, Cloudflare's when Google gives no usable answer.</summary>
-    private async Task<DnsResponse> QueryAsync(string name, Pacer pacer, CancellationToken cancellationToken)
+    private async Task<DnsResponse> QueryAsync(string name, DnsRecordType type, Pacer pacer, CancellationToken cancellationToken)
     {
         await pacer.WaitAsync(cancellationToken).ConfigureAwait(false);
-        var first = await doh.QueryAsync(DohProvider.Google, name, DnsRecordType.A, cancellationToken).ConfigureAwait(false);
+        var first = await doh.QueryAsync(DohProvider.Google, name, type, cancellationToken).ConfigureAwait(false);
         return first.Outcome != DnsOutcome.Error
             ? first
-            : await doh.QueryAsync(DohProvider.Cloudflare, name, DnsRecordType.A, cancellationToken).ConfigureAwait(false);
+            : await doh.QueryAsync(DohProvider.Cloudflare, name, type, cancellationToken).ConfigureAwait(false);
     }
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Scan {ScanId}: IP Reputation {Domain} – {Addresses} addresses checked, {Listed} listed, {Edge} CDN addresses skipped, {NotChecked} not checked")]
     private static partial void LogChecked(ILogger logger, Guid scanId, string domain, int addresses, int listed, int edge, int notChecked);
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Scan {ScanId}: blocklist {List} did not answer its test query; skipped this scan")]
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Scan {ScanId}: blocklist {List} failed its test or stopped answering; skipped this scan")]
     private static partial void LogListDown(ILogger logger, Guid scanId, string list);
 }

@@ -8,14 +8,17 @@ namespace SolvoSky.Easm.Application.Modules.RepuTrac;
 /// </summary>
 public static class IpReputationColumns
 {
-    /// <summary>Columns this sub-module shows from its scan evidence.</summary>
-    public static readonly IReadOnlySet<string> Columns = new HashSet<string>(StringComparer.Ordinal) { "ip", "score", "country" };
+    /// <summary>
+    /// Columns this sub-module shows from its scan evidence. "where" is the line under the address: the blacklists it
+    /// is on and the host it belongs to.
+    /// </summary>
+    public static readonly IReadOnlySet<string> Columns = new HashSet<string>(StringComparer.Ordinal) { "ip", "score", "country", "where" };
 
     /// <summary>
-    /// Summary groups behind its KPI cards and charts: reputation (Clean / Reported / Listed), lists (the blocklists
-    /// an address is on, "None" when clean) and country.
+    /// Summary groups behind its KPI cards and charts: reputation (Clean / Reported / Listed), threats (Spam,
+    /// Attacks, Malware; "None" when clean) and country. Sources are named only in the details of a detection.
     /// </summary>
-    public static readonly IReadOnlySet<string> Groups = new HashSet<string>(StringComparer.Ordinal) { "reputation", "lists", "country" };
+    public static readonly IReadOnlySet<string> Groups = new HashSet<string>(StringComparer.Ordinal) { "reputation", "threats", "country" };
 
     public static void Fill(IDictionary<string, object?> data, FindingRawRow row) => EvidenceColumns.Fill(data, row, Columns);
 }

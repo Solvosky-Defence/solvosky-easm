@@ -494,6 +494,7 @@ internal sealed class FindingQueries(EasmDbContext db) : IFindingQueries
             TlsIssuer = s.Asset.TlsIssuer,
             // Modules whose table columns come from the scan evidence (JSON on the finding).
             Evidence = s.Finding.ModuleCode == ScanModules.MailShield || s.Finding.ModuleCode == ScanModules.InfraSight || s.Finding.ModuleCode == ScanModules.SurfaceWatch
+                || s.Finding.ModuleCode == ScanModules.RepuTrac
                 ? s.Finding.Evidence
                 : null,
         });
