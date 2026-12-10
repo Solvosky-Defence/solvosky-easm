@@ -13,7 +13,8 @@ interface MailCheck {
   recommendation: string
 }
 
-const MAX_CARDS = 8
+/** An address on many blacklists has one card per detection. */
+const MAX_CARDS = 50
 const MAX_LINES = 30
 
 /** Reads the cards from the finding evidence; anything unexpected is dropped (all values shown as plain text). */
@@ -151,7 +152,10 @@ export function EvidenceDetails({
 
 const TABLE_HEADERS = ['Check', 'Result', 'What was found', 'Evidence', 'Recommendation'] as const
 
-/** The same evidence as a table: one row per check, columns as in the results table above it. */
+/**
+ * The same evidence as a table: one row per check, columns as in the results table above it. The Evidence column is
+ * left out when no check has any (a clean IP Reputation result).
+ */
 function EvidenceTable({
   checks,
   source,
@@ -161,6 +165,8 @@ function EvidenceTable({
   source: string
   summary: string | null
 }) {
+  const withEvidence = checks.some((check) => check.records.length > 0)
+  const headers = withEvidence ? TABLE_HEADERS : TABLE_HEADERS.filter((h) => h !== 'Evidence')
   return (
     <section
       aria-label="Finding details"
@@ -186,12 +192,12 @@ function EvidenceTable({
             <col className="w-[16%]" />
             <col className="w-[11%]" />
             <col className="w-[27%]" />
-            <col className="w-[20%]" />
-            <col className="w-[26%]" />
+            {withEvidence && <col className="w-[20%]" />}
+            <col className={withEvidence ? 'w-[26%]' : 'w-[46%]'} />
           </colgroup>
           <thead className="bg-surface-2">
             <tr className="border-b border-border text-[11px] uppercase tracking-wider text-muted-foreground">
-              {TABLE_HEADERS.map((h) => (
+              {headers.map((h) => (
                 <th key={h} scope="col" className="px-4 py-2 font-semibold">
                   {h}
                 </th>
@@ -220,22 +226,24 @@ function EvidenceTable({
                     '—'
                   )}
                 </td>
-                <td className="px-4 py-3">
-                  {check.records.length > 0 ? (
-                    <div className="space-y-1.5">
-                      {check.records.map((record, i) => (
-                        <code
-                          key={i}
-                          className="block max-h-32 overflow-auto whitespace-pre-wrap break-all rounded-md border border-border bg-surface-2 px-2 py-1 font-mono text-[11px] text-foreground"
-                        >
-                          {record}
-                        </code>
-                      ))}
-                    </div>
-                  ) : (
-                    <span className="text-muted-foreground">—</span>
-                  )}
-                </td>
+                {withEvidence && (
+                  <td className="px-4 py-3">
+                    {check.records.length > 0 ? (
+                      <div className="space-y-1.5">
+                        {check.records.map((record, i) => (
+                          <code
+                            key={i}
+                            className="block max-h-32 overflow-auto whitespace-pre-wrap break-all rounded-md border border-border bg-surface-2 px-2 py-1 font-mono text-[11px] text-foreground"
+                          >
+                            {record}
+                          </code>
+                        ))}
+                      </div>
+                    ) : (
+                      <span className="text-muted-foreground">—</span>
+                    )}
+                  </td>
+                )}
                 <td className="px-4 py-3 leading-snug text-foreground">
                   {check.recommendation || <span className="text-muted-foreground">—</span>}
                 </td>

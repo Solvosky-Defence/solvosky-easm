@@ -27,6 +27,7 @@ describe('scanReason', () => {
     expect(scanReason('abuseipdb_off;blocklists_unavailable_1')).toBe(
       'AbuseIPDB key not set: blocklists only; 1 reputation source did not answer (skipped this scan)',
     )
+    expect(scanReason('spamhaus_off')).toBe('Spamhaus key not set: Spamhaus ZEN not checked')
     expect(scanReason('addresses_not_checked_2;abuseipdb_limit')).toBe(
       '2 addresses not checked (no reputation source answered); earlier results kept; AbuseIPDB daily limit reached: blocklists only for the rest',
     )
