@@ -428,24 +428,25 @@ export const moduleViews: Record<string, ModuleViewSpec> = {
   },
 
   // ───────────────────────────── VulnIntel ─────────────────────────────
+  // Vulnerabilities: one row per CVE, software and server; the KPI cards and charts count open ones only.
   'vulnintel/vulnerabilities': {
     idPrefix: 'VI-CV',
     kpis: [
-      critical('Critical severity', 'Patch immediately'),
+      critical('Critical severity', 'Update these first'),
       {
         label: 'Total active',
         hint: 'Awaiting remediation',
         accent: 'high',
         measure: { type: 'status', values: ['Open'] },
       },
-      where('Exploits public', 'exploit', 'Yes', 'violet', 'Known exploit available'),
-      where('Patches available', 'patch', 'Yes', 'emerald', 'Vendor fix released'),
+      where('Exploits public', 'exploit', 'Yes', 'violet', 'Attack code or attacks known'),
+      where('Patches available', 'patch', 'Yes', 'emerald', 'Fixed by an update'),
     ],
     charts: [
       bySeverity('Detected CVEs by severity'),
       {
         title: 'Vulnerability Age',
-        subtitle: 'How long CVEs have stayed open',
+        subtitle: 'How long open CVEs have been known here',
         kind: 'bar',
         groupBy: 'age',
       },
@@ -456,8 +457,9 @@ export const moduleViews: Record<string, ModuleViewSpec> = {
       searchPlaceholder: 'Search CVE, IP, asset or component…',
       columns: [
         alertId,
-        col('ip', 'IP address', 'mono'),
-        col('cve', 'CVE ID', 'monoStrong'),
+        // Second lines: the site and software version; used in attacks, exploit public and how sure the match is.
+        { ...col('ip', 'IP address', 'mono'), subKey: 'where' },
+        { ...col('cve', 'CVE ID', 'monoStrong'), subKey: 'flags' },
         col('description', 'Description', 'longText'),
         col('epss', 'EPSS', 'mono', true),
         col('cvss', 'CVSS', 'monoStrong'),

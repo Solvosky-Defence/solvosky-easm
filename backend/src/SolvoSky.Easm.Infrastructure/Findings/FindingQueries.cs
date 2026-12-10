@@ -9,6 +9,7 @@ using SolvoSky.Easm.Application.Modules.InfraSight;
 using SolvoSky.Easm.Application.Modules.MailShield;
 using SolvoSky.Easm.Application.Modules.RepuTrac;
 using SolvoSky.Easm.Application.Modules.SurfaceWatch;
+using SolvoSky.Easm.Application.Modules.VulnIntel;
 using SolvoSky.Easm.Application.Scanning;
 using SolvoSky.Easm.Domain.Results;
 using SolvoSky.Easm.Domain.Scanning;
@@ -96,12 +97,15 @@ internal sealed class FindingQueries(EasmDbContext db) : IFindingQueries
             && (!namesOnly || db.Assets.Any(a => a.Id == f.AssetId && a.Kind != AssetKind.IpAddress)));
         var groups = new Dictionary<string, IReadOnlyList<CountDto>>(StringComparer.Ordinal);
 
+        // Vulnerabilities: the cards say what is left to fix, so a fixed or accepted CVE no longer counts as Critical.
+        var counted = subModuleCode == ScanModules.Vulnerabilities ? findings.Where(f => f.Status == FindingStatus.Open) : findings;
+
         var total = await findings.LongCountAsync(cancellationToken).ConfigureAwait(false);
 
         var byStatus = await findings.GroupBy(f => f.Status).Select(g => new { g.Key, Count = g.LongCount() }).ToListAsync(cancellationToken).ConfigureAwait(false);
         groups["status"] = byStatus.OrderByDescending(g => g.Count).Select(g => new CountDto(FindingColumns.StatusLabel(g.Key), g.Count)).ToList();
 
-        var bySeverity = await findings.GroupBy(f => f.Severity).Select(g => new { g.Key, Count = g.LongCount() }).ToListAsync(cancellationToken).ConfigureAwait(false);
+        var bySeverity = await counted.GroupBy(f => f.Severity).Select(g => new { g.Key, Count = g.LongCount() }).ToListAsync(cancellationToken).ConfigureAwait(false);
         groups["severity"] = bySeverity.OrderByDescending(g => g.Key).Select(g => new CountDto(g.Key.ToString().ToLowerInvariant(), g.Count)).ToList();
 
         // Discovered per day (India dates), last 30 days.
@@ -184,6 +188,12 @@ internal sealed class FindingQueries(EasmDbContext db) : IFindingQueries
 
             case ScanModules.DomainReputation:
                 await AddEvidenceGroupsAsync(groups, findings, DomainReputationColumns.Groups, cancellationToken).ConfigureAwait(false);
+                break;
+
+            case ScanModules.Vulnerabilities:
+                await AddEvidenceGroupsAsync(groups, counted, VulnerabilitiesColumns.Groups, cancellationToken).ConfigureAwait(false);
+                var known = await counted.Select(f => f.FirstSeenAt).Take(MaxEvidenceRows).ToListAsync(cancellationToken).ConfigureAwait(false);
+                groups[VulnerabilitiesColumns.AgeGroup] = Count(known.Select(k => VulnerabilitiesColumns.AgeBand(k, today)));
                 break;
         }
 
@@ -388,6 +398,7 @@ internal sealed class FindingQueries(EasmDbContext db) : IFindingQueries
             source = source.Where(s =>
                 EF.Functions.ILike(s.Asset.Value, pattern, Like.EscapeCharacter)
                 || EF.Functions.ILike(s.Finding.Reference, pattern, Like.EscapeCharacter)
+                || EF.Functions.ILike(s.Finding.Title, pattern, Like.EscapeCharacter)
                 || (s.Finding.Note != null && EF.Functions.ILike(s.Finding.Note, pattern, Like.EscapeCharacter))
                 || (s.Whois != null && s.Whois.Registrar != null && EF.Functions.ILike(s.Whois.Registrar, pattern, Like.EscapeCharacter))
                 || (s.Asset.TlsIssuer != null && EF.Functions.ILike(s.Asset.TlsIssuer, pattern, Like.EscapeCharacter)));
@@ -494,7 +505,7 @@ internal sealed class FindingQueries(EasmDbContext db) : IFindingQueries
             TlsIssuer = s.Asset.TlsIssuer,
             // Modules whose table columns come from the scan evidence (JSON on the finding).
             Evidence = s.Finding.ModuleCode == ScanModules.MailShield || s.Finding.ModuleCode == ScanModules.InfraSight || s.Finding.ModuleCode == ScanModules.SurfaceWatch
-                || s.Finding.ModuleCode == ScanModules.RepuTrac
+                || s.Finding.ModuleCode == ScanModules.RepuTrac || s.Finding.ModuleCode == ScanModules.VulnIntel
                 ? s.Finding.Evidence
                 : null,
         });

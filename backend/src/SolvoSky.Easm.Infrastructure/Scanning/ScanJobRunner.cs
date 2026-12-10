@@ -68,8 +68,9 @@ internal sealed partial class ScanJobRunner(
     /// <summary>
     /// Claims the next due scan, if any. Returns its ID. The first scan of a module that works on the hosts AssetScope
     /// finds (InfraSight, SurfaceWatch, RepuTrac) waits for the organisation's AssetScope scan: started together, it
-    /// would see only the identifiers themselves and miss every subdomain. A failed AssetScope scan that waits for its
-    /// retry holds nobody up.
+    /// would see only the identifiers themselves and miss every subdomain. VulnIntel works on the software InfraSight
+    /// and SurfaceWatch find, so its first scan waits for those too. A failed scan that waits for its retry holds nobody
+    /// up.
     /// </summary>
     public async Task<Guid?> ClaimNextAsync(CancellationToken cancellationToken)
     {
@@ -88,10 +89,12 @@ internal sealed partial class ScanJobRunner(
                            WHERE r.organization_id = q.organization_id AND r.module_code = q.module_code
                              AND r.id <> q.id AND r.status = 'Running' AND r.locked_until >= {now})
                       AND NOT (
-                          q.trigger = 'Onboarding' AND q.module_code IN ('infrasight', 'surfacewatch', 'reputrac')
+                          q.trigger = 'Onboarding' AND q.module_code IN ('infrasight', 'surfacewatch', 'reputrac', 'vulnintel')
                           AND EXISTS (
                               SELECT 1 FROM scanning.scans a
-                               WHERE a.organization_id = q.organization_id AND a.module_code = 'assetscope'
+                               WHERE a.organization_id = q.organization_id
+                                 AND (a.module_code = 'assetscope'
+                                   OR (q.module_code = 'vulnintel' AND a.module_code IN ('infrasight', 'surfacewatch')))
                                  AND ((a.status = 'Running' AND a.locked_until >= {now})
                                    OR (a.status = 'Queued' AND a.next_attempt_at <= {now}))))
                     ORDER BY q.next_attempt_at
