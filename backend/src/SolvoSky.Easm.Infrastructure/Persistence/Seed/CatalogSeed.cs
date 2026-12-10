@@ -78,11 +78,11 @@ internal static class CatalogSeed
             new("ip-reputation", "IP Reputation"),
             new("domain-reputation", "Domain Reputation"),
         ]),
-        new("vulnintel", "VulnIntel", "Known vulnerabilities and exposed admin portals.", CatalogStatus.ComingSoon,
+        new("vulnintel", "VulnIntel", "Known vulnerabilities and exposed admin portals.", CatalogStatus.Active,
         [
             new("vulnerabilities", "Vulnerabilities"),
-            new("library-scanner", "Library Scanner"),
-            new("admin-portal", "Admin Portal"),
+            new("library-scanner", "Library Scanner", CatalogStatus.ComingSoon),
+            new("admin-portal", "Admin Portal", CatalogStatus.ComingSoon),
         ]),
         new("darkweb", "Dark Web", "Leaked cards, customer, employee and third-party data.", CatalogStatus.Hidden,
         [

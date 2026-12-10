@@ -26,6 +26,9 @@ public static class ScanModules
     public const string IpReputation = "ip-reputation";
     public const string DomainReputation = "domain-reputation";
 
+    public const string VulnIntel = "vulnintel";
+    public const string Vulnerabilities = "vulnerabilities";
+
     public const string InfraSight = "infrasight";
     public const string TechStack = "tech-stack";
     public const string HistoricIp = "historic-ip";
@@ -52,6 +55,9 @@ public static class ScanModules
 
             // IP Reputation checks the addresses of verified domains and verified IP addresses; Domain Reputation the names.
             [RepuTrac] = new HashSet<string>(StringComparer.Ordinal) { DomainType, SubdomainType, IpAddressType },
+
+            // Vulnerabilities works on the software InfraSight and SurfaceWatch found on the identifiers' servers.
+            [VulnIntel] = new HashSet<string>(StringComparer.Ordinal) { DomainType, SubdomainType, IpAddressType },
         };
 
     public static IReadOnlyList<string> SubModulesOf(string moduleCode) => moduleCode switch
@@ -61,6 +67,7 @@ public static class ScanModules
         InfraSight => [TechStack, HistoricIp],
         SurfaceWatch => [HeaderHealth, CertPulse, OpenPorts, SubdomainTakeover, Waflyzer],
         RepuTrac => [IpReputation, DomainReputation],
+        VulnIntel => [Vulnerabilities],
         _ => [],
     };
 
@@ -83,6 +90,7 @@ public static class ScanModules
         Waflyzer => "SW-WF",
         IpReputation => "RT-IP",
         DomainReputation => "RT-DM",
+        Vulnerabilities => "VI-CV",
         _ => throw new ArgumentOutOfRangeException(nameof(subModuleCode), "No reference prefix for this sub-module."),
     };
 }
