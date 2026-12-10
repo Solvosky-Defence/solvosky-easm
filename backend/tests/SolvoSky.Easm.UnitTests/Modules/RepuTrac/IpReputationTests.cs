@@ -210,7 +210,7 @@ public sealed class IpReputationTests
         outcome.Evidence.Facets!["threats"].ShouldBe([threat]);
 
         // Where it was detected, the issue, the proof and where to ask for removal.
-        var detection = outcome.Evidence.Checks[1];
+        var detection = outcome.Evidence.Checks[2];
         detection.Name.ShouldBe(name);
         detection.Status.ShouldBe("Listed");
         detection.Lines.ShouldBe([$"Issue: {issue}", $"Type: {threat}"]);
@@ -223,12 +223,28 @@ public sealed class IpReputationTests
     {
         const string key = "abcdefghijklmnopqrstuvwxyz";
         var clean = Evaluate(Abuse(0), [.. Blocklists.For(key).Select(l => Check(l, ZoneAnswer.NotListed))], feodo: false)!;
-        clean.Evidence.Checks.Select(c => c.Name).ShouldBe(["Blacklist status", "Spam activity", "Attacks and abuse reports", "Malware and botnet"]);
+        clean.Evidence.Checks.Select(c => c.Name).ShouldBe(["IP address", "Blacklist status", "Spam activity", "Attacks and abuse reports", "Malware and botnet"]);
         clean.Evidence.Checks.ShouldAllBe(c => c.Tone == "good" && c.Records.Count == 0);
 
         var listed = Evaluate(Abuse(64), [Check(Psbl, ZoneAnswer.NotListed), Listed(SpamCop), Listed(Spamhaus)], feodo: true)!;
-        listed.Evidence.Checks.Select(c => c.Name).ShouldBe(["Blacklist status", "abuse.ch Feodo Tracker", "Spamhaus ZEN", "SpamCop", "AbuseIPDB"]);
+        listed.Evidence.Checks.Select(c => c.Name).ShouldBe(["IP address", "Blacklist status", "abuse.ch Feodo Tracker", "Spamhaus ZEN", "SpamCop", "AbuseIPDB"]);
         System.Text.Json.JsonSerializer.Serialize(listed.Evidence).ShouldNotContain(key); // the DQS key stays secret
+    }
+
+    [Fact]
+    public void TheAddress_ShowsItsHosts_AndHowTheScoreWasWorkedOut()
+    {
+        var facts = new IpReputationFacts(
+            IPAddress.Parse("203.0.113.7"), Abuse(0), [Listed(SpamCop), Listed(Psbl)], false, null, "example.com", ["example.com", "mail.example.com"]);
+
+        var outcome = IpReputationRules.Evaluate(facts)!;
+
+        outcome.Evidence.Columns["score"].Text.ShouldBe("50");
+        outcome.Evidence.Columns["where"].Text.ShouldBe("Listed on SpamCop, PSBL · example.com +1");
+        var address = outcome.Evidence.Checks[0];
+        address.Status.ShouldBe("Score 50/100");
+        address.Lines.ShouldBe(["IP address: 203.0.113.7", "Found for: example.com", "Host names: example.com, mail.example.com", "Country: India"]);
+        address.Recommendation.ShouldContain("100 − 40 (worst blacklist) − 10 (1 further blacklist) = 50.");
     }
 
     [Fact]

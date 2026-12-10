@@ -549,7 +549,8 @@ export const moduleViews: Record<string, ModuleViewSpec> = {
       searchPlaceholder: 'Search IPs…',
       columns: [
         alertId,
-        col('ip', 'IP address', 'mono'),
+        // Second line: the blacklists the address is on and the host it belongs to.
+        { ...col('ip', 'IP address', 'mono'), subKey: 'where' },
         col('score', 'Reputation score', 'score'),
         status,
         severity('Risk'),

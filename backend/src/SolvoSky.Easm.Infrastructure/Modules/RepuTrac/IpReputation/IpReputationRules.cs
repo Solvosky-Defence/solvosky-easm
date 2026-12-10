@@ -14,7 +14,9 @@ internal sealed record ListCheck(DnsBlocklist List, BlocklistResult Result);
 
 /// <param name="Feodo">On the Feodo Tracker list; null when the list could not be read.</param>
 /// <param name="Country">Country name for the table when AbuseIPDB gives none (from the IP location data).</param>
-internal sealed record IpReputationFacts(IPAddress Address, AbuseLookup Abuse, IReadOnlyList<ListCheck> Lists, bool? Feodo, string? Country);
+/// <param name="Identifier">The verified identifier the address was found for (a domain, a subdomain or the address itself).</param>
+/// <param name="Hosts">Host names of that identifier that resolve to the address.</param>
+internal sealed record IpReputationFacts(IPAddress Address, AbuseLookup Abuse, IReadOnlyList<ListCheck> Lists, bool? Feodo, string? Country, string? Identifier = null, IReadOnlyList<string>? Hosts = null);
 
 internal sealed record IpReputationOutcome(string Reputation, int Score, RuleResult Rule, FindingEvidence Evidence);
 
@@ -38,6 +40,7 @@ internal static class IpReputationRules
 
     public const string AbuseIpDbName = "AbuseIPDB";
     public const string FeodoName = "abuse.ch Feodo Tracker";
+    private const int MaxHostsShown = 10;
 
     /// <summary>The outcome, or null when no source could be checked (the last result is then kept).</summary>
     public static IpReputationOutcome? Evaluate(IpReputationFacts facts)
@@ -90,6 +93,7 @@ internal static class IpReputationRules
             ["ip"] = new(ip, Tone.Neutral),
             ["score"] = new(Number(score), scoreTone),
             ["country"] = new(country ?? "Unknown", Tone.Neutral),
+            ["where"] = new(Where(facts, badSources, abuse), Tone.Neutral),
         };
         var facets = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal)
         {
@@ -106,7 +110,11 @@ internal static class IpReputationRules
             covered |= Threat.Attack;
         }
 
-        var cards = new List<EvidenceCard> { BlacklistCard(badSources.Count, answered) };
+        var cards = new List<EvidenceCard>
+        {
+            AddressCard(facts, ip, country, scoreTone, score, Math.Max(abuse, worst), abuse > worst, badSources.Count),
+            BlacklistCard(badSources.Count, answered),
+        };
         cards.AddRange(facts.Lists
             .Select(l => (l.List, Hits: l.Result.Hits.Where(h => h.Impact >= ListImpact.Minor).ToList()))
             .Where(l => l.Hits.Count > 0)
@@ -114,7 +122,7 @@ internal static class IpReputationRules
             .Select(l => ListingCard(facts.Address, l.List, l.Hits)));
         if (facts.Feodo == true)
         {
-            cards.Insert(1, FeodoCard); // the worst detection first
+            cards.Insert(2, FeodoCard); // the worst detection first
         }
 
         if (facts.Abuse.Report is { Score: > 0 } report)
@@ -148,6 +156,61 @@ internal static class IpReputationRules
         }
 
         return names.Count > 0 ? names : ["None"];
+    }
+
+    /// <summary>Line under the address in the table: where it was detected, and the site it belongs to.</summary>
+    private static string Where(IpReputationFacts facts, List<string> badSources, int abuse)
+    {
+        var parts = new List<string>();
+        if (badSources.Count > 0)
+        {
+            parts.Add($"Listed on {string.Join(", ", badSources.Take(3))}" + (badSources.Count > 3 ? $" +{Number(badSources.Count - 3)}" : string.Empty));
+        }
+        else if (abuse > 0)
+        {
+            parts.Add($"Reported on {AbuseIpDbName}");
+        }
+
+        if (facts.Hosts is { Count: > 0 } hosts)
+        {
+            parts.Add(hosts[0] + (hosts.Count > 1 ? $" +{Number(hosts.Count - 1)}" : string.Empty));
+        }
+
+        return string.Join(" · ", parts);
+    }
+
+    /// <summary>The address itself: whose it is, where it is and how its score was worked out.</summary>
+    private static EvidenceCard AddressCard(IpReputationFacts facts, string ip, string? country, string tone, int score, int risk, bool byReports, int lists)
+    {
+        var lines = new List<string> { $"IP address: {ip}" };
+        if (facts.Identifier is { } identifier && identifier != ip)
+        {
+            lines.Add($"Found for: {identifier}");
+        }
+
+        if (facts.Hosts is { Count: > 0 } hosts)
+        {
+            lines.Add($"Host names: {string.Join(", ", hosts.Take(MaxHostsShown))}" + (hosts.Count > MaxHostsShown ? $" +{Number(hosts.Count - MaxHostsShown)} more" : string.Empty));
+        }
+
+        lines.Add($"Country: {country ?? "Unknown"}");
+        if (facts.Abuse.Report?.Isp is { } isp)
+        {
+            lines.Add($"ISP: {isp}");
+        }
+
+        if (facts.Abuse.Report?.UsageType is { } usage)
+        {
+            lines.Add($"Usage type: {usage}");
+        }
+
+        var further = 10 * Math.Max(0, lists - 1);
+        var why = risk == 0
+            ? "Nothing was found, so the score stays 100."
+            : $"100 − {Number(risk)} ({(byReports ? "abuse reports" : "worst blacklist")})"
+                + (further > 0 ? $" − {Number(further)} ({Count(lists - 1, "further blacklist")})" : string.Empty)
+                + (risk + further > 100 ? " = 0 (never below 0)." : $" = {Number(score)}.");
+        return new EvidenceCard("IP address", $"Score {Number(score)}/100", tone, lines, [], $"How the score is worked out: {why}");
     }
 
     private static int Penalty(ListImpact impact) => impact switch
@@ -203,16 +266,6 @@ internal static class IpReputationRules
         if (report.LastReportedAt is { } last)
         {
             lines.Add($"Last reported {last.ToOffset(IstCalendar.Offset).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}");
-        }
-
-        if (report.UsageType is { } usage)
-        {
-            lines.Add($"Usage type: {usage}");
-        }
-
-        if (report.Isp is { } isp)
-        {
-            lines.Add($"ISP: {isp}");
         }
 
         return new EvidenceCard(

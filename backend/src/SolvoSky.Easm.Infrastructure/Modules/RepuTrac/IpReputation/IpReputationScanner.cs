@@ -57,7 +57,7 @@ internal sealed partial class IpReputationScanner(
     /// <summary>Addresses of domains and subdomains, and IP address identifiers.</summary>
     public IReadOnlySet<ScanTargetKind> TargetKinds => ScanTarget.NamesAndAddresses;
 
-    private sealed record Candidate(IPAddress Address, bool Edge);
+    private sealed record Candidate(IPAddress Address, bool Edge, SortedSet<string> Hosts);
 
     public async Task RunAsync(ScanRunContext run, CancellationToken cancellationToken)
     {
@@ -145,7 +145,7 @@ internal sealed partial class IpReputationScanner(
                     }
                 }
 
-                var facts = new IpReputationFacts(address, abuse, checks, botnets?.Contains(ip), countries.GetValueOrDefault(ip));
+                var facts = new IpReputationFacts(address, abuse, checks, botnets?.Contains(ip), countries.GetValueOrDefault(ip), target.Value, [.. candidate.Hosts.OrderBy(h => h.Length)]);
                 if (IpReputationRules.Evaluate(facts) is not { } outcome)
                 {
                     notChecked++;
@@ -211,7 +211,7 @@ internal sealed partial class IpReputationScanner(
         {
             if (IpRanges.IsPublic(target.Address))
             {
-                map[target.Address.ToString()] = new Candidate(target.Address, Edge: false); // verified by the customer: always checked
+                map[target.Address.ToString()] = new Candidate(target.Address, Edge: false, []); // verified by the customer: always checked
             }
 
             return map;
@@ -225,7 +225,9 @@ internal sealed partial class IpReputationScanner(
             {
                 var ip = address.ToString();
                 var edge = behindEdge || EdgeNetworks.IsEdgeAddress(address);
-                map[ip] = map.TryGetValue(ip, out var known) ? known with { Edge = known.Edge || edge } : new Candidate(address, edge);
+                var candidate = map.TryGetValue(ip, out var known) ? known with { Edge = known.Edge || edge } : new Candidate(address, edge, new SortedSet<string>(StringComparer.Ordinal));
+                candidate.Hosts.Add(host.Asset.Value);
+                map[ip] = candidate;
             }
         }
 

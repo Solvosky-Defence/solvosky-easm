@@ -8,8 +8,11 @@ namespace SolvoSky.Easm.Application.Modules.RepuTrac;
 /// </summary>
 public static class IpReputationColumns
 {
-    /// <summary>Columns this sub-module shows from its scan evidence.</summary>
-    public static readonly IReadOnlySet<string> Columns = new HashSet<string>(StringComparer.Ordinal) { "ip", "score", "country" };
+    /// <summary>
+    /// Columns this sub-module shows from its scan evidence. "where" is the line under the address: the blacklists it
+    /// is on and the host it belongs to.
+    /// </summary>
+    public static readonly IReadOnlySet<string> Columns = new HashSet<string>(StringComparer.Ordinal) { "ip", "score", "country", "where" };
 
     /// <summary>
     /// Summary groups behind its KPI cards and charts: reputation (Clean / Reported / Listed), threats (Spam,
