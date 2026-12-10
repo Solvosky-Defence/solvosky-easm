@@ -12,10 +12,10 @@ public static class IpReputationColumns
     public static readonly IReadOnlySet<string> Columns = new HashSet<string>(StringComparer.Ordinal) { "ip", "score", "country" };
 
     /// <summary>
-    /// Summary groups behind its KPI cards and charts: reputation (Clean / Reported / Listed), lists (the blocklists
-    /// an address is on, "None" when clean) and country.
+    /// Summary groups behind its KPI cards and charts: reputation (Clean / Reported / Listed), threats (Spam,
+    /// Attacks, Malware; "None" when clean) and country. The names of the sources are never shown.
     /// </summary>
-    public static readonly IReadOnlySet<string> Groups = new HashSet<string>(StringComparer.Ordinal) { "reputation", "lists", "country" };
+    public static readonly IReadOnlySet<string> Groups = new HashSet<string>(StringComparer.Ordinal) { "reputation", "threats", "country" };
 
     public static void Fill(IDictionary<string, object?> data, FindingRawRow row) => EvidenceColumns.Fill(data, row, Columns);
 }

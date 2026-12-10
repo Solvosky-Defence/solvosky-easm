@@ -25,6 +25,16 @@ internal enum ListImpact
     Critical,
 }
 
+/// <summary>The kinds of bad activity the results show (never the name of the source).</summary>
+[Flags]
+internal enum Threat
+{
+    None = 0,
+    Spam = 1,
+    Attack = 2,
+    Malware = 4,
+}
+
 internal enum ZoneAnswer
 {
     Listed,
@@ -35,7 +45,8 @@ internal enum ZoneAnswer
 }
 
 /// <summary>One reason a list gives for an address (decoded from its 127.0.0.x answer).</summary>
-internal sealed record BlocklistHit(string Category, ListImpact Impact, string Code);
+/// <param name="Category">Plain words, shown to the customer: never the name of a list.</param>
+internal sealed record BlocklistHit(string Category, ListImpact Impact, string Code, Threat Threat = Threat.Spam);
 
 /// <summary>The answer of one list for one address.</summary>
 internal sealed record BlocklistResult(ZoneAnswer Answer, IReadOnlyList<BlocklistHit> Hits)
@@ -49,15 +60,15 @@ internal sealed record BlocklistResult(ZoneAnswer Answer, IReadOnlyList<Blocklis
 internal sealed record DnsBlocklist(string Name, string Zone, string DisplayZone, bool Spamhaus, string RemovalUrl)
 {
     /// <summary>What a listing means, for answers without an entry in <see cref="Codes"/>.</summary>
-    public string Category { get; init; } = "Spam source";
+    public string Category { get; init; } = "Source of spam or unwanted traffic";
 
     public ListImpact Impact { get; init; } = ListImpact.Minor;
 
     /// <summary>Meaning of the last number of the answer (127.0.0.x), for lists whose answers differ.</summary>
-    public IReadOnlyDictionary<int, (string Category, ListImpact Impact)>? Codes { get; init; }
+    public IReadOnlyDictionary<int, (string Category, ListImpact Impact, Threat Threat)>? Codes { get; init; }
 
-    /// <summary>What to do about a listing that is only information.</summary>
-    public string InfoAdvice { get; init; } = "No action needed for a web server; a mail server here should send through your mail provider.";
+    /// <summary>The kinds of activity this list reports; its answer says nothing about the others.</summary>
+    public Threat Covers { get; init; } = Threat.Spam;
 
     /// <summary>False: the list publishes no test entry (127.0.0.2); its name servers are looked up instead.</summary>
     public bool HasTestEntry { get; init; } = true;
@@ -77,8 +88,6 @@ internal sealed record DnsBlocklist(string Name, string Zone, string DisplayZone
 /// </summary>
 internal static class Blocklists
 {
-    private const string NetworkAdvice = "No action needed: the hosting network or provider is listed, not this address.";
-
     /// <summary>The free public lists.</summary>
     private static readonly DnsBlocklist[] Public =
     [
@@ -90,13 +99,11 @@ internal static class Blocklists
         {
             Category = "Network range with many spam sources (not this address)",
             Impact = ListImpact.Info,
-            InfoAdvice = NetworkAdvice,
         },
         List("UCEPROTECT Level 3", "dnsbl-3.uceprotect.net", "https://www.uceprotect.net/en/rblcheck.php") with
         {
             Category = "Whole provider (ASN) with many spam sources (not this address)",
             Impact = ListImpact.Info,
-            InfoAdvice = NetworkAdvice,
         },
         List("Backscatterer", "ips.backscatterer.org", "https://www.backscatterer.org/") with
         {
@@ -105,23 +112,24 @@ internal static class Blocklists
         List("DroneBL", "dnsbl.dronebl.org", "https://dronebl.org/lookup") with
         {
             Category = "Abused or infected host",
-            Codes = new Dictionary<int, (string, ListImpact)>
+            Covers = Threat.Attack | Threat.Malware,
+            Codes = new Dictionary<int, (string, ListImpact, Threat)>
             {
-                [1] = ("Test entry", ListImpact.Info), // DroneBL answers its test entry with 127.0.0.1
-                [2] = ("Sample entry", ListImpact.Info),
-                [3] = ("IRC spam drone", ListImpact.Minor),
-                [6] = ("Worm or spambot", ListImpact.Minor),
-                [7] = ("DDoS drone", ListImpact.Minor),
-                [8] = ("Open SOCKS proxy", ListImpact.Minor),
-                [9] = ("Open HTTP proxy", ListImpact.Minor),
-                [10] = ("Proxy chain", ListImpact.Minor),
-                [11] = ("Web page proxy", ListImpact.Minor),
-                [12] = ("Open DNS resolver", ListImpact.Minor),
-                [13] = ("Password guessing (brute force)", ListImpact.Minor),
-                [14] = ("Open Wingate proxy", ListImpact.Minor),
-                [15] = ("Compromised router or gateway", ListImpact.Minor),
-                [16] = ("Autorooting worm", ListImpact.Minor),
-                [17] = ("Botnet address (detected automatically)", ListImpact.Minor),
+                [1] = ("Test entry", ListImpact.Info, Threat.Attack), // DroneBL answers its test entry with 127.0.0.1
+                [2] = ("Sample entry", ListImpact.Info, Threat.Attack),
+                [3] = ("IRC spam drone", ListImpact.Minor, Threat.Malware),
+                [6] = ("Worm or spambot", ListImpact.Minor, Threat.Malware),
+                [7] = ("DDoS drone", ListImpact.Minor, Threat.Malware),
+                [8] = ("Open SOCKS proxy", ListImpact.Minor, Threat.Attack),
+                [9] = ("Open HTTP proxy", ListImpact.Minor, Threat.Attack),
+                [10] = ("Proxy chain", ListImpact.Minor, Threat.Attack),
+                [11] = ("Web page proxy", ListImpact.Minor, Threat.Attack),
+                [12] = ("Open DNS resolver", ListImpact.Minor, Threat.Attack),
+                [13] = ("Password guessing (brute force)", ListImpact.Minor, Threat.Attack),
+                [14] = ("Open Wingate proxy", ListImpact.Minor, Threat.Attack),
+                [15] = ("Compromised router or gateway", ListImpact.Minor, Threat.Malware),
+                [16] = ("Autorooting worm", ListImpact.Minor, Threat.Malware),
+                [17] = ("Botnet address (detected automatically)", ListImpact.Minor, Threat.Malware),
             },
         },
         List("SPFBL", "dnsbl.spfbl.net", "https://matrix.spfbl.net/") with
@@ -129,12 +137,12 @@ internal static class Blocklists
             // Only .2 is a bad reputation. .4 is every address without a mail server, GitHub's and Microsoft's included.
             Category = "Listed without a known reason",
             Impact = ListImpact.Info,
-            Codes = new Dictionary<int, (string, ListImpact)>
+            Codes = new Dictionary<int, (string, ListImpact, Threat)>
             {
-                [2] = ("Bad reputation confirmed by complaints", ListImpact.Minor),
-                [3] = ("Suspected or wrongly configured mail server", ListImpact.Info),
-                [4] = ("No mail server found at this address", ListImpact.Info),
-                [5] = ("Network whose abuse contact does not respond", ListImpact.Info),
+                [2] = ("Bad reputation confirmed by complaints", ListImpact.Minor, Threat.Spam),
+                [3] = ("Suspected or wrongly configured mail server", ListImpact.Info, Threat.Spam),
+                [4] = ("No mail server found at this address", ListImpact.Info, Threat.Spam),
+                [5] = ("Network whose abuse contact does not respond", ListImpact.Info, Threat.Spam),
             },
         },
         List("Mailspike", "z.mailspike.net", "https://mailspike.org/"),
@@ -152,7 +160,6 @@ internal static class Blocklists
         {
             Category = "Address range in South Korea (not a sign of abuse)",
             Impact = ListImpact.Info,
-            InfoAdvice = "No action needed: this list contains South Korean networks, good and bad.",
         },
     ];
 
@@ -164,7 +171,10 @@ internal static class Blocklists
         var lists = new List<DnsBlocklist>(Public);
         if (ValidDqsKey(spamhausDqsKey) is { } key)
         {
-            lists.Insert(0, new DnsBlocklist("Spamhaus ZEN", $"{key}.zen.dq.spamhaus.net", "zen.dq.spamhaus.net", true, "https://check.spamhaus.org/"));
+            lists.Insert(0, new DnsBlocklist("Spamhaus ZEN", $"{key}.zen.dq.spamhaus.net", "zen.dq.spamhaus.net", true, "https://check.spamhaus.org/")
+            {
+                Covers = Threat.Spam | Threat.Attack | Threat.Malware,
+            });
         }
 
         return lists;
@@ -263,17 +273,17 @@ internal static class Blocklists
         if (!list.Spamhaus)
         {
             return code is [127, 0, 0, _] && list.Codes is { } meanings && meanings.TryGetValue(code[3], out var meaning)
-                ? new BlocklistHit(meaning.Category, meaning.Impact, text)
+                ? new BlocklistHit(meaning.Category, meaning.Impact, text, meaning.Threat)
                 : new BlocklistHit(list.Category, list.Impact, text);
         }
 
         return (code[1], code[2], code[3]) switch
         {
-            (0, 0, 2) => new BlocklistHit("SBL – spam or abuse source (manual listing)", ListImpact.Major, text),
-            (0, 0, 3) => new BlocklistHit("SBL CSS – low-reputation sender", ListImpact.Major, text),
-            (0, 0, >= 4 and <= 7) => new BlocklistHit("XBL – infected or exploited host", ListImpact.Major, text),
-            (0, 0, 9) => new BlocklistHit("DROP – hijacked or criminal network", ListImpact.Critical, text),
-            (0, 0, 10 or 11) => new BlocklistHit("PBL – end-user range, should not send mail directly", ListImpact.Info, text),
+            (0, 0, 2) => new BlocklistHit("Known spam or abuse source", ListImpact.Major, text),
+            (0, 0, 3) => new BlocklistHit("Low-reputation mail sender", ListImpact.Major, text),
+            (0, 0, >= 4 and <= 7) => new BlocklistHit("Infected or exploited host", ListImpact.Major, text, Threat.Malware),
+            (0, 0, 9) => new BlocklistHit("Hijacked or criminal network", ListImpact.Critical, text, Threat.Attack),
+            (0, 0, 10 or 11) => new BlocklistHit("End-user address range, should not send mail directly", ListImpact.Info, text),
             _ => new BlocklistHit("Listed", ListImpact.Major, text),
         };
     }

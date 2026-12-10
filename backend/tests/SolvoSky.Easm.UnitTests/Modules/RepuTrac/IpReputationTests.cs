@@ -98,7 +98,8 @@ public sealed class IpReputationTests
         outcome.Rule.Severity.ShouldBe(FindingSeverity.Low);
         outcome.Evidence.Columns["ip"].Text.ShouldBe("203.0.113.7");
         outcome.Evidence.Columns["country"].Text.ShouldBe("India");
-        outcome.Evidence.Facets!["lists"].ShouldBe(["None"]);
+        outcome.Evidence.Facets!["threats"].ShouldBe(["None"]);
+        outcome.Rule.Note.ShouldBe("Not listed on any of 3 blacklists checked");
     }
 
     [Fact]
@@ -123,7 +124,8 @@ public sealed class IpReputationTests
         var twoLists = Evaluate(Abuse(0), [Listed(SpamCop), Listed(Psbl)], feodo: false)!;
         twoLists.Rule.Severity.ShouldBe(FindingSeverity.High);
         twoLists.Score.ShouldBe(50); // 40 for the worst list + 10 for the second
-        twoLists.Evidence.Facets!["lists"].ShouldBe(["SpamCop", "PSBL"], ignoreOrder: true);
+        twoLists.Evidence.Facets!["threats"].ShouldBe(["Spam"]);
+        twoLists.Sources.ShouldBe(["SpamCop", "PSBL"], ignoreOrder: true); // for the scan log
 
         var botnet = Evaluate(Abuse(0), [], feodo: true)!;
         botnet.Rule.Severity.ShouldBe(FindingSeverity.Critical);
@@ -137,7 +139,7 @@ public sealed class IpReputationTests
 
         outcome.Reputation.ShouldBe(IpReputationRules.Clean);
         outcome.Rule.Severity.ShouldBe(FindingSeverity.Low);
-        outcome.Rule.Note!.ShouldContain("for information: Spamhaus ZEN");
+        outcome.Rule.Note.ShouldBe("Not listed on any of 2 blacklists checked");
     }
 
     [Fact]
@@ -177,7 +179,7 @@ public sealed class IpReputationTests
     [InlineData("UCEPROTECT Level 2", "127.0.0.2")]
     [InlineData("UCEPROTECT Level 3", "127.0.0.2")] // whole provider: 8.8.8.8 is on it
     [InlineData("South Korean networks", "127.0.0.2")]
-    public void NetworkWideListings_AreShown_ButNotCounted(string name, string code)
+    public void NetworkWideListings_AreIgnored(string name, string code)
     {
         var list = Named(name);
 
@@ -185,35 +187,54 @@ public sealed class IpReputationTests
 
         outcome.Reputation.ShouldBe(IpReputationRules.Clean);
         outcome.Score.ShouldBe(100);
-        outcome.Evidence.Facets!["lists"].ShouldBe(["None"]);
-        outcome.Evidence.Checks.Single(c => c.Name == name).Status.ShouldBe("Information");
+        outcome.Evidence.Facets!["threats"].ShouldBe(["None"]);
+        outcome.Evidence.Checks.ShouldNotContain(c => c.Tone == "bad" || c.Tone == "warn");
     }
 
     [Theory]
-    [InlineData("SPFBL", "127.0.0.2", "Bad reputation confirmed by complaints")]
-    [InlineData("DroneBL", "127.0.0.13", "Password guessing (brute force)")]
-    [InlineData("Barracuda", "127.0.0.2", "Spam source")]
-    [InlineData("SINGULARis", "127.0.0.3", "Spam source")]
-    [InlineData("ImproWare Spam", "127.0.0.8", "Contacted a spam trap")]
-    public void Listings_OfTheAddressItself_Count(string name, string code, string category)
+    [InlineData("SPFBL", "127.0.0.2", "Bad reputation confirmed by complaints", "Spam activity", "Spam")]
+    [InlineData("Barracuda", "127.0.0.2", "Source of spam or unwanted traffic", "Spam activity", "Spam")]
+    [InlineData("SINGULARis", "127.0.0.3", "Source of spam or unwanted traffic", "Spam activity", "Spam")]
+    [InlineData("ImproWare Spam", "127.0.0.8", "Contacted a spam trap", "Spam activity", "Spam")]
+    [InlineData("DroneBL", "127.0.0.13", "Password guessing (brute force)", "Attacks and abuse reports", "Attacks")]
+    [InlineData("DroneBL", "127.0.0.6", "Worm or spambot", "Malware and botnet", "Malware")]
+    public void Listings_OfTheAddressItself_Count(string name, string code, string category, string check, string threat)
     {
         var list = Named(name);
-        var result = Blocklists.Interpret(list, Answer(code));
-        result.Hits.Single().Category.ShouldBe(category);
 
-        var outcome = Evaluate(Abuse(0), [Check(Psbl, ZoneAnswer.NotListed), new ListCheck(list, result)], feodo: false)!;
+        var outcome = Evaluate(Abuse(0), [Check(Psbl, ZoneAnswer.NotListed), new ListCheck(list, Blocklists.Interpret(list, Answer(code)))], feodo: false)!;
 
         outcome.Reputation.ShouldBe(IpReputationRules.Listed);
         outcome.Rule.Severity.ShouldBe(FindingSeverity.Medium);
-        outcome.Rule.Note.ShouldBe($"Listed on 1 of 3 blocklists: {name}");
-        outcome.Evidence.Checks[0].Name.ShouldBe(name); // problems first
+        outcome.Rule.Note.ShouldBe("Listed on 1 of 3 blacklists");
+        outcome.Evidence.Facets!["threats"].ShouldBe([threat]);
+        outcome.Evidence.Checks.Single(c => c.Name == check).Lines.ShouldContain(category);
     }
 
     [Fact]
-    public void WithoutASpamhausKey_TheDetailsSaySo()
+    public void TheResult_NeverNamesASource()
     {
-        Evaluate(Abuse(0), [Check(Psbl, ZoneAnswer.NotListed)], feodo: false)!
-            .Evidence.Checks.Single(c => c.Name == "Spamhaus ZEN").Status.ShouldBe("Not checked");
+        var lists = Blocklists.For("abcdefghijklmnopqrstuvwxyz");
+        var checks = lists.Select(l => new ListCheck(l, Blocklists.Interpret(l, Answer("127.0.0.2")))).ToArray();
+
+        var outcome = Evaluate(Abuse(90), checks, feodo: true)!;
+        var stored = System.Text.Json.JsonSerializer.Serialize(outcome.Evidence) + outcome.Rule.Note;
+
+        outcome.Evidence.Checks.Select(c => c.Name).ShouldBe(["Blacklist status", "Spam activity", "Attacks and abuse reports", "Malware and botnet"]);
+        foreach (var secret in lists.SelectMany(l => new[] { l.Name, l.DisplayZone }).Concat(["AbuseIPDB", "Feodo", "Spamhaus", "http"]))
+        {
+            stored.ShouldNotContain(secret);
+        }
+    }
+
+    [Fact]
+    public void AThreatNoSourceCouldCheck_SaysSo()
+    {
+        var outcome = Evaluate(AbuseLookup.NotConfigured, [Check(Psbl, ZoneAnswer.NotListed)], feodo: null)!;
+
+        outcome.Evidence.Checks.Single(c => c.Name == "Spam activity").Status.ShouldBe("Clean");
+        outcome.Evidence.Checks.Single(c => c.Name == "Attacks and abuse reports").Status.ShouldBe("Not checked");
+        outcome.Evidence.Checks.Single(c => c.Name == "Malware and botnet").Status.ShouldBe("Not checked");
     }
 
     [Fact]
