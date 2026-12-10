@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { ModuleSettings } from './settings-api'
 import {
   allowedStatuses,
+  deviceLabel,
   limitError,
   moduleChanged,
   moveItem,
@@ -26,6 +27,20 @@ describe('moveItem', () => {
     expect(moveItem(['a', 'b', 'c'], 2, -1)).toEqual(['a', 'c', 'b'])
     expect(moveItem(['a', 'b', 'c'], 0, -1)).toEqual(['a', 'b', 'c'])
     expect(moveItem(['a', 'b', 'c'], 2, 1)).toEqual(['a', 'b', 'c'])
+  })
+})
+
+describe('deviceLabel', () => {
+  it('tells browsers apart that imitate each other', () => {
+    const chrome =
+      'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36'
+    expect(deviceLabel(chrome)).toBe('Chrome on Windows')
+    expect(deviceLabel(`${chrome} Edg/143.0.0.0`)).toBe('Edge on Windows')
+    expect(deviceLabel('Mozilla/5.0 (Linux; Android 16) Chrome/143.0 Safari/537.36')).toBe(
+      'Chrome on Android',
+    )
+    expect(deviceLabel(undefined)).toBe('Unknown device')
+    expect(deviceLabel('curl/8')).toBe('Unknown device')
   })
 })
 

@@ -35,6 +35,7 @@ try
         .AddWorkspace()
         .AddApiAuthentication() // before Infrastructure: replaces its anonymous ICurrentUser/ICurrentOrganization
         .AddInfrastructure(builder.Configuration, builder.Environment.EnvironmentName)
+        .AddConnectionTests()
         .AddEmailDelivery(builder.Configuration)
         .AddApiProblemDetails()
         .AddApiControllers()

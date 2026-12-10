@@ -59,6 +59,29 @@ export function allowedStatuses(hasScanner: boolean, current: CatalogStatus): Ca
   return all.filter((s) => hasScanner || s === current || s === 'ComingSoon' || s === 'Hidden')
 }
 
+/** "Chrome on Windows" from a user agent; only a hint for recognising a device. */
+export function deviceLabel(userAgent: string | undefined): string {
+  if (!userAgent) return 'Unknown device'
+  const find = (list: [RegExp, string][]) => list.find(([pattern]) => pattern.test(userAgent))?.[1]
+  // Order matters: Edge and Opera also say "Chrome", Chrome also says "Safari", Android also says "Linux".
+  const browser = find([
+    [/Edg/, 'Edge'],
+    [/OPR/, 'Opera'],
+    [/Firefox|FxiOS/, 'Firefox'],
+    [/Chrome|CriOS/, 'Chrome'],
+    [/Safari/, 'Safari'],
+  ])
+  const system = find([
+    [/Windows/, 'Windows'],
+    [/Android/, 'Android'],
+    [/iPhone|iPad/, 'iOS'],
+    [/Mac OS/, 'macOS'],
+    [/Linux/, 'Linux'],
+  ])
+  if (!browser && !system) return 'Unknown device'
+  return browser && system ? `${browser} on ${system}` : (browser ?? system ?? 'Unknown device')
+}
+
 /** True when the edited module differs from the saved one (names, status or page order). */
 export function moduleChanged(saved: ModuleSettings, draft: ModuleSettings): boolean {
   const key = (m: ModuleSettings) =>

@@ -378,9 +378,12 @@ function OrganizationSelect({
  */
 export function InvitationDialog({
   invitation,
+  loginPath = '/login',
   onClose,
 }: {
   invitation: Invitation
+  /** Where this person signs in: Super Admins use /admin/login. */
+  loginPath?: string
   onClose: () => void
 }) {
   const [copied, setCopied] = useState(false)
@@ -430,8 +433,8 @@ export function InvitationDialog({
         <p className="mt-1 select-all break-all font-mono text-lg">{temporaryPassword}</p>
       </div>
       <Help>
-        Valid until {formatDateTime(invitation.expiresAt)}. At first sign-in at <b>/login</b> the
-        user chooses their own password and sets up the authenticator app.
+        Valid until {formatDateTime(invitation.expiresAt)}. At first sign-in at <b>{loginPath}</b>{' '}
+        the user chooses their own password and sets up the authenticator app.
       </Help>
       <div className="flex justify-end gap-2">
         <RowButton

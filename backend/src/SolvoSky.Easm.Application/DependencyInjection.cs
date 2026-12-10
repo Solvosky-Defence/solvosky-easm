@@ -92,6 +92,16 @@ public static class DependencyInjection
         services.AddScoped<UpdatePlanHandler>();
         services.AddScoped<GetIdentifierTypeSettingsHandler>();
         services.AddScoped<UpdateIdentifierTypesHandler>();
+        services.AddScoped<GetIntegrationsHandler>();
+        services.AddScoped<TestProviderHandler>();
+        services.AddScoped<SendTestEmailHandler>();
+
+        // Super Admin accounts and sessions.
+        services.AddScoped<ListSuperAdminsHandler>();
+        services.AddScoped<AddSuperAdminHandler>();
+        services.AddScoped<ReissueSuperAdminPasswordHandler>();
+        services.AddScoped<SetSuperAdminDisabledHandler>();
+        services.AddScoped<EndSuperAdminSessionHandler>();
 
         services.AddScoped<CreateUserHandler>();
         services.AddScoped<UpdateUserHandler>();

@@ -70,11 +70,26 @@ public static class DependencyInjection
         services.AddScoped<IScanQueue, ScanQueue>();
         services.AddScoped<IScanAdministration, ScanAdministration>();
         services.AddScoped<ISettingsStore, SettingsStore>();
+        services.AddScoped<ISuperAdminStore, SuperAdminStore>();
         services.AddSingleton<IScanningServerDefaults, ScanningServerDefaults>();
         services.AddScoped<IFindingQueries, FindingQueries>();
         services.AddScoped<IDashboardQueries, DashboardQueries>();
         services.AddScoped<IFindingStore, FindingStore>();
 
+        return services;
+    }
+
+    /// <summary>
+    /// Connection tests for CPanel → Platform settings → Providers &amp; e-mail. API only; the Worker has its own clients
+    /// (<see cref="AddScanEngine"/>).
+    /// </summary>
+    public static IServiceCollection AddConnectionTests(this IServiceCollection services)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+
+        services.AddScannerHttpClient(Integrations.HttpClientName, TimeSpan.FromSeconds(15));
+        services.AddScannerHttpClient(DohClient.HttpClientName, TimeSpan.FromSeconds(15));
+        services.AddScoped<IIntegrations, Integrations>();
         return services;
     }
 

@@ -5,6 +5,7 @@ import {
   ScanningSettingsTab,
 } from '../../features/admin/settings'
 import { IdentifierTypesTab, PlanSettingsTab } from '../../features/admin/settings-catalogues'
+import { IntegrationsTab, SuperAdminsTab } from '../../features/admin/settings-security'
 import { AdminHeading, TabBar } from '../../features/admin/ui'
 
 const TABS = [
@@ -13,6 +14,8 @@ const TABS = [
   { key: 'scanning', label: 'Scanning' },
   { key: 'plans', label: 'Plans' },
   { key: 'identifier-types', label: 'Identifier types' },
+  { key: 'providers', label: 'Providers and e-mail' },
+  { key: 'super-admins', label: 'Super Admins' },
 ] as const
 
 type Tab = (typeof TABS)[number]['key']
@@ -38,6 +41,8 @@ export function PlatformSettingsPage() {
       {active === 'scanning' && <ScanningSettingsTab />}
       {active === 'plans' && <PlanSettingsTab />}
       {active === 'identifier-types' && <IdentifierTypesTab />}
+      {active === 'providers' && <IntegrationsTab />}
+      {active === 'super-admins' && <SuperAdminsTab />}
     </>
   )
 }
