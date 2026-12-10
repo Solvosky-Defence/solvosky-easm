@@ -84,6 +84,16 @@ public sealed class AdminHandlerTests
     }
 
     [Fact]
+    public async Task CreateOrganization_WithoutAllowances_UsesThePlanFromPlatformSettings()
+    {
+        _settings.Numbers[PlanDefinition.For(PlanTier.Professional).Identifiers.Key] = 250;
+
+        await new CreateOrganizationHandler(_store, _context, _invitations, _onboarding, _settings).HandleAsync(NewRequest(), default);
+
+        _store.Organizations.Single().Allowances.ShouldBe(PlanDefaults.For(PlanTier.Professional) with { Identifiers = 250 });
+    }
+
+    [Fact]
     public async Task EditingARunningTrial_KeepsItsEndDate_WhenTheTrialLengthChanged()
     {
         var organization = AddOrganization(term: SubscriptionTerm.Trial);

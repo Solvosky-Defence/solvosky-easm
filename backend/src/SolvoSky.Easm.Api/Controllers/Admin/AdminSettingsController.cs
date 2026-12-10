@@ -3,13 +3,15 @@ using Asp.Versioning;
 using Microsoft.AspNetCore.Mvc;
 
 using SolvoSky.Easm.Api.Security;
+using SolvoSky.Easm.Application.Common.Exceptions;
 using SolvoSky.Easm.Application.Settings;
 using SolvoSky.Easm.Application.Workspace;
+using SolvoSky.Easm.Domain.Tenancy;
 
 namespace SolvoSky.Easm.Api.Controllers.Admin;
 
 /// <summary>
-/// Platform settings (SRS 4.9): General, Scanning and Modules. The kill switch stays on
+/// Platform settings (SRS 4.9): General, Scanning, Modules, Plans and Identifier types. The kill switch stays on
 /// <see cref="AdminScanningController"/>.
 /// </summary>
 [ApiVersion("1.0")]
@@ -57,5 +59,29 @@ public sealed class AdminSettingsController : AdminControllerBase
     [EndpointSummary("Change the order of the modules in the sidebar")]
     [ProducesResponseType<ModuleSettingsListDto>(StatusCodes.Status200OK)]
     public Task<ModuleSettingsListDto> ReorderModules([FromBody] ReorderModulesRequest request, [FromServices] ReorderModulesHandler handler, CancellationToken cancellationToken) =>
+        handler.HandleAsync(request, cancellationToken);
+
+    [HttpGet("plans")]
+    [EndpointSummary("Default allowances and modules of each plan")]
+    [ProducesResponseType<PlanSettingsListDto>(StatusCodes.Status200OK)]
+    public Task<PlanSettingsListDto> Plans([FromServices] GetPlanSettingsHandler handler, CancellationToken cancellationToken) =>
+        handler.HandleAsync(cancellationToken);
+
+    [HttpPut("plans/{plan}")]
+    [EndpointSummary("Change the defaults of one plan (new organisations only)")]
+    [ProducesResponseType<PlanSettingsListDto>(StatusCodes.Status200OK)]
+    public Task<PlanSettingsListDto> UpdatePlan(PlanTier plan, [FromBody] UpdatePlanRequest request, [FromServices] UpdatePlanHandler handler, CancellationToken cancellationToken) =>
+        Enum.IsDefined(plan) ? handler.HandleAsync(plan, request, cancellationToken) : throw new NotFoundException("plan");
+
+    [HttpGet("identifier-types")]
+    [EndpointSummary("All identifier types, including switched-off ones, with how many identifiers use them")]
+    [ProducesResponseType<IdentifierTypeSettingsListDto>(StatusCodes.Status200OK)]
+    public Task<IdentifierTypeSettingsListDto> IdentifierTypes([FromServices] GetIdentifierTypeSettingsHandler handler, CancellationToken cancellationToken) =>
+        handler.HandleAsync(cancellationToken);
+
+    [HttpPut("identifier-types")]
+    [EndpointSummary("Rename, reorder and switch identifier types on or off")]
+    [ProducesResponseType<IdentifierTypeSettingsListDto>(StatusCodes.Status200OK)]
+    public Task<IdentifierTypeSettingsListDto> UpdateIdentifierTypes([FromBody] UpdateIdentifierTypesRequest request, [FromServices] UpdateIdentifierTypesHandler handler, CancellationToken cancellationToken) =>
         handler.HandleAsync(request, cancellationToken);
 }

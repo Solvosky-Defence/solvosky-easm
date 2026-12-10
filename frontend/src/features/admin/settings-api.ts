@@ -4,7 +4,8 @@ import { catalogKeys } from '../catalog/api'
 import type { CatalogStatus } from '../catalog/api'
 import { workspaceKeys } from '../workspace/api'
 import { adminKeys } from './api'
-import { DEFAULT_TRIAL_DAYS } from './format'
+import type { Allowances, PlanTier } from './api'
+import { DEFAULT_TRIAL_DAYS, PLAN_DEFAULTS } from './format'
 
 // CPanel → Platform settings (backend: Api/Controllers/Admin/AdminSettingsController.cs). Types mirror the DTOs in
 // Application/Settings/SettingsContracts.cs. The API checks every limit again and answers with the saved values.
@@ -60,12 +61,39 @@ export interface ModuleSettingsResponse {
   lastChange?: LastChange
 }
 
+export interface PlanSettings extends Allowances {
+  plan: PlanTier
+  /** Modules selected for a new organization with this plan. */
+  modules: string[]
+}
+
+export interface PlanSettingsResponse {
+  plans: PlanSettings[]
+  lastChange?: LastChange
+}
+
+export interface IdentifierTypeSettings {
+  code: string
+  name: string
+  validationRule: string
+  isActive: boolean
+  /** Identifiers of this type in all organizations; they stay when the type is switched off. */
+  inUse: number
+}
+
+export interface IdentifierTypeSettingsResponse {
+  types: IdentifierTypeSettings[]
+  lastChange?: LastChange
+}
+
 const base = '/admin/settings'
 
 const settingsKeys = {
   general: [...adminKeys.all, 'settings', 'general'] as const,
   scanning: [...adminKeys.all, 'settings', 'scanning'] as const,
   modules: [...adminKeys.all, 'settings', 'modules'] as const,
+  plans: [...adminKeys.all, 'settings', 'plans'] as const,
+  identifierTypes: [...adminKeys.all, 'settings', 'identifier-types'] as const,
 }
 
 export const useGeneralSettings = () =>
@@ -92,6 +120,30 @@ export const useModuleSettings = () =>
     queryKey: settingsKeys.modules,
     queryFn: async ({ signal }) =>
       (await apiClient.get<ModuleSettingsResponse>(`${base}/modules`, { signal })).data,
+    staleTime: 15_000,
+  })
+
+export const usePlanSettings = () =>
+  useQuery({
+    queryKey: settingsKeys.plans,
+    queryFn: async ({ signal }) =>
+      (await apiClient.get<PlanSettingsResponse>(`${base}/plans`, { signal })).data,
+    staleTime: 60_000,
+  })
+
+/** Defaults of a plan for the organization form; the built-in ones until the saved ones are loaded. */
+export function usePlanDefaults(): (plan: PlanTier) => PlanSettings {
+  const { data } = usePlanSettings()
+  return (plan) =>
+    data?.plans.find((p) => p.plan === plan) ?? { plan, ...PLAN_DEFAULTS[plan], modules: [] }
+}
+
+export const useIdentifierTypeSettings = () =>
+  useQuery({
+    queryKey: settingsKeys.identifierTypes,
+    queryFn: async ({ signal }) =>
+      (await apiClient.get<IdentifierTypeSettingsResponse>(`${base}/identifier-types`, { signal }))
+        .data,
     staleTime: 15_000,
   })
 
@@ -148,4 +200,26 @@ export const useReorderModules = () =>
     moduleViews,
     async (codes: string[]) =>
       (await apiClient.put<ModuleSettingsResponse>(`${base}/module-order`, { codes })).data,
+  )
+
+export const useSavePlan = () =>
+  useSave(
+    settingsKeys.plans,
+    [[...adminKeys.all, 'activity']],
+    async ({ plan, ...body }: PlanSettings) =>
+      (await apiClient.put<PlanSettingsResponse>(`${base}/plans/${plan}`, body)).data,
+  )
+
+export const useSaveIdentifierTypes = () =>
+  useSave(
+    settingsKeys.identifierTypes,
+    // Names are shown in every identifier list, so refresh those too.
+    [
+      adminKeys.identifierTypes(),
+      [...adminKeys.all, 'identifiers'],
+      [...adminKeys.all, 'activity'],
+    ],
+    async (types: { code: string; name: string; isActive: boolean }[]) =>
+      (await apiClient.put<IdentifierTypeSettingsResponse>(`${base}/identifier-types`, { types }))
+        .data,
   )

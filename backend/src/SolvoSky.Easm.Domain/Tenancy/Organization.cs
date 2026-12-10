@@ -50,7 +50,8 @@ public sealed record Allowances(int OrgAdmins, int Analysts, int Identifiers)
 }
 
 /// <summary>
-/// Plan defaults (SRS FR-ADM-SUB-02). [ASSUMPTION – SRS 11 #3] until plans become a data-driven catalogue (FR-DYN-02).
+/// Built-in plan defaults (SRS FR-ADM-SUB-02). They apply until a Super Admin changes a plan in Platform settings →
+/// Plans (FR-DYN-02).
 /// </summary>
 public static class PlanDefaults
 {

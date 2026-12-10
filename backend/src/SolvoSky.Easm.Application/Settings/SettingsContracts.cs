@@ -102,6 +102,12 @@ public interface ISettingsStore
     Task<IReadOnlyList<ModuleDefinition>> GetModulesAsync(CancellationToken cancellationToken);
 
     Task<string?> GetUserNameAsync(Guid userId, CancellationToken cancellationToken);
+
+    /// <summary>Every identifier type in display order (switched-off ones too), tracked for changes.</summary>
+    Task<IReadOnlyList<IdentifierTypeDefinition>> GetIdentifierTypesAsync(CancellationToken cancellationToken);
+
+    /// <summary>Type code → identifiers of all organisations that are not removed.</summary>
+    Task<IReadOnlyDictionary<string, int>> CountIdentifiersByTypeAsync(CancellationToken cancellationToken);
 }
 
 /// <summary>Scanner values from the server's configuration, used while a setting was never changed here.</summary>
@@ -167,6 +173,24 @@ public sealed record UpdateSubModuleInput(string Code, string Name, CatalogStatu
 
 /// <param name="SubModules">All sub-modules of the module, in the order they should appear.</param>
 public sealed record UpdateModuleRequest(string Name, CatalogStatus Status, IReadOnlyList<UpdateSubModuleInput> SubModules);
+
+/// <param name="Modules">Codes of the modules selected for a new organisation with this plan.</param>
+public sealed record PlanSettingsDto(PlanTier Plan, int OrgAdmins, int Analysts, int Identifiers, IReadOnlyList<string> Modules);
+
+public sealed record PlanSettingsListDto(IReadOnlyList<PlanSettingsDto> Plans, LastChangeDto? LastChange);
+
+public sealed record UpdatePlanRequest(int OrgAdmins, int Analysts, int Identifiers, IReadOnlyList<string> Modules);
+
+/// <param name="ValidationRule">Which values are accepted; fixed.</param>
+/// <param name="InUse">Identifiers of this type in all organisations. They stay when the type is switched off.</param>
+public sealed record IdentifierTypeSettingsDto(string Code, string Name, string ValidationRule, bool IsActive, int InUse);
+
+public sealed record IdentifierTypeSettingsListDto(IReadOnlyList<IdentifierTypeSettingsDto> Types, LastChangeDto? LastChange);
+
+public sealed record UpdateIdentifierTypeInput(string Code, string Name, bool IsActive);
+
+/// <param name="Types">All identifier types, in the order they should appear.</param>
+public sealed record UpdateIdentifierTypesRequest(IReadOnlyList<UpdateIdentifierTypeInput> Types);
 
 /// <param name="Codes">All module codes, in the order they should appear.</param>
 public sealed record ReorderModulesRequest(IReadOnlyList<string> Codes);

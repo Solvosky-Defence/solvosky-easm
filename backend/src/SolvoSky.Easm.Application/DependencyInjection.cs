@@ -79,7 +79,7 @@ public static class DependencyInjection
         services.AddScoped<GetScanningStatusHandler>();
         services.AddScoped<SetScanningEnabledHandler>();
 
-        // Platform settings (General, Modules, Scanning).
+        // Platform settings (General, Modules, Scanning, Plans, Identifier types).
         services.AddScoped<SettingsEditor>();
         services.AddScoped<GetGeneralSettingsHandler>();
         services.AddScoped<UpdateGeneralSettingsHandler>();
@@ -88,6 +88,10 @@ public static class DependencyInjection
         services.AddScoped<GetModuleSettingsHandler>();
         services.AddScoped<UpdateModuleHandler>();
         services.AddScoped<ReorderModulesHandler>();
+        services.AddScoped<GetPlanSettingsHandler>();
+        services.AddScoped<UpdatePlanHandler>();
+        services.AddScoped<GetIdentifierTypeSettingsHandler>();
+        services.AddScoped<UpdateIdentifierTypesHandler>();
 
         services.AddScoped<CreateUserHandler>();
         services.AddScoped<UpdateUserHandler>();

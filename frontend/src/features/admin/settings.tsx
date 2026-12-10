@@ -41,7 +41,7 @@ import { ConfirmModal, fieldClass, IconButton, RowButton, StatusBadge } from './
 
 // ── Shared pieces ─────────────────────────────────────────────────────────────────────────────────────
 
-function Section({
+export function Section({
   title,
   description,
   children,
@@ -190,7 +190,7 @@ function SwitchRow({
   )
 }
 
-function SaveBar({
+export function SaveBar({
   changed,
   invalid,
   saving,
@@ -245,7 +245,7 @@ function SaveBar({
   )
 }
 
-function LastChanged({ change }: { change?: LastChange }) {
+export function LastChanged({ change }: { change?: LastChange }) {
   if (!change) return <>Not changed yet. Every change is recorded in Activity.</>
   return (
     <>

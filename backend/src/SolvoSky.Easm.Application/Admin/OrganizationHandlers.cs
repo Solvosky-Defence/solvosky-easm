@@ -265,7 +265,9 @@ public sealed class CreateOrganizationHandler(
         var modules = await OrganizationChecks.ModulesAsync(store, request.Modules, [], cancellationToken);
         var trialDays = await OrganizationChecks.TrialDaysAsync(settings, cancellationToken);
         var terms = OrganizationChecks.Terms(request.Plan, request.Term, request.StartsOn, request.EndsOn, request.Amount, trialDays);
-        var allowances = request.Allowances is { } a ? new Allowances(a.OrgAdmins, a.Analysts, a.Identifiers) : PlanDefaults.For(request.Plan);
+        var allowances = request.Allowances is { } a
+            ? new Allowances(a.OrgAdmins, a.Analysts, a.Identifiers)
+            : await PlanDefinition.For(request.Plan).AllowancesAsync(settings, cancellationToken);
         var identifiers = await OrganizationChecks.IdentifiersAsync(
             store, request.Identifiers ?? [], new HashSet<string>(), allowances.Identifiers, cancellationToken);
 

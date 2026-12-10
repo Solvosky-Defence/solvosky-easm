@@ -19,7 +19,6 @@ import type {
 import {
   DISPLAY_STATUSES,
   PLANS,
-  PLAN_DEFAULTS,
   apiMessage,
   csvCell,
   formatDate,
@@ -33,6 +32,7 @@ import {
   TakedownDialog,
   UserForm,
 } from '../../features/admin/forms'
+import { usePlanDefaults } from '../../features/admin/settings-api'
 import {
   ActionError,
   ActivityTable,
@@ -126,6 +126,7 @@ function SubscriptionDialog({
 }
 
 export function SubscriptionsPage() {
+  const planDefaults = usePlanDefaults()
   const table = useTableState({ sort: 'endsOn' })
   const { data, isLoading, isFetching, error, refetch } = useOrganizations(table.params)
   const pause = useSetSubscriptionPaused()
@@ -209,7 +210,7 @@ export function SubscriptionsPage() {
 
       <div className="mb-6 grid gap-4 md:grid-cols-3">
         {PLANS.map((plan) => {
-          const d = PLAN_DEFAULTS[plan]
+          const d = planDefaults(plan)
           return (
             <div key={plan} className="panel p-5">
               <PlanPill plan={plan} />

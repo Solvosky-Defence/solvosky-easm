@@ -8,7 +8,7 @@ using SolvoSky.Easm.Infrastructure.Scanning;
 
 namespace SolvoSky.Easm.Infrastructure.Settings;
 
-/// <summary>Write-side access for CPanel → Platform settings (platform-wide catalogue tables, no tenant data).</summary>
+/// <summary>Write-side access for CPanel → Platform settings (platform-wide catalogue tables; of tenant data only a count).</summary>
 internal sealed class SettingsStore(EasmDbContext db) : ISettingsStore
 {
     public async Task<IReadOnlyList<PlatformSetting>> GetSettingsAsync(IReadOnlyCollection<string> keys, CancellationToken cancellationToken)
@@ -27,6 +27,17 @@ internal sealed class SettingsStore(EasmDbContext db) : ISettingsStore
 
     public Task<string?> GetUserNameAsync(Guid userId, CancellationToken cancellationToken) =>
         db.Users.Where(u => u.Id == userId).Select(u => (string?)u.DisplayName).FirstOrDefaultAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<IdentifierTypeDefinition>> GetIdentifierTypesAsync(CancellationToken cancellationToken) =>
+        await db.IdentifierTypes.OrderBy(t => t.DisplayOrder).ToListAsync(cancellationToken);
+
+    /// <summary>Platform-level count across organisations (Super Admin only), so the tenant filter is off.</summary>
+    public async Task<IReadOnlyDictionary<string, int>> CountIdentifiersByTypeAsync(CancellationToken cancellationToken) =>
+        await db.Identifiers.IgnoreQueryFilters()
+            .Where(i => !i.IsDeleted)
+            .GroupBy(i => i.TypeCode)
+            .Select(g => new { Type = g.Key, Count = g.Count() })
+            .ToDictionaryAsync(g => g.Type, g => g.Count, StringComparer.Ordinal, cancellationToken);
 }
 
 /// <summary>

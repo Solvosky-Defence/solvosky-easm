@@ -34,7 +34,6 @@ import type {
 } from './api'
 import {
   PLANS,
-  PLAN_DEFAULTS,
   apiMessage,
   checkIdentifier,
   formatDate,
@@ -46,7 +45,7 @@ import {
 } from './format'
 import { Skeleton, SkeletonGroup } from '../../components/ui/Skeleton'
 import { Field, Help, Modal, RowButton, StatusBadge, fieldClass } from './ui'
-import { useTrialDays } from './settings-api'
+import { usePlanDefaults, useTrialDays } from './settings-api'
 import { useModuleOptions } from './use-module-options'
 
 // Create / edit dialogs for the CPanel. Quick checks here; the API validates and enforces every rule and its
@@ -467,9 +466,19 @@ export function CreateOrganizationForm({
   const create = useCreateOrganization()
   const [name, setName] = useState('')
   const [plan, setPlan] = useState<PlanTier>('Starter')
-  const [allowances, setAllowances] = useState<Allowances>({ ...PLAN_DEFAULTS.Starter })
+  // Allowances and modules follow the plan (Platform settings → Plans) until they are changed by hand.
+  const planDefaults = usePlanDefaults()(plan)
+  const { options: moduleOptions } = useModuleOptions()
+  const [ownAllowances, setAllowances] = useState<Allowances | null>(null)
+  const [ownModules, setModules] = useState<string[] | null>(null)
+  const allowances = ownAllowances ?? {
+    orgAdmins: planDefaults.orgAdmins,
+    analysts: planDefaults.analysts,
+    identifiers: planDefaults.identifiers,
+  }
+  const modules =
+    ownModules ?? planDefaults.modules.filter((code) => moduleOptions.some((o) => o.code === code))
   const [identifiers, setIdentifiers] = useState<IdentifierInput[]>([])
-  const [modules, setModules] = useState<string[]>([])
   const [period, setPeriod] = useState<Period>(() => ({
     term: 'Trial',
     start: todayIso(),
@@ -539,7 +548,7 @@ export function CreateOrganizationForm({
             onChange={(e) => {
               const next = e.target.value as PlanTier
               setPlan(next)
-              setAllowances({ ...PLAN_DEFAULTS[next] })
+              setAllowances(null)
             }}
           >
             {PLANS.map((p) => (

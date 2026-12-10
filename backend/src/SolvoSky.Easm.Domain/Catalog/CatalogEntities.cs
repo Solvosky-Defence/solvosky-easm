@@ -187,6 +187,17 @@ public sealed class IdentifierTypeDefinition : Entity
     public int DisplayOrder { get; private set; }
 
     public bool IsActive { get; private set; }
+
+    /// <summary>
+    /// Changes the label, the order and whether new identifiers of this type can be added. The code and the
+    /// validation rule stay fixed because scanners rely on them.
+    /// </summary>
+    public void Update(string name, bool isActive, int displayOrder)
+    {
+        Name = CatalogName.Normalise(name);
+        IsActive = isActive;
+        DisplayOrder = displayOrder;
+    }
 }
 
 /// <summary>A named right such as <c>findings.status.change</c> (SRS FR-ROLE-07, FR-DYN-05).</summary>

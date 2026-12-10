@@ -23,12 +23,18 @@ export const SCANNING_LIMITS: Record<NumberKeys<ScanningSettings>, Limit> = {
   httpPerSecond: { min: 1, max: 50 },
 }
 
+export const PLAN_LIMITS: Record<'orgAdmins' | 'analysts' | 'identifiers', Limit> = {
+  orgAdmins: { min: 1, max: 100_000 },
+  analysts: { min: 0, max: 100_000 },
+  identifiers: { min: 1, max: 100_000 },
+}
+
 /** Error text for a typed number, or null when it can be saved. */
 export function limitError(text: string, { min, max }: Limit): string | null {
   const value = Number(text)
   return /^\d+$/.test(text.trim()) && value >= min && value <= max
     ? null
-    : `Enter a whole number from ${min} to ${max}.`
+    : `Enter a whole number from ${min} to ${max.toLocaleString('en-IN')}.`
 }
 
 /** A copy of the list with one item moved by one place; the same list when it cannot move. */

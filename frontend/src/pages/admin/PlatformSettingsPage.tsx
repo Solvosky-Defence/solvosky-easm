@@ -4,12 +4,15 @@ import {
   ModuleSettingsTab,
   ScanningSettingsTab,
 } from '../../features/admin/settings'
+import { IdentifierTypesTab, PlanSettingsTab } from '../../features/admin/settings-catalogues'
 import { AdminHeading, TabBar } from '../../features/admin/ui'
 
 const TABS = [
   { key: 'general', label: 'General' },
   { key: 'modules', label: 'Modules' },
   { key: 'scanning', label: 'Scanning' },
+  { key: 'plans', label: 'Plans' },
+  { key: 'identifier-types', label: 'Identifier types' },
 ] as const
 
 type Tab = (typeof TABS)[number]['key']
@@ -33,6 +36,8 @@ export function PlatformSettingsPage() {
       {active === 'general' && <GeneralSettingsTab />}
       {active === 'modules' && <ModuleSettingsTab />}
       {active === 'scanning' && <ScanningSettingsTab />}
+      {active === 'plans' && <PlanSettingsTab />}
+      {active === 'identifier-types' && <IdentifierTypesTab />}
     </>
   )
 }

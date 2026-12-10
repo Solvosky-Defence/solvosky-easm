@@ -131,6 +131,51 @@ public sealed class SettingsApiTests(PostgresApiFactory factory) : IClassFixture
     }
 
     [Fact]
+    public async Task PlanDefaults_ApplyToNewOrganisationsOnly()
+    {
+        await using var app = NoMfa(factory);
+        using var superAdmin = Client(app, await SuperAdminTokenAsync(factory, app));
+        var existing = await CreateOrganizationAsync(app, superAdmin, ["assetscope"]);
+        var before = await IdentifierAllowanceAsync(superAdmin, existing.Id);
+
+        using var saved = await superAdmin.PutAsJsonAsync($"{Settings}/plans/Professional", new { orgAdmins = 2, analysts = 20, identifiers = before + 50, modules = new[] { "mailshield", "assetscope" } });
+        saved.StatusCode.ShouldBe(HttpStatusCode.OK, await saved.Content.ReadAsStringAsync());
+        var plan = (await JsonAsync(saved)).GetProperty("plans").EnumerateArray().Single(p => p.GetProperty("plan").GetString() == "Professional");
+        Names(plan.GetProperty("modules")).ShouldBe(new[] { "assetscope", "mailshield" }, ignoreOrder: true);
+
+        var created = await CreateOrganizationAsync(app, superAdmin, ["assetscope"]);
+        (await IdentifierAllowanceAsync(superAdmin, created.Id)).ShouldBe(before + 50);
+        (await IdentifierAllowanceAsync(superAdmin, existing.Id)).ShouldBe(before);
+
+        using var unknownModule = await superAdmin.PutAsJsonAsync($"{Settings}/plans/Starter", new { orgAdmins = 1, analysts = 4, identifiers = 10, modules = new[] { "no-such-module" } });
+        unknownModule.StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity);
+        using var unknownPlan = await superAdmin.PutAsJsonAsync($"{Settings}/plans/99", new { orgAdmins = 1, analysts = 4, identifiers = 10, modules = Array.Empty<string>() });
+        unknownPlan.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
+    public async Task SwitchingAnIdentifierTypeOff_StopsNewOnes_AndKeepsExistingOnes()
+    {
+        await using var app = NoMfa(factory);
+        using var superAdmin = Client(app, await SuperAdminTokenAsync(factory, app));
+        var tenant = await CreateOrganizationAsync(app, superAdmin, ["assetscope"]);
+        var identifiers = $"/api/v1/admin/organizations/{tenant.Id}/identifiers";
+        (await superAdmin.PostAsJsonAsync(identifiers, new { items = new[] { new { type = "bin-number", value = "411111" } } })).IsSuccessStatusCode.ShouldBeTrue();
+
+        using var off = await superAdmin.PutAsJsonAsync($"{Settings}/identifier-types", await TypesAsync(superAdmin, binActive: false));
+        off.StatusCode.ShouldBe(HttpStatusCode.OK, await off.Content.ReadAsStringAsync());
+        var bin = (await JsonAsync(off)).GetProperty("types").EnumerateArray().Single(t => Code(t) == "bin-number");
+        bin.GetProperty("isActive").GetBoolean().ShouldBeFalse();
+        bin.GetProperty("inUse").GetInt32().ShouldBeGreaterThanOrEqualTo(1);
+
+        using var refused = await superAdmin.PostAsJsonAsync(identifiers, new { items = new[] { new { type = "bin-number", value = "422222" } } });
+        refused.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+
+        (await superAdmin.PutAsJsonAsync($"{Settings}/identifier-types", await TypesAsync(superAdmin, binActive: true))).StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await superAdmin.PostAsJsonAsync(identifiers, new { items = new[] { new { type = "bin-number", value = "422222" } } })).IsSuccessStatusCode.ShouldBeTrue();
+    }
+
+    [Fact]
     public async Task KillSwitch_NeedsThePasswordAgain()
     {
         await using var app = NoMfa(factory);
@@ -152,6 +197,16 @@ public sealed class SettingsApiTests(PostgresApiFactory factory) : IClassFixture
 
     private static async Task<List<JsonElement>> RegistryAsync(HttpClient client) =>
         (await JsonAsync(await client.GetAsync("/api/v1/catalog/modules"))).EnumerateArray().ToList();
+
+    private static async Task<int> IdentifierAllowanceAsync(HttpClient client, Guid organizationId) =>
+        (await JsonAsync(await client.GetAsync($"/api/v1/admin/organizations/{organizationId}"))).GetProperty("allowances").GetProperty("identifiers").GetInt32();
+
+    private static async Task<object> TypesAsync(HttpClient client, bool binActive) => new
+    {
+        types = (await JsonAsync(await client.GetAsync($"{Settings}/identifier-types"))).GetProperty("types").EnumerateArray()
+            .Select(t => new { code = Code(t), name = t.GetProperty("name").GetString(), isActive = Code(t) == "bin-number" ? binActive : t.GetProperty("isActive").GetBoolean() })
+            .ToList(),
+    };
 
     private static object Update(JsonElement module, string name, string status) => new
     {

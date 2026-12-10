@@ -54,6 +54,31 @@ public sealed class PlatformSettingsTests
         Should.Throw<ArgumentException>(() => PlatformSetting.Create("scanning.dns-per-second", SettingValueType.Integer, "fast", "DNS"));
     }
 
+    [Fact]
+    public void PlanModules_AreStoredAsCodes_AndAnEmptySelectionIsKept()
+    {
+        PlanDefinition.ModuleCodes(PlanDefinition.ModulesText(["assetscope", "mailshield"])).ShouldBe(new[] { "assetscope", "mailshield" });
+        PlanDefinition.ModuleCodes(PlanDefinition.ModulesText([])).ShouldBeEmpty();
+    }
+
+    [Theory]
+    [InlineData(1, 0, 1, true)]
+    [InlineData(0, 0, 1, false)]
+    [InlineData(1, -1, 1, false)]
+    [InlineData(1, 0, 0, false)]
+    [InlineData(1, 0, 100_001, false)]
+    public void PlanAllowances_AreCheckedAgainstTheirLimits(int orgAdmins, int analysts, int identifiers, bool valid) =>
+        new UpdatePlanRequestValidator().Validate(new UpdatePlanRequest(orgAdmins, analysts, identifiers, [])).IsValid.ShouldBe(valid);
+
+    [Fact]
+    public void AtLeastOneIdentifierType_MustStayOn()
+    {
+        var validator = new UpdateIdentifierTypesRequestValidator();
+
+        validator.Validate(new UpdateIdentifierTypesRequest([new("domain", "Domain", true), new("keyword", "Keyword", false)])).IsValid.ShouldBeTrue();
+        validator.Validate(new UpdateIdentifierTypesRequest([new("domain", "Domain", false)])).IsValid.ShouldBeFalse();
+    }
+
     private static SettingValues Values(Dictionary<string, string> defaults, string? stored = null)
     {
         var definition = SettingDefinitions.DnsPerSecond;
