@@ -14,7 +14,7 @@ interface MailCheck {
 }
 
 /** An address on many blacklists has one card per detection. */
-const MAX_CARDS = 30
+const MAX_CARDS = 50
 const MAX_LINES = 30
 
 /** Reads the cards from the finding evidence; anything unexpected is dropped (all values shown as plain text). */

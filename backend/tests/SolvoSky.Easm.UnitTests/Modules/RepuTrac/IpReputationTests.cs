@@ -139,7 +139,7 @@ public sealed class IpReputationTests
 
         outcome.Reputation.ShouldBe(IpReputationRules.Clean);
         outcome.Rule.Severity.ShouldBe(FindingSeverity.Low);
-        outcome.Rule.Note.ShouldBe("The address itself is not blacklisted (2 checked); its network is on Spamhaus ZEN");
+        outcome.Rule.Note.ShouldBe("Not blacklisted (2 checked); low-impact: Spamhaus ZEN");
     }
 
     [Fact]
@@ -147,13 +147,13 @@ public sealed class IpReputationTests
     {
         var zones = Blocklists.For(null).Select(l => l.Zone).ToList();
 
-        zones.Count.ShouldBe(17);
+        zones.Count.ShouldBe(37);
         zones.ShouldBeUnique();
         zones.ShouldContain("b.barracudacentral.org");
         zones.ShouldContain("dnsbl.dronebl.org");
         // Closed, or refusing public resolvers: they would always look "not listed".
         zones.ShouldNotContain(z => z.EndsWith("sorbs.net", StringComparison.Ordinal) || z.EndsWith("spamrats.com", StringComparison.Ordinal));
-        Blocklists.For("abcdefghijklmnopqrstuvwxyz").Count.ShouldBe(18);
+        Blocklists.For("abcdefghijklmnopqrstuvwxyz").Count.ShouldBe(38);
     }
 
     [Fact]
@@ -166,11 +166,14 @@ public sealed class IpReputationTests
         Blocklists.IsWorking(SpamCop, Answer("127.0.0.1"), NotFound).ShouldBeFalse(); // refuses the resolver
         Blocklists.IsWorking(SpamCop, DnsResponse.Failed, DnsResponse.Failed).ShouldBeFalse();
 
-        // DroneBL's test entry answers 127.0.0.1; ImproWare has none, so its name servers must answer.
+        // DroneBL's test entry answers 127.0.0.1; ImproWare has none, so its zone must exist.
         Blocklists.IsWorking(Named("DroneBL"), Answer("127.0.0.1"), NotFound).ShouldBeTrue();
-        var nameServers = new DnsResponse(DnsOutcome.NoError, [new DnsAnswer("spamrbl.imp.ch", DnsRecordType.NS, "rblns.imp.ch")]);
-        Blocklists.IsWorking(Named("ImproWare Spam"), nameServers, NotFound).ShouldBeTrue();
+        var zoneExists = new DnsResponse(DnsOutcome.NoError, []);
+        Blocklists.IsWorking(Named("ImproWare Spam"), zoneExists, NotFound).ShouldBeTrue();
         Blocklists.IsWorking(Named("ImproWare Spam"), NotFound, NotFound).ShouldBeFalse();
+        Blocklists.IsWorking(Named("ImproWare Spam"), DnsResponse.Failed, NotFound).ShouldBeFalse();
+        Blocklists.IsWorking(Named("Suomispam"), Answer("127.0.0.99"), NotFound).ShouldBeTrue();
+        Blocklists.IsWorking(Named("0spam"), Answer("127.0.0.2"), NotFound).ShouldBeTrue();
     }
 
     [Theory]
@@ -179,6 +182,10 @@ public sealed class IpReputationTests
     [InlineData("UCEPROTECT Level 2", "127.0.0.2", true)]
     [InlineData("UCEPROTECT Level 3", "127.0.0.2", true)] // whole provider: 8.8.8.8 is on it
     [InlineData("South Korean networks", "127.0.0.2", true)]
+    [InlineData("JustSpam", "127.0.0.2", true)] // lists 1.1.1.1
+    [InlineData("Pedantic", "127.0.0.2", true)] // lists Gmail's servers
+    [InlineData("0spam", "127.0.0.1", true)]
+    [InlineData("Tornevall", "127.0.0.16", false)]
     public void NetworkWideListings_AreShown_ButNeverCounted(string name, string code, bool shown)
     {
         var list = Named(name);
@@ -189,7 +196,7 @@ public sealed class IpReputationTests
         outcome.Score.ShouldBe(100);
         outcome.Evidence.Facets!["threats"].ShouldBe(["None"]);
         outcome.Evidence.Checks.ShouldNotContain(c => c.Tone == "bad");
-        outcome.Evidence.Checks.Count(c => c.Name == name && c.Status == "Network listed").ShouldBe(shown ? 1 : 0);
+        outcome.Evidence.Checks.Count(c => c.Name == name && c.Tone == "warn").ShouldBe(shown ? 1 : 0);
         outcome.Rule.Note!.Contains(name, StringComparison.Ordinal).ShouldBe(shown);
     }
 
@@ -200,6 +207,11 @@ public sealed class IpReputationTests
     [InlineData("ImproWare Spam", "127.0.0.8", "Contacted a spam trap", "Spam")]
     [InlineData("DroneBL", "127.0.0.13", "Password guessing (brute force)", "Attacks")]
     [InlineData("DroneBL", "127.0.0.6", "Worm or spambot", "Malware")]
+    [InlineData("Tornevall", "127.0.0.84", "Phishing, fraud or abuse of web forms", "Attacks")]
+    [InlineData("Tornevall", "127.0.0.160", "Open proxy, Tor exit or anonymising service", "Attacks")]
+    [InlineData("Abuse.ro", "127.0.0.3", "Abused or infected address", "Malware")]
+    [InlineData("BlockedServers", "127.0.0.10", "Source of spam or port scans", "Spam")]
+    [InlineData("Tor exit nodes", "127.0.0.100", "Tor exit node: anonymous traffic, attacks included, leaves from this address", "Attacks")]
     public void Listings_OfTheAddressItself_Count(string name, string code, string issue, string threat)
     {
         var list = Named(name);
@@ -218,6 +230,14 @@ public sealed class IpReputationTests
         detection.Lines.ShouldBe([$"Issue: {issue}", $"Type: {threat}"]);
         detection.Records.ShouldBe([$"7.113.0.203.{list.Zone} → {code}"]);
         detection.Recommendation.ShouldContain(list.RemovalUrl);
+    }
+
+    [Fact]
+    public void ManyCommunityLists_NeverLookLikeABotnet()
+    {
+        var lists = Blocklists.For(null).Where(l => l.Impact == ListImpact.Minor && l.Codes is null).Take(12).Select(Listed).ToArray();
+
+        Evaluate(Abuse(0), lists, feodo: false)!.Score.ShouldBe(20); // 100 − 40 − at most 40 for further lists
     }
 
     [Fact]

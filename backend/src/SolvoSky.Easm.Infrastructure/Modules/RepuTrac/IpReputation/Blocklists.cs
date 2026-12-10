@@ -67,6 +67,12 @@ internal sealed record DnsBlocklist(string Name, string Zone, string DisplayZone
     /// <summary>Meaning of the last number of the answer (127.0.0.x), for lists whose answers differ.</summary>
     public IReadOnlyDictionary<int, (string Category, ListImpact Impact, Threat Threat)>? Codes { get; init; }
 
+    /// <summary>The kind of activity a listing means, for answers without an entry in <see cref="Codes"/>.</summary>
+    public Threat Threat { get; init; } = Threat.Spam;
+
+    /// <summary>How a listing that is never counted is named in the results, and why it is not counted.</summary>
+    public string LowImpactStatus { get; init; } = "Network listed";
+
     /// <summary>What to do about a listing that does not accuse the address itself.</summary>
     public string NetworkAdvice { get; init; } = "No action needed for a web server. A mail server here should send through your mail provider.";
 
@@ -87,8 +93,8 @@ internal sealed record DnsBlocklist(string Name, string Zone, string DisplayZone
 /// not be, so a closed list that answers "listed" to everything is never believed. A list that fails is skipped for the
 /// scan. IPv4 only: the lists used here publish no IPv6 data.
 /// <para>
-/// Only lists that answered both tests through the two resolvers the scanner uses, with real data, are here (checked
-/// 2026-12-10). Closed lists (SORBS, NiX Spam, WPBL, inps.de …) and lists that refuse public resolvers (SpamRATS) are
+/// Only lists that answered through the two resolvers the scanner uses, with real data, are here (checked 2026-12-10
+/// against the lists of two public checkers: scripts/check-blocklists.ps1 shows the comparison). Closed lists (SORBS, NiX Spam, WPBL, inps.de …) and lists that refuse public resolvers (SpamRATS) are
 /// left out on purpose: they would always say "not listed". The full table is in docs/scanning.md.
 /// </para>
 /// </summary>
@@ -156,7 +162,18 @@ internal static class Blocklists
                 [5] = ("Network whose abuse contact does not respond", ListImpact.Info, Threat.Spam),
             },
         },
-        List("Mailspike", "z.mailspike.net", "https://mailspike.org/"),
+        List("Mailspike", "bl.mailspike.net", "https://mailspike.org/") with
+        {
+            // Holds z.mailspike.net (.2) and the bad end of rep.mailspike.net (.10 worst – .12 bad, .13 suspicious).
+            Codes = new Dictionary<int, (string, ListImpact, Threat)>
+            {
+                [2] = ("Source of spam or unwanted traffic", ListImpact.Minor, Threat.Spam),
+                [10] = ("Worst mail reputation", ListImpact.Minor, Threat.Spam),
+                [11] = ("Very bad mail reputation", ListImpact.Minor, Threat.Spam),
+                [12] = ("Bad mail reputation", ListImpact.Minor, Threat.Spam),
+                [13] = ("Suspicious mail reputation", ListImpact.Info, Threat.Spam),
+            },
+        },
         List("s5h.net", "all.s5h.net", "http://s5h.net/rbl"),
         List("Anonmails", "spam.dnsbl.anonmails.de", "https://anonmails.de/dnsbl.php"),
         List("SINGULARis", "singular.ttk.pte.hu", "http://singular.ttk.pte.hu/en/"),
@@ -167,6 +184,68 @@ internal static class Blocklists
             Category = "Contacted a spam trap",
             HasTestEntry = false,
         },
+        List("SwiNOG", "dnsrbl.swinog.ch", "http://antispam.imp.ch/") with
+        {
+            Category = "Contacted a spam trap",
+            HasTestEntry = false,
+        },
+        List("DrMX", "bl.drmx.org", "http://www.drmx.org/") with { HasTestEntry = false },
+        List("JIPPG", "mail-abuse.blacklist.jippg.org", "http://blacklist.jippg.org/"),
+        List("Spam Eating Monkey", "bl.spameatingmonkey.net", "https://spameatingmonkey.com/lookup"),
+        List("Spam Eating Monkey Backscatter", "backscatter.spameatingmonkey.net", "https://spameatingmonkey.com/lookup") with
+        {
+            Category = "Mail server sends bounces to strangers (backscatter)",
+        },
+        List("Suomispam", "bl.suomispam.net", "http://suomispam.net/") with
+        {
+            Codes = new Dictionary<int, (string, ListImpact, Threat)>
+            {
+                [3] = ("Bulk e-mail sender", ListImpact.Info, Threat.Spam),
+            },
+        },
+        List("InterServer", "rbl.interserver.net", "http://sigs.interserver.net/") with { Category = "Source of spam or attacks" },
+        List("NoSolicitado", "bl.nosolicitado.org", "http://www.nosolicitado.org/"),
+        List("BlockedServers", "rbl.blockedservers.com", "https://www.blockedservers.com/") with { Category = "Source of spam or port scans" },
+        List("GBUdb", "truncate.gbudb.net", "http://www.gbudb.com/truncate/"),
+        List("Abuse.ro", "rbl.abuse.ro", "https://www.abuse.ro/") with
+        {
+            Codes = new Dictionary<int, (string, ListImpact, Threat)>
+            {
+                [3] = ("Abused or infected address", ListImpact.Minor, Threat.Malware),
+                [4] = ("Address range that sends spam", ListImpact.Info, Threat.Spam),
+            },
+            Covers = Threat.Spam | Threat.Malware,
+        },
+        List("NordSpam", "bl.nordspam.com", "https://www.nordspam.com/"),
+        List("Junk Email Filter", "black.junkemailfilter.com", "http://wiki.junkemailfilter.com/"),
+        List("Tornevall", "dnsbl.tornevall.org", "https://www.tornevall.net/") with
+        {
+            Category = "Listed without a stated reason",
+            Impact = ListImpact.Info,
+            ShowNetworkListing = false,
+            HasTestEntry = false,
+            Covers = Threat.Attack,
+            Codes = TornevallCodes(),
+        },
+        List("Tor exit nodes", "torexit.dan.me.uk", "https://www.dan.me.uk/dnsbl") with
+        {
+            Category = "Tor exit node: anonymous traffic, attacks included, leaves from this address",
+            Threat = Threat.Attack,
+            Covers = Threat.Attack,
+        },
+
+        // Lists that also contain large mail or network services (Gmail, Amazon, 1.1.1.1): shown, never counted.
+        LowTrust("0spam", "0spam.fusionzero.com", "https://0spam.fusionzero.com/") with
+        {
+            Codes = new Dictionary<int, (string, ListImpact, Threat)>
+            {
+                [1] = (LowTrustCategory, ListImpact.Info, Threat.Spam), // its normal answer; other lists refuse with it
+            },
+        },
+        LowTrust("JustSpam", "dnsbl.justspam.org", "http://www.justspam.org/"),
+        LowTrust("Pedantic", "spam.pedantic.org", "http://www.pedantic.org/"),
+        LowTrust("ScientificSpam", "bl.scientificspam.net", "https://www.scientificspam.net/"),
+        LowTrust("ZapBL", "dnsbl.zapbl.net", "https://zapbl.net/lookup"),
         List("South Korean networks", "korea.services.net", "http://korea.services.net/") with
         {
             Category = "The address range belongs to a South Korean network (the list contains good and bad ones)",
@@ -174,6 +253,38 @@ internal static class Blocklists
             NetworkAdvice = "No action needed.",
         },
     ];
+
+    private const string LowTrustCategory = "Listed for spam by a strict list that also lists large, legitimate services";
+
+    private static DnsBlocklist LowTrust(string name, string zone, string removalUrl) => List(name, zone, removalUrl) with
+    {
+        Category = LowTrustCategory,
+        Impact = ListImpact.Info,
+        LowImpactStatus = "Low-trust list",
+        NetworkAdvice = $"Usually no action needed. If e-mail from this address is refused, ask for removal at {removalUrl}.",
+    };
+
+    /// <summary>
+    /// Tornevall answers with a sum of flags: 2 working proxy, 4 phishing or fraud, 32 second exit (Tor), 64 abuse of
+    /// web forms and services, 128 anonymising service. Other flags alone (16 …) are no accusation.
+    /// </summary>
+    private static Dictionary<int, (string Category, ListImpact Impact, Threat Threat)> TornevallCodes()
+    {
+        var codes = new Dictionary<int, (string Category, ListImpact Impact, Threat Threat)>();
+        for (var flags = 2; flags <= 254; flags++)
+        {
+            if ((flags & (4 | 64)) != 0)
+            {
+                codes[flags] = ("Phishing, fraud or abuse of web forms", ListImpact.Minor, Threat.Attack);
+            }
+            else if ((flags & (2 | 32 | 128)) != 0)
+            {
+                codes[flags] = ("Open proxy, Tor exit or anonymising service", ListImpact.Minor, Threat.Attack);
+            }
+        }
+
+        return codes;
+    }
 
     private static DnsBlocklist List(string name, string zone, string removalUrl) => new(name, zone, zone, false, removalUrl);
 
@@ -224,7 +335,7 @@ internal static class Blocklists
     public static string ControlName(string zone) => "1.0.0.127." + zone;
 
     /// <summary>
-    /// Whether a list can be believed: its test entry is listed (or, for a list without one, its name servers answer)
+    /// Whether a list can be believed: its test entry is listed (or, for a list without one, its zone exists)
     /// and the control address is not listed.
     /// </summary>
     public static bool IsWorking(DnsBlocklist list, DnsResponse test, DnsResponse control)
@@ -233,7 +344,7 @@ internal static class Blocklists
         ArgumentNullException.ThrowIfNull(test);
         var alive = list.HasTestEntry
             ? Interpret(list, test).Answer == ZoneAnswer.Listed
-            : test.Outcome == DnsOutcome.NoError && test.Answers.Any(a => a.Type == DnsRecordType.NS);
+            : test.Outcome == DnsOutcome.NoError; // a closed zone does not exist (NXDOMAIN) or gives an error
         return alive && Interpret(list, control).Answer != ZoneAnswer.Listed;
     }
 
@@ -286,7 +397,7 @@ internal static class Blocklists
         {
             return code is [127, 0, 0, _] && list.Codes is { } meanings && meanings.TryGetValue(code[3], out var meaning)
                 ? new BlocklistHit(meaning.Category, meaning.Impact, text, meaning.Threat)
-                : new BlocklistHit(list.Category, list.Impact, text);
+                : new BlocklistHit(list.Category, list.Impact, text, list.Threat);
         }
 
         return (code[1], code[2], code[3]) switch

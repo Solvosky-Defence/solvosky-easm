@@ -23,8 +23,8 @@ internal sealed record IpReputationOutcome(string Reputation, int Score, RuleRes
 /// <summary>
 /// IP Reputation rules. Reputation score = 100 − risk, where risk is the AbuseIPDB score or the worst listing
 /// (botnet / hijacked network 100, Spamhaus SBL / CSS / XBL 70, a community spam list 40), whichever is higher, plus 10
-/// for each further list. Listings that say nothing about the address itself (Spamhaus PBL, UCEPROTECT Level 2 / 3,
-/// South Korean networks) are shown as network listings and cost nothing; other checkers count them, so hiding them
+/// for each further list, at most 40 (the lists overlap). Listings that say nothing about the address itself (Spamhaus PBL, UCEPROTECT Level 2 / 3,
+/// South Korean networks, lists that also contain Gmail or 1.1.1.1) are shown as low-impact listings and cost nothing; other checkers count them, so hiding them
 /// would look like a miss. Most SPFBL answers say too little to be shown.
 /// Severity: Critical – botnet C&amp;C (Feodo Tracker), Spamhaus DROP, or AbuseIPDB score 75+; High – Spamhaus SBL / CSS
 /// / XBL, AbuseIPDB 25–74 or two or more lists; Medium – one community list or AbuseIPDB 1–24; Low – clean.
@@ -70,11 +70,11 @@ internal static class IpReputationRules
         var networks = facts.Lists
             .Where(l => l.List.ShowNetworkListing && l.Result.Answer == ZoneAnswer.Listed && l.Result.Hits.All(h => h.Impact == ListImpact.Info))
             .ToList();
-        var networkNote = networks.Count > 0 ? $"; its network is on {string.Join(", ", networks.Select(n => n.List.Name))}" : string.Empty;
+        var networkNote = networks.Count > 0 ? $"; low-impact: {string.Join(", ", networks.Select(n => n.List.Name))}" : string.Empty;
         var abuse = facts.Abuse.Report?.Score ?? 0;
         var threats = bad.Aggregate(abuse > 0 ? Threat.Attack : Threat.None, (all, h) => all | h.Hit.Threat);
         var worst = bad.Count == 0 ? 0 : bad.Max(h => Penalty(h.Hit.Impact));
-        var risk = Math.Min(100, Math.Max(abuse, worst) + (10 * Math.Max(0, badSources.Count - 1)));
+        var risk = Math.Min(100, Math.Max(abuse, worst) + FurtherLists(badSources.Count));
         var score = 100 - risk;
 
         var severity = bad.Any(h => h.Hit.Impact == ListImpact.Critical) || abuse >= 75 ? FindingSeverity.Critical
@@ -88,7 +88,7 @@ internal static class IpReputationRules
             Listed => $"Listed on {Number(badSources.Count)} of {Count(answered, "blacklist")}: {string.Join(", ", badSources)}" + (abuse > 0 ? $"; {AbuseIpDbName} score {Number(abuse)}" : string.Empty) + networkNote,
             Reported => $"Reported for abuse: {AbuseIpDbName} score {Number(abuse)}, {Count(reports, "report")} in 90 days{networkNote}",
             _ when answered == 0 => "No abuse reports",
-            _ when networks.Count > 0 => $"The address itself is not blacklisted ({Number(answered)} checked){networkNote}",
+            _ when networks.Count > 0 => $"Not blacklisted ({Number(answered)} checked){networkNote}",
             _ => $"Not listed on any of {Count(answered, "blacklist")} checked",
         };
 
@@ -181,7 +181,7 @@ internal static class IpReputationRules
         }
         else if (networks.Count > 0)
         {
-            parts.Add($"Network listed on {string.Join(", ", networks.Select(n => n.List.Name))}");
+            parts.Add($"Low-impact listing: {string.Join(", ", networks.Select(n => n.List.Name))}");
         }
 
         if (facts.Hosts is { Count: > 0 } hosts)
@@ -217,7 +217,7 @@ internal static class IpReputationRules
             lines.Add($"Usage type: {usage}");
         }
 
-        var further = 10 * Math.Max(0, lists - 1);
+        var further = FurtherLists(lists);
         var why = risk == 0
             ? "Nothing was found, so the score stays 100."
             : $"100 − {Number(risk)} ({(byReports ? "abuse reports" : "worst blacklist")})"
@@ -225,6 +225,9 @@ internal static class IpReputationRules
                 + (risk + further > 100 ? " = 0 (never below 0)." : $" = {Number(score)}.");
         return new EvidenceCard("IP address", $"Score {Number(score)}/100", tone, lines, [], $"How the score is worked out: {why}");
     }
+
+    /// <summary>Every further list costs 10, at most 40: many lists share the same data.</summary>
+    private static int FurtherLists(int lists) => 10 * Math.Clamp(lists - 1, 0, 4);
 
     private static int Penalty(ListImpact impact) => impact switch
     {
@@ -237,7 +240,7 @@ internal static class IpReputationRules
     private static EvidenceCard BlacklistCard(int listed, int answered, int networks) => answered == 0
         ? NotChecked("Blacklist status")
         : listed == 0
-            ? new EvidenceCard("Blacklist status", "Not listed", Tone.Good, [networks > 0 ? $"This address itself is not listed ({Count(answered, "blacklist")} checked); its network is listed on {Number(networks)}" : $"Not listed on any of {Count(answered, "blacklist")} checked"], [], "No action needed.")
+            ? new EvidenceCard("Blacklist status", "Not listed", Tone.Good, [networks > 0 ? $"Not blacklisted ({Count(answered, "blacklist")} checked); {Count(networks, "low-impact listing")} below" : $"Not listed on any of {Count(answered, "blacklist")} checked"], [], "No action needed.")
             : new EvidenceCard(
                 "Blacklist status",
                 "Listed",
@@ -260,15 +263,15 @@ internal static class IpReputationRules
             $"{Advice(threats)} Then request removal at {list.RemovalUrl}.");
     }
 
-    /// <summary>A list that contains the address's network, provider or country: shown for completeness, not counted.</summary>
+    /// <summary>A listing that is never counted (the network, provider or country, or a low-trust list): shown for completeness.</summary>
     private static EvidenceCard NetworkCard(IPAddress address, ListCheck check)
     {
         var query = Blocklists.QueryName(address, check.List.DisplayZone);
         return new EvidenceCard(
             check.List.Name,
-            "Network listed",
+            check.List.LowImpactStatus,
             Tone.Warn,
-            [.. check.Result.Hits.Select(h => $"Issue: {h.Category}").Distinct(StringComparer.Ordinal), "Type: Network listing, not counted in the score"],
+            [.. check.Result.Hits.Select(h => $"Issue: {h.Category}").Distinct(StringComparer.Ordinal), "Type: Low impact, not counted in the score"],
             query is null ? [] : [$"{query} → {string.Join(", ", check.Result.Hits.Select(h => h.Code))}"],
             check.List.NetworkAdvice);
     }
