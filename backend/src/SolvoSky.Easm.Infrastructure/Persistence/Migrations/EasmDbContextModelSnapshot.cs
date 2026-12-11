@@ -1855,9 +1855,23 @@ namespace SolvoSky.Easm.Infrastructure.Persistence.Migrations
                         },
                         new
                         {
-                            Id = new Guid("57aa8d6a-225a-82d2-b1ac-5aad9f943862"),
+                            Id = new Guid("305cd3b5-7213-8d34-9157-5011034ffff2"),
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             DisplayOrder = 30,
+                            Header = "Vendor",
+                            IsOptional = false,
+                            IsSortable = false,
+                            IsVisible = true,
+                            Key = "vendor",
+                            Kind = "Text",
+                            SubModuleDefinitionId = new Guid("f28b26b0-9e4f-858b-aea7-748ddea2f109"),
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("57aa8d6a-225a-82d2-b1ac-5aad9f943862"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            DisplayOrder = 40,
                             Header = "CVE ID",
                             IsOptional = false,
                             IsSortable = true,
@@ -1871,7 +1885,7 @@ namespace SolvoSky.Easm.Infrastructure.Persistence.Migrations
                         {
                             Id = new Guid("034c5a9c-68ca-89d1-a471-b207b1f7ca36"),
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            DisplayOrder = 40,
+                            DisplayOrder = 50,
                             Header = "Description",
                             IsOptional = false,
                             IsSortable = false,
@@ -1885,7 +1899,7 @@ namespace SolvoSky.Easm.Infrastructure.Persistence.Migrations
                         {
                             Id = new Guid("c0dceb2e-d0c9-80b3-8ff7-347bded9ddfc"),
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            DisplayOrder = 50,
+                            DisplayOrder = 60,
                             Header = "EPSS",
                             IsOptional = true,
                             IsSortable = true,
@@ -1899,7 +1913,7 @@ namespace SolvoSky.Easm.Infrastructure.Persistence.Migrations
                         {
                             Id = new Guid("c5754bdb-9781-839f-b609-b7f13f5193c4"),
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            DisplayOrder = 60,
+                            DisplayOrder = 70,
                             Header = "CVSS",
                             IsOptional = false,
                             IsSortable = true,
@@ -1913,7 +1927,7 @@ namespace SolvoSky.Easm.Infrastructure.Persistence.Migrations
                         {
                             Id = new Guid("6d10417c-41b4-84a5-bf34-6febb911ce3f"),
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            DisplayOrder = 70,
+                            DisplayOrder = 80,
                             Header = "Severity",
                             IsOptional = false,
                             IsSortable = true,
@@ -1927,7 +1941,7 @@ namespace SolvoSky.Easm.Infrastructure.Persistence.Migrations
                         {
                             Id = new Guid("5dd55fa6-6370-8afc-bf3a-786a9044bb4f"),
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            DisplayOrder = 80,
+                            DisplayOrder = 90,
                             Header = "Status",
                             IsOptional = false,
                             IsSortable = true,
@@ -1941,7 +1955,7 @@ namespace SolvoSky.Easm.Infrastructure.Persistence.Migrations
                         {
                             Id = new Guid("6038640d-ebff-8c3a-9cb5-0658b5f1ae25"),
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            DisplayOrder = 90,
+                            DisplayOrder = 100,
                             Header = "Detected at",
                             IsOptional = true,
                             IsSortable = true,
@@ -1955,7 +1969,7 @@ namespace SolvoSky.Easm.Infrastructure.Persistence.Migrations
                         {
                             Id = new Guid("276ae22f-7034-88af-a457-b28940993184"),
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            DisplayOrder = 100,
+                            DisplayOrder = 110,
                             Header = "Actions",
                             IsOptional = false,
                             IsSortable = false,
