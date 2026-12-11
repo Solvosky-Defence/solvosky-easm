@@ -17,6 +17,8 @@ internal static class NvdParser
     private const int MaxLinks = 5;
     private const int MaxUrl = 300;
     private const int MaxRanges = 400;
+    private const int MaxReferences = 30;
+    private const int MaxTags = 6;
 
     public static (int Total, IReadOnlyList<CveRecord> Cves) Parse(byte[] json, SoftwareProduct product)
     {
@@ -62,6 +64,7 @@ internal static class NvdParser
 
         var exploits = new List<string>();
         var advisories = new List<string>();
+        var references = new List<CveReference>();
         var patch = false;
         foreach (var reference in Items(cve, "references"))
         {
@@ -70,6 +73,13 @@ internal static class NvdParser
             if (Link(GeoHttp.Text(reference, "url")) is not { } url)
             {
                 continue;
+            }
+
+            if (references.Count < MaxReferences && references.All(r => r.Url != url))
+            {
+                references.Add(new CveReference(
+                    url,
+                    tags.Select(t => OutboundSafety.CleanText(t, 40)).OfType<string>().Distinct(StringComparer.Ordinal).Take(MaxTags).ToList()));
             }
 
             if (tags.Contains("Exploit"))
@@ -100,7 +110,10 @@ internal static class NvdParser
             advisories,
             patch,
             !analysed,
-            ranges);
+            ranges,
+            DateTimeOffset.TryParse(GeoHttp.Text(cve, "lastModified"), CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var modified) ? modified : null,
+            Ssvc(cve),
+            references);
     }
 
     // ── Versions ─────────────────────────────────────────────────────────────────────────────────
@@ -409,6 +422,53 @@ internal static class NvdParser
                         return GeoHttp.Text(option, name)!.ToLowerInvariant();
                     }
                 }
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>All three SSVC decision points CISA adds to a CVE (one "options" list of single-key objects).</summary>
+    private static SsvcRating? Ssvc(JsonElement cve)
+    {
+        if (!cve.TryGetProperty("metrics", out var metrics) || metrics.ValueKind != JsonValueKind.Object)
+        {
+            return null;
+        }
+
+        string? exploitation = null;
+        string? automatable = null;
+        string? impact = null;
+        foreach (var ssvc in Items(metrics, "ssvcV203"))
+        {
+            var data = ssvc.TryGetProperty("ssvcData", out var inner) && inner.ValueKind == JsonValueKind.Object ? inner : ssvc;
+            foreach (var option in Items(data, "options"))
+            {
+                exploitation ??= Option(option, "exploitation", "none", "poc", "active");
+                automatable ??= Option(option, "automatable", "yes", "no");
+                impact ??= Option(option, "technical impact", "partial", "total") ?? Option(option, "technicalimpact", "partial", "total");
+            }
+        }
+
+        return exploitation is null && automatable is null && impact is null ? null : new SsvcRating(exploitation, automatable, impact);
+    }
+
+    /// <summary>The option's value when its key matches (any letter case) and the value is one of the allowed words.</summary>
+    private static string? Option(JsonElement option, string key, params string[] allowed)
+    {
+        if (option.ValueKind != JsonValueKind.Object)
+        {
+            return null;
+        }
+
+        foreach (var property in option.EnumerateObject())
+        {
+            if (string.Equals(property.Name, key, StringComparison.OrdinalIgnoreCase)
+                && property.Value.ValueKind == JsonValueKind.String
+                && property.Value.GetString()?.Trim().ToLowerInvariant() is { } value
+                && allowed.Contains(value))
+            {
+                return value;
             }
         }
 

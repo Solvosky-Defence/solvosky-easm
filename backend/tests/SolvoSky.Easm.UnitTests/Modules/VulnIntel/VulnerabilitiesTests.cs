@@ -95,6 +95,11 @@ public sealed class VulnerabilitiesTests
         known.Exploitation.ShouldBe("active");
         known.Weaknesses.ShouldBe(["CWE-22"]);
         known.ExploitLinks.ShouldBe(["https://example.org/exploit"]); // http links are not shown
+        known.Ssvc.ShouldBe(new SsvcRating("active", "yes", null));
+        known.References!.Select(r => r.Url).ShouldBe(["https://example.org/exploit"]);
+        known.References![0].Tags.ShouldBe(["Exploit"]);
+        known.LastModified.HasValue.ShouldBeFalse();
+        cves[1].Ssvc.ShouldBeNull();
         known.VendorData.ShouldBeFalse();
 
         var windows = cves[1].Affected.Single();
@@ -203,6 +208,12 @@ public sealed class VulnerabilitiesTests
         sure.Evidence.Detail.Action.ShouldContain("2.4.69");
         sure.Evidence.Detail.Sightings.Count.ShouldBe(2);
         sure.Evidence.Detail.Links[0].Url.ShouldBe("https://nvd.nist.gov/vuln/detail/CVE-2021-41773");
+        sure.Evidence.Detail.Related!.ShouldBeEmpty(); // no list given
+
+        // The other CVEs of the same software on the server, without the row's own one.
+        var withOthers = VulnerabilityRules.Evaluate(first, Apache, new VulnerabilityPlace("203.0.113.10", "www.example.com"), sightings, distribution: null, overview, rated);
+        withOthers.Evidence.Detail.Related!.Select(r => r.Cve).ShouldBe(["CVE-2026-0006"]);
+        withOthers.Evidence.Detail.Related![0].Cvss.ShouldBe(7.5);
 
         // Ubuntu fixes without a new version number: the row says so.
         var packaged = VulnerabilityRules.Evaluate(first, Apache, new VulnerabilityPlace(null, "www.example.com"), sightings, "Ubuntu", overview);
