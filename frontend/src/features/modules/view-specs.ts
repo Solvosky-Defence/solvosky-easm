@@ -494,15 +494,35 @@ export const moduleViews: Record<string, ModuleViewSpec> = {
       ],
     },
   },
+  // Admin Portal: one row per admin page (tool and address) reachable from the internet; read-only checks.
   'vulnintel/admin-portal': {
     idPrefix: 'VI-AP',
     kpis: [
-      total('Exposed portals'),
-      critical('Critical'),
-      { label: 'High', accent: 'high', measure: { type: 'severity', values: ['high'] } },
-      distinct('Domains affected', 'domain'),
+      total('Exposed portals', 'Admin pages reachable from the internet'),
+      where(
+        'Open without login',
+        'access',
+        'Open without login',
+        'critical',
+        'Anyone can use them',
+      ),
+      criticalHigh('Critical & high', 'Database tools, server panels, build tools'),
+      distinct('Domains affected', 'domain', 'Sites with an admin portal'),
     ],
-    charts: [],
+    charts: [
+      {
+        title: 'Portals by type',
+        subtitle: 'Which admin tools are exposed',
+        kind: 'bar',
+        groupBy: 'portal',
+      },
+      {
+        title: 'Access',
+        subtitle: 'How the portals answered',
+        kind: 'donut',
+        groupBy: 'access',
+      },
+    ],
     table: {
       title: 'Admin Portal Exposure',
       subtitle: 'Administrative paths reachable from the internet',
@@ -510,7 +530,7 @@ export const moduleViews: Record<string, ModuleViewSpec> = {
       columns: [
         alertId,
         col('domain', 'Domain name', 'domain'),
-        col('path', 'Path', 'mono'),
+        { ...col('path', 'Path', 'mono'), look: 'portalPath' },
         severity(),
         status,
         detected('Detected at'),
@@ -1098,11 +1118,14 @@ export function moduleView(
           key: c.key,
           header: c.header,
           // Unknown kinds (newer API than frontend) fall back to plain text – never to raw HTML.
-          kind: isCellKind(c.kind) ? c.kind : 'text',
+          kind:
+            base.table.columns.find((b) => b.key === c.key)?.look ??
+            (isCellKind(c.kind) ? c.kind : 'text'),
           optional: c.isOptional,
           sortable: c.isSortable,
           // Presentation-only extras (second line under the value) stay with the built-in layout.
           subKey: base.table.columns.find((b) => b.key === c.key)?.subKey,
+          look: base.table.columns.find((b) => b.key === c.key)?.look,
         })),
       ),
     },

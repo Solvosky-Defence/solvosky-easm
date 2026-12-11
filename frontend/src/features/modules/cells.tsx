@@ -17,7 +17,7 @@ import {
 import type { LucideIcon } from 'lucide-react'
 import { Badge, severityTone } from '../../components/ui/Badge'
 import { cn } from '../../lib/cn'
-import { asText, hostLink } from './text'
+import { asText, hostLink, portalLink } from './text'
 import { FINDING_STATUSES } from './types'
 import type { CellKind, FindingStatus, ResultRow } from './types'
 
@@ -279,6 +279,40 @@ export function Cell({
             {tags.length > shown.length && (
               <span className="rounded border border-primary/30 px-1.5 py-0.5 text-[10px] font-semibold text-primary">
                 +{tags.length - shown.length} more
+              </span>
+            )}
+          </span>
+        )
+      }
+      case 'portalPath': {
+        // Admin address in blue (opens the real login page) and the portal's name as a violet chip.
+        const href = portalLink(row)
+        const portal = typeof row.portal === 'string' && row.portal ? row.portal : null
+        return (
+          <span className="flex flex-wrap items-center gap-2">
+            {href ? (
+              <a
+                href={href}
+                target="_blank"
+                rel="noopener noreferrer nofollow"
+                title={`Open ${href} in a new tab`}
+                aria-label={`${text} – open the login page in a new tab`}
+                className="group inline-flex items-center gap-1 whitespace-nowrap font-mono text-[12px] font-semibold text-info underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+              >
+                {text}
+                <ExternalLink
+                  className="size-3 shrink-0 opacity-0 transition-opacity group-hover:opacity-80 group-focus-visible:opacity-80"
+                  aria-hidden="true"
+                />
+              </a>
+            ) : (
+              <span className="whitespace-nowrap font-mono text-[12px] font-semibold text-info">
+                {text}
+              </span>
+            )}
+            {portal && (
+              <span className="whitespace-nowrap rounded-md border border-violet/35 bg-violet/12 px-2 py-0.5 text-[11px] font-medium text-violet">
+                {portal}
               </span>
             )}
           </span>
