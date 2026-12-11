@@ -1,7 +1,8 @@
-import { ClipboardList } from 'lucide-react'
+import { ClipboardList, ExternalLink } from 'lucide-react'
 import { Skeleton } from '../../components/ui/Skeleton'
 import { CheckPill } from './cells'
 import { useFindingHistory } from './findings-api'
+import { evidenceLink } from './text'
 
 /** One evidence card as stored by the scanners (Email Security, InfraSight). */
 interface MailCheck {
@@ -113,7 +114,7 @@ export function EvidenceDetails({
               <ul className="space-y-1 text-[12px] leading-snug text-muted-foreground">
                 {check.lines.map((line, i) => (
                   <li key={i} className="break-words">
-                    {line}
+                    <EvidenceLine line={line} />
                   </li>
                 ))}
               </ul>
@@ -218,7 +219,7 @@ function EvidenceTable({
                     <ul className="space-y-1 leading-snug">
                       {check.lines.map((line, i) => (
                         <li key={i} className="break-words">
-                          {line}
+                          <EvidenceLine line={line} />
                         </li>
                       ))}
                     </ul>
@@ -253,5 +254,26 @@ function EvidenceTable({
         </table>
       </div>
     </section>
+  )
+}
+
+/** One evidence line; a portal's login address is a link that opens in a new tab (no referrer). */
+function EvidenceLine({ line }: { line: string }) {
+  const link = evidenceLink(line)
+  if (!link) return <>{line}</>
+  return (
+    <>
+      {link.label}:{' '}
+      <a
+        href={link.url}
+        target="_blank"
+        rel="noopener noreferrer nofollow"
+        title={`Open ${link.url} in a new tab`}
+        className="inline-flex items-center gap-1 font-mono font-semibold text-foreground underline underline-offset-2"
+      >
+        {link.url}
+        <ExternalLink className="size-3 shrink-0" aria-hidden="true" />
+      </a>
+    </>
   )
 }

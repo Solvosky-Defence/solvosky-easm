@@ -30,5 +30,19 @@ public static class VulnerabilitiesColumns
             _ => "Over 90 days",
         };
 
-    public static void Fill(IDictionary<string, object?> data, FindingRawRow row) => EvidenceColumns.Fill(data, row, Columns);
+    private static readonly string[] SoftwareGroup = ["software"];
+
+    public static void Fill(IDictionary<string, object?> data, FindingRawRow row)
+    {
+        EvidenceColumns.Fill(data, row, Columns);
+
+        // Rows saved before the Vendor column: the vendor of the software the row is about.
+        if ((!data.TryGetValue("vendor", out var vendor) || vendor is not string { Length: > 0 })
+            && EvidenceColumns.Facets(row.Evidence, SoftwareGroup).TryGetValue("software", out var software)
+            && SoftwareVendors.Of(software.FirstOrDefault()) is { } known)
+        {
+            data["vendor"] = known;
+            data["vendor" + EvidenceColumns.ToneSuffix] = "neutral";
+        }
+    }
 }

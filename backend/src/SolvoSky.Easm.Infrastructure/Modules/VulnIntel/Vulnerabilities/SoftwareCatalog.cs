@@ -1,5 +1,7 @@
 using System.Text.RegularExpressions;
 
+using SolvoSky.Easm.Application.Modules.VulnIntel;
+
 namespace SolvoSky.Easm.Infrastructure.Modules.VulnIntel.Vulnerabilities;
 
 /// <summary>A server product whose CVEs can be looked up by version.</summary>
@@ -131,46 +133,11 @@ internal static partial class SoftwareCatalog
 
     public static SoftwareProduct? Find(string code) => ByCode.GetValueOrDefault(code);
 
-    /// <summary>The company or project that makes each product, as people know it (the table's Vendor column).</summary>
-    private static readonly Dictionary<string, string> Vendors = new(StringComparer.Ordinal)
-    {
-        ["nginx"] = "F5 (NGINX)",
-        ["apache"] = "Apache Software Foundation",
-        ["tomcat"] = "Apache Software Foundation",
-        ["jetty"] = "Eclipse Foundation",
-        ["ibm-http-server"] = "IBM",
-        ["gunicorn"] = "Gunicorn",
-        ["passenger"] = "Phusion",
-        ["openssl"] = "OpenSSL Project",
-        ["php"] = "PHP Group",
-        ["python"] = "Python Software Foundation",
-        ["ruby"] = "Ruby",
-        ["nextjs"] = "Vercel",
-        ["wordpress"] = "WordPress",
-        ["elementor"] = "Elementor",
-        ["woocommerce"] = "Automattic",
-        ["drupal"] = "Drupal",
-        ["joomla"] = "Joomla!",
-        ["typo3"] = "TYPO3",
-        ["ghost"] = "Ghost Foundation",
-        ["jenkins"] = "Jenkins Project",
-        ["kibana"] = "Elastic",
-        ["confluence"] = "Atlassian",
-        ["openssh"] = "OpenBSD",
-        ["dropbear"] = "Dropbear SSH",
-        ["mysql"] = "Oracle",
-        ["mariadb"] = "MariaDB Foundation",
-        ["proftpd"] = "ProFTPD Project",
-        ["vsftpd"] = "vsftpd",
-        ["exim"] = "Exim",
-        ["filezilla-server"] = "FileZilla Project",
-    };
-
     /// <summary>The product's vendor; a product added without one falls back to the vendor part of its first CPE name.</summary>
     public static string VendorOf(SoftwareProduct product)
     {
         ArgumentNullException.ThrowIfNull(product);
-        if (Vendors.TryGetValue(product.Code, out var vendor))
+        if (SoftwareVendors.Of(product.Name) is { } vendor)
         {
             return vendor;
         }

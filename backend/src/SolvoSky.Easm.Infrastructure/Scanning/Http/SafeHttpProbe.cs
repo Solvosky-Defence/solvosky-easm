@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Globalization;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Security;
@@ -42,6 +43,12 @@ internal sealed record PageResult(
 
     /// <summary>The HTML was longer than the read limit: only its first part is in <see cref="Html"/>.</summary>
     public bool HtmlTruncated { get; init; }
+
+    /// <summary>
+    /// Only for <see cref="SafeHttpProbe.FetchPanelAsync"/>: why the HTTPS certificate is not valid ("issued for another
+    /// name", "not trusted …"), or null when it is valid or the page came over plain HTTP.
+    /// </summary>
+    public string? CertificateProblem { get; init; }
 
     /// <summary>
     /// Why this response is not the site's own page, or null when it is (a 2xx answer): unreachable, a redirect that
@@ -91,6 +98,12 @@ internal sealed partial class SafeHttpProbe : IDisposable
     private const int MaxCookies = 30;
     private const int MaxRedirects = 3;
     private static readonly int[] AllowedPorts = [80, 443];
+
+    /// <summary>
+    /// Ports of hosting and admin panels (cPanel, WHM, webmail, DirectAdmin, Plesk, Cockpit, Webmin).
+    /// Only <see cref="FetchPanelAsync"/> connects to them, and only for an address our own code builds.
+    /// </summary>
+    public static readonly IReadOnlySet<int> PanelPorts = new HashSet<int> { 2082, 2083, 2086, 2087, 2096, 2222, 8443, 8880, 9090, 10000 };
     private static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(8);
 
     private readonly ConcurrentDictionary<string, IReadOnlyList<IPAddress>> pinned = new(StringComparer.Ordinal);
@@ -101,6 +114,10 @@ internal sealed partial class SafeHttpProbe : IDisposable
     /// <summary>Issuer and expiry of the TLS certificate each host presented (read during the normal handshake).</summary>
     private readonly ConcurrentDictionary<string, (string? Issuer, DateTimeOffset NotAfter)> certificates = new(StringComparer.Ordinal);
     private readonly HttpClient client;
+    private readonly HttpClient panelClient;
+
+    /// <summary>Certificate problem of the last panel page read per host (see <see cref="FetchPanelAsync"/>).</summary>
+    private readonly ConcurrentDictionary<string, string?> panelCertificates = new(StringComparer.Ordinal);
     private readonly Pacer pacer;
 
     public SafeHttpProbe(string userAgent, int requestsPerSecond)
@@ -146,6 +163,47 @@ internal sealed partial class SafeHttpProbe : IDisposable
         };
 
         client = new HttpClient(handler, disposeHandler: true) { Timeout = Timeout.InfiniteTimeSpan };
+
+        // Admin panels on their own ports almost always use a self-signed certificate. Their login page is only READ
+        // (nothing is sent, no cookies, no credentials), so the certificate is accepted here and its problem reported –
+        // the normal client above still accepts valid certificates only.
+        var panelHandler = new SocketsHttpHandler
+        {
+            AllowAutoRedirect = false,
+            UseCookies = false,
+            UseProxy = false,
+            AutomaticDecompression = DecompressionMethods.None,
+            ConnectTimeout = TimeSpan.FromSeconds(3),
+            PooledConnectionLifetime = TimeSpan.FromMinutes(2),
+            MaxConnectionsPerServer = 2,
+            MaxResponseHeadersLength = 32,
+            ConnectCallback = (context, cancellationToken) =>
+                pinned.TryGetValue(PinKey(context.DnsEndPoint.Host), out var addresses)
+                    ? OutboundSafety.ConnectPublicAsync(context.DnsEndPoint, PanelPorts, addresses, cancellationToken)
+                    : throw new HttpRequestException(HttpRequestError.ConnectionError, "Host was not proven by the scanner."),
+            SslOptions = new SslClientAuthenticationOptions
+            {
+                RemoteCertificateValidationCallback = (sender, _, _, errors) =>
+                {
+                    var host = sender switch
+                    {
+                        HttpRequestMessage request => request.RequestUri?.Host,
+                        SslStream stream => stream.TargetHostName,
+                        _ => null,
+                    };
+                    if (host is not null)
+                    {
+                        panelCertificates[PinKey(host)] = CertificateProblemOf(errors);
+                    }
+
+                    return true;
+                },
+            },
+        };
+        panelClient = new HttpClient(panelHandler, disposeHandler: true) { Timeout = Timeout.InfiniteTimeSpan };
+        panelClient.DefaultRequestHeaders.UserAgent.ParseAdd(userAgent);
+        panelClient.DefaultRequestHeaders.Accept.ParseAdd("text/html,*/*;q=0.5");
+        panelClient.DefaultRequestHeaders.AcceptEncoding.Add(new StringWithQualityHeaderValue("identity"));
         client.DefaultRequestHeaders.UserAgent.ParseAdd(userAgent);
         client.DefaultRequestHeaders.Accept.ParseAdd("text/html,*/*;q=0.5");
         client.DefaultRequestHeaders.AcceptEncoding.Add(new StringWithQualityHeaderValue("identity"));
@@ -286,7 +344,8 @@ internal sealed partial class SafeHttpProbe : IDisposable
                 var plain = await SendOnceAsync(new Uri($"http://{host}{pathAndQuery}"), host, cancellationToken).ConfigureAwait(false);
                 if (plain.Status is not null)
                 {
-                    page = plain;
+                    // HTTPS was refused because its certificate is not valid (what a browser shows as "not private").
+                    page = page.Error == "tls_invalid" ? plain with { CertificateProblem = "not valid (browsers show a \"not private\" warning)" } : plain;
                 }
             }
 
@@ -298,7 +357,69 @@ internal sealed partial class SafeHttpProbe : IDisposable
         }
     }
 
-    private async Task<PageResult> SendOnceAsync(Uri uri, string host, CancellationToken cancellationToken)
+    /// <summary>
+    /// Reads one page of an admin panel on its own port (<see cref="PanelPorts"/>): https first, then http on the same
+    /// port. Same safety as <see cref="FetchOnceAsync"/> (pinned public addresses, no redirects followed, no cookies,
+    /// 64 KB) except that a certificate that is not valid is accepted and reported in
+    /// <see cref="PageResult.CertificateProblem"/> – nothing is sent to the panel, its page is only read.
+    /// </summary>
+    /// <param name="pathAndQuery">Starts with "/"; built by our own code or the same host's own redirect.</param>
+    public async Task<PageResult> FetchPanelAsync(string host, IReadOnlyList<IPAddress> addresses, int port, string pathAndQuery, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(host);
+        ArgumentNullException.ThrowIfNull(addresses);
+        ArgumentException.ThrowIfNullOrWhiteSpace(pathAndQuery);
+        if (!PanelPorts.Contains(port))
+        {
+            throw new ArgumentOutOfRangeException(nameof(port), "Not a panel port.");
+        }
+
+        if (!pathAndQuery.StartsWith('/') || pathAndQuery.StartsWith("//", StringComparison.Ordinal))
+        {
+            throw new ArgumentException("A path on the same host is required.", nameof(pathAndQuery));
+        }
+
+        var publicAddresses = addresses.Where(IpRanges.IsPublic).ToList();
+        if (publicAddresses.Count == 0)
+        {
+            return PageResult.Failed("no_public_address");
+        }
+
+        var key = PinKey(host);
+        host = UriHost(host);
+        pinned[key] = publicAddresses;
+        try
+        {
+            panelCertificates.TryRemove(key, out _);
+            var page = await SendOnceAsync(new Uri($"https://{host}:{port.ToString(CultureInfo.InvariantCulture)}{pathAndQuery}"), host, cancellationToken, panelClient).ConfigureAwait(false);
+            if (page.Status is not null)
+            {
+                return page with { CertificateProblem = panelCertificates.GetValueOrDefault(key) };
+            }
+
+            if (page.Error == "timeout")
+            {
+                // Nothing answered in time: plain HTTP on the same port would only wait again.
+                return page;
+            }
+
+            var plain = await SendOnceAsync(new Uri($"http://{host}:{port.ToString(CultureInfo.InvariantCulture)}{pathAndQuery}"), host, cancellationToken, panelClient).ConfigureAwait(false);
+            return plain.Status is not null ? plain : page;
+        }
+        finally
+        {
+            pinned.TryRemove(key, out _);
+        }
+    }
+
+    private static string? CertificateProblemOf(SslPolicyErrors errors) =>
+        errors == SslPolicyErrors.None ? null
+        : errors.HasFlag(SslPolicyErrors.RemoteCertificateNotAvailable) ? "no certificate"
+        : errors.HasFlag(SslPolicyErrors.RemoteCertificateNameMismatch) && errors.HasFlag(SslPolicyErrors.RemoteCertificateChainErrors) ? "issued for another name and not trusted (self-signed or unknown issuer)"
+        : errors.HasFlag(SslPolicyErrors.RemoteCertificateNameMismatch) ? "issued for another name"
+        : "not trusted (self-signed, expired or unknown issuer)";
+
+    private async Task<PageResult> SendOnceAsync(Uri uri, string host, CancellationToken cancellationToken, HttpClient? via = null)
     {
         await pacer.WaitAsync(cancellationToken).ConfigureAwait(false);
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
@@ -306,7 +427,7 @@ internal sealed partial class SafeHttpProbe : IDisposable
         try
         {
             using var request = new HttpRequestMessage(HttpMethod.Get, uri);
-            using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token).ConfigureAwait(false);
+            using var response = await (via ?? client).SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token).ConfigureAwait(false);
             var status = (int)response.StatusCode;
             var location = response.Headers.Location is { } l ? (l.IsAbsoluteUri ? l : new Uri(uri, l)) : null;
             if (status is >= 300 and < 400)
@@ -488,6 +609,7 @@ internal sealed partial class SafeHttpProbe : IDisposable
     public void Dispose()
     {
         client.Dispose();
+        panelClient.Dispose();
         pacer.Dispose();
     }
 

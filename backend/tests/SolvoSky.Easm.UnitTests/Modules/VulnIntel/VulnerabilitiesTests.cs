@@ -203,7 +203,7 @@ public sealed class VulnerabilitiesTests
         sure.Evidence.Columns["ip"].Text.ShouldBe("203.0.113.10");
         sure.Evidence.Columns["vendor"].Text.ShouldBe("Apache Software Foundation");
         sure.Evidence.Detail.Vendor.ShouldBe("Apache Software Foundation");
-        SoftwareCatalog.All.ShouldAllBe(p => SoftwareCatalog.VendorOf(p).Length > 0);
+        SoftwareCatalog.All.ShouldAllBe(p => SoftwareVendors.Of(p.Name) != null); // every product has a named vendor
         SoftwareCatalog.VendorOf(SoftwareCatalog.Find("nginx")!).ShouldBe("F5 (NGINX)");
         sure.Evidence.Columns["where"].Text.ShouldBe("www.example.com +1 · Apache HTTP Server 2.4.49");
         sure.Evidence.Columns["flags"].Text.ShouldBe("Used in attacks · Version match");
@@ -243,7 +243,7 @@ public sealed class VulnerabilitiesTests
     [Fact]
     public void Vulnerabilities_IsTheVulnIntelSubModule()
     {
-        ScanModules.SubModulesOf(ScanModules.VulnIntel).ShouldBe([ScanModules.Vulnerabilities]);
+        ScanModules.SubModulesOf(ScanModules.VulnIntel).ShouldBe([ScanModules.Vulnerabilities, ScanModules.AdminPortal]);
         ScanModules.ReferencePrefix(ScanModules.Vulnerabilities).ShouldBe("VI-CV");
         ScanModules.IdentifierTypes[ScanModules.VulnIntel].ShouldContain(ScanModules.IpAddressType);
 
