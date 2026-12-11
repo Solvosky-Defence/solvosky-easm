@@ -131,7 +131,8 @@ internal static class CatalogSeed
     // Key = row field and API sort/filter key. Same layout as frontend features/modules/view-specs.ts.
 
     /// <param name="Sortable">Override; by default every kind except <see cref="NotSortable"/> can be sorted.</param>
-    private sealed record Col(string Key, string Header, ColumnKind Kind, bool Optional = false, bool? Sortable = null);
+    /// <param name="Hidden">Kept in the data (search, CSV export, row details) but not shown as a table column.</param>
+    private sealed record Col(string Key, string Header, ColumnKind Kind, bool Optional = false, bool? Sortable = null, bool Hidden = false);
 
     private static Col AlertId => new("id", "Alert ID", ColumnKind.Id);
 
@@ -257,7 +258,7 @@ internal static class CatalogSeed
         ["vulnintel/vulnerabilities"] =
         [
             AlertId, new("ip", "IP address", ColumnKind.Mono), new("cve", "CVE ID", ColumnKind.MonoStrong),
-            new("description", "Description", ColumnKind.LongText), new("epss", "EPSS", ColumnKind.Mono, Optional: true),
+            new("description", "Description", ColumnKind.LongText, Hidden: true), new("epss", "EPSS", ColumnKind.Mono, Optional: true),
             new("cvss", "CVSS", ColumnKind.MonoStrong), SeverityCol(), StatusCol, Detected("Detected at"), ActionsCol,
         ],
         ["vulnintel/library-scanner"] =
@@ -351,7 +352,7 @@ internal static class CatalogSeed
                 DisplayOrder = (index + 1) * 10,
                 IsOptional = c.Optional,
                 IsSortable = c.Sortable ?? !NotSortable.Contains(c.Kind),
-                IsVisible = true,
+                IsVisible = !c.Hidden,
                 CreatedAt = SeededAt,
                 UpdatedAt = SeededAt,
             });

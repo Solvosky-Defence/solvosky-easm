@@ -460,7 +460,7 @@ export const moduleViews: Record<string, ModuleViewSpec> = {
         // Second lines: the site and software version; used in attacks, exploit public and how sure the match is.
         { ...col('ip', 'IP address', 'mono'), subKey: 'where' },
         { ...col('cve', 'CVE ID', 'monoStrong'), subKey: 'flags' },
-        col('description', 'Description', 'longText'),
+        // No Description column: the expanded row explains the problem and the fix.
         col('epss', 'EPSS', 'mono', true),
         col('cvss', 'CVSS', 'monoStrong'),
         severity(),
