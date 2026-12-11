@@ -363,7 +363,10 @@ function ModuleView({
                 : vulnerabilities
                   ? (row) =>
                       row.findingId ? (
-                        <VulnerabilityDetails findingId={String(row.findingId)} />
+                        <VulnerabilityDetails
+                          findingId={String(row.findingId)}
+                          severity={row.severity}
+                        />
                       ) : null
                   : evidenceSource
                     ? (row) =>

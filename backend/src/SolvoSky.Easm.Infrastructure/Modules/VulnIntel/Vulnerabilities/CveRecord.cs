@@ -32,9 +32,21 @@ internal sealed record AffectedRange(
     bool LongTermOnly = false,
     bool RegularOnly = false);
 
+/// <summary>CISA's SSVC decision points for a CVE (from NVD's CISA-ADP data), each null when not assessed.</summary>
+/// <param name="Exploitation">"none", "poc" or "active".</param>
+/// <param name="Automatable">"yes" or "no": whether an attacker can run the attack automatically against many targets.</param>
+/// <param name="TechnicalImpact">"partial" or "total": how much control a successful attack gives.</param>
+internal sealed record SsvcRating(string? Exploitation, string? Automatable, string? TechnicalImpact);
+
+/// <summary>A reference link of the CVE with NVD's tags ("Patch", "Vendor Advisory", "Exploit", "Mitigation" …).</summary>
+internal sealed record CveReference(string Url, IReadOnlyList<string> Tags);
+
 /// <summary>One CVE with the data a finding needs, cut down to the versions of one product.</summary>
 /// <param name="Exploitation">CISA SSVC: "none", "poc" (exploit published) or "active"; null when CISA did not assess it.</param>
 /// <param name="VendorData">The versions come from the vendor's own CVE entry (NVD has not analysed the CVE).</param>
+/// <param name="LastModified">When NVD last changed the CVE.</param>
+/// <param name="Ssvc">CISA's SSVC rating, when CISA assessed the CVE.</param>
+/// <param name="References">Reference links with their tags (at most a few dozen).</param>
 internal sealed record CveRecord(
     string Id,
     DateTimeOffset Published,
@@ -48,7 +60,10 @@ internal sealed record CveRecord(
     IReadOnlyList<string> AdvisoryLinks,
     bool HasPatch,
     bool VendorData,
-    IReadOnlyList<AffectedRange> Affected);
+    IReadOnlyList<AffectedRange> Affected,
+    DateTimeOffset? LastModified = null,
+    SsvcRating? Ssvc = null,
+    IReadOnlyList<CveReference>? References = null);
 
 /// <param name="FixedIn">First version without the problem, when the data names one.</param>
 /// <param name="LastAffected">Newest affected version, when only that is known: every later one is fine.</param>
