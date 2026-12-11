@@ -43,6 +43,15 @@ describe('scanReason', () => {
     expect(scanReason('urlhaus_unavailable')).toBe('URLhaus did not answer (skipped this scan)')
   })
 
+  it('explains a missing EPSS answer', () => {
+    expect(scanReason('epss_unavailable_12')).toBe(
+      '12 CVEs without a chance-of-attack score (FIRST EPSS did not answer)',
+    )
+    expect(scanReason('epss_unavailable_1')).toBe(
+      '1 CVE without a chance-of-attack score (FIRST EPSS did not answer)',
+    )
+  })
+
   it('keeps the existing reasons', () => {
     expect(scanReason('no_verified_identifiers')).toBe(
       'No verified domain, subdomain or IP address to scan',
