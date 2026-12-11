@@ -82,7 +82,7 @@ internal static class CatalogSeed
         [
             new("vulnerabilities", "Vulnerabilities"),
             new("library-scanner", "Library Scanner", CatalogStatus.ComingSoon),
-            new("admin-portal", "Admin Portal", CatalogStatus.ComingSoon),
+            new("admin-portal", "Admin Portal"),
         ]),
         new("darkweb", "Dark Web", "Leaked cards, customer, employee and third-party data.", CatalogStatus.Hidden,
         [

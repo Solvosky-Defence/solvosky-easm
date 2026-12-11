@@ -510,6 +510,7 @@ const EVIDENCE_VIEWS: Record<string, string> = {
   'surfacewatch/waflyzer': 'Scan evidence',
   'reputrac/ip-reputation': 'Reputation evidence',
   'reputrac/domain-reputation': 'Reputation evidence',
+  'vulnintel/admin-portal': 'Portal evidence',
 }
 
 /** Informational sub-modules: the table row says it all, rows do not open detail cards. */

@@ -21,6 +21,7 @@ export type FindingStatus = (typeof FINDING_STATUSES)[number]
  * - privacy: WHOIS privacy as an eye icon (hidden / public) with a tooltip
  * - verdict: overall verdict with a shield icon (Spoof-protected / Spoofable …), coloured the same way
  * - hostList: host names stacked one per line as small mono chips ("—" when none)
+ * - portalPath: admin address in blue (a link to the real login page) with the portal's name as a violet chip
  */
 export const CELL_KINDS = [
   'id',
@@ -47,6 +48,7 @@ export const CELL_KINDS = [
   'verdict',
   'privacy',
   'hostList',
+  'portalPath',
 ] as const
 
 export type CellKind = (typeof CELL_KINDS)[number]
@@ -62,6 +64,8 @@ export interface ColumnSpec {
   sortable?: boolean
   /** Row field shown as a small grey line under the value (e.g. a description or the full URL). */
   subKey?: string
+  /** Presentation-only look kept with the built-in layout, used instead of the API column's kind. */
+  look?: CellKind
 }
 
 export interface KpiSpec {

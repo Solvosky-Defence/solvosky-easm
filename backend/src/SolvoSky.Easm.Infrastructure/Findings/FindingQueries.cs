@@ -195,6 +195,10 @@ internal sealed class FindingQueries(EasmDbContext db) : IFindingQueries
                 var known = await counted.Select(f => f.FirstSeenAt).Take(MaxEvidenceRows).ToListAsync(cancellationToken).ConfigureAwait(false);
                 groups[VulnerabilitiesColumns.AgeGroup] = Count(known.Select(k => VulnerabilitiesColumns.AgeBand(k, today)));
                 break;
+
+            case ScanModules.AdminPortal:
+                await AddEvidenceGroupsAsync(groups, findings, AdminPortalColumns.Groups, cancellationToken).ConfigureAwait(false);
+                break;
         }
 
         var lastScan = (await RecentScansAsync(moduleCode, 1, cancellationToken).ConfigureAwait(false)).FirstOrDefault();
