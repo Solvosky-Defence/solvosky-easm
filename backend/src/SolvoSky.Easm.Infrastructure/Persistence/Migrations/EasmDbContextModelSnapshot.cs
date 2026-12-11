@@ -1875,7 +1875,7 @@ namespace SolvoSky.Easm.Infrastructure.Persistence.Migrations
                             Header = "Description",
                             IsOptional = false,
                             IsSortable = false,
-                            IsVisible = true,
+                            IsVisible = false,
                             Key = "description",
                             Kind = "LongText",
                             SubModuleDefinitionId = new Guid("f28b26b0-9e4f-858b-aea7-748ddea2f109"),
