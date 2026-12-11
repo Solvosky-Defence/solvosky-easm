@@ -257,7 +257,8 @@ internal static class CatalogSeed
         ],
         ["vulnintel/vulnerabilities"] =
         [
-            AlertId, new("ip", "Asset", ColumnKind.Mono), new("cve", "CVE ID", ColumnKind.MonoStrong),
+            AlertId, new("ip", "Asset", ColumnKind.Mono), new("vendor", "Vendor", ColumnKind.Text, Sortable: false),
+            new("cve", "CVE ID", ColumnKind.MonoStrong),
             new("description", "Description", ColumnKind.LongText, Hidden: true), new("epss", "EPSS", ColumnKind.Mono, Optional: true, Hidden: true),
             new("cvss", "CVSS", ColumnKind.MonoStrong, Hidden: true), SeverityCol(), StatusCol, Detected("Detected at"), ActionsCol,
         ],

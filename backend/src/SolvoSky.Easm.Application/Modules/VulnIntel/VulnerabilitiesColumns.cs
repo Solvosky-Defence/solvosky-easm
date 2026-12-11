@@ -11,9 +11,9 @@ public static class VulnerabilitiesColumns
 {
     /// <summary>
     /// Columns this sub-module shows from its scan evidence. "where" is the line under the address (site and software
-    /// version), "flags" the line under the CVE number (used in attacks, exploit public, how sure the match is).
+    /// version), "vendor" the company that makes the software, "flags" the line under the CVE number (used in attacks, exploit public, how sure the match is).
     /// </summary>
-    public static readonly IReadOnlySet<string> Columns = new HashSet<string>(StringComparer.Ordinal) { "ip", "where", "cve", "flags", "description", "epss", "cvss" };
+    public static readonly IReadOnlySet<string> Columns = new HashSet<string>(StringComparer.Ordinal) { "ip", "where", "vendor", "cve", "flags", "description", "epss", "cvss" };
 
     /// <summary>Summary groups behind its KPI cards: exploit and patch (Yes / No), software and confidence (Version match / Possible).</summary>
     public static readonly IReadOnlySet<string> Groups = new HashSet<string>(StringComparer.Ordinal) { "exploit", "patch", "software", "confidence" };

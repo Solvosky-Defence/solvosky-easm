@@ -131,6 +131,54 @@ internal static partial class SoftwareCatalog
 
     public static SoftwareProduct? Find(string code) => ByCode.GetValueOrDefault(code);
 
+    /// <summary>The company or project that makes each product, as people know it (the table's Vendor column).</summary>
+    private static readonly Dictionary<string, string> Vendors = new(StringComparer.Ordinal)
+    {
+        ["nginx"] = "F5 (NGINX)",
+        ["apache"] = "Apache Software Foundation",
+        ["tomcat"] = "Apache Software Foundation",
+        ["jetty"] = "Eclipse Foundation",
+        ["ibm-http-server"] = "IBM",
+        ["gunicorn"] = "Gunicorn",
+        ["passenger"] = "Phusion",
+        ["openssl"] = "OpenSSL Project",
+        ["php"] = "PHP Group",
+        ["python"] = "Python Software Foundation",
+        ["ruby"] = "Ruby",
+        ["nextjs"] = "Vercel",
+        ["wordpress"] = "WordPress",
+        ["elementor"] = "Elementor",
+        ["woocommerce"] = "Automattic",
+        ["drupal"] = "Drupal",
+        ["joomla"] = "Joomla!",
+        ["typo3"] = "TYPO3",
+        ["ghost"] = "Ghost Foundation",
+        ["jenkins"] = "Jenkins Project",
+        ["kibana"] = "Elastic",
+        ["confluence"] = "Atlassian",
+        ["openssh"] = "OpenBSD",
+        ["dropbear"] = "Dropbear SSH",
+        ["mysql"] = "Oracle",
+        ["mariadb"] = "MariaDB Foundation",
+        ["proftpd"] = "ProFTPD Project",
+        ["vsftpd"] = "vsftpd",
+        ["exim"] = "Exim",
+        ["filezilla-server"] = "FileZilla Project",
+    };
+
+    /// <summary>The product's vendor; a product added without one falls back to the vendor part of its first CPE name.</summary>
+    public static string VendorOf(SoftwareProduct product)
+    {
+        ArgumentNullException.ThrowIfNull(product);
+        if (Vendors.TryGetValue(product.Code, out var vendor))
+        {
+            return vendor;
+        }
+
+        var cpe = product.Cpes.Count > 0 ? product.Cpes[0].Split(':')[0].Replace('_', ' ') : product.Name;
+        return cpe.Length == 0 ? product.Name : char.ToUpperInvariant(cpe[0]) + cpe[1..];
+    }
+
     /// <summary>"Nginx 1.18.0" (a Tech Stack card) → product and version; the version is null when it is hidden or too short to be one release.</summary>
     public static (SoftwareProduct Product, string? Version)? FromTechnology(string label)
     {
