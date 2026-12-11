@@ -92,6 +92,9 @@ function oneReason(code: string): string {
   if (code.startsWith('cves_capped_')) {
     return `${counted(code, 'cves_capped_', 'less dangerous CVE')} not listed (100 per software and server)`
   }
+  if (code.startsWith('epss_unavailable_')) {
+    return `${counted(code, 'epss_unavailable_', 'CVE')} without a chance-of-attack score (FIRST EPSS did not answer)`
+  }
   if (code === 'cisa_kev_unavailable')
     return 'CISA list of exploited vulnerabilities could not be read (NVD data used)'
   if (code.startsWith('whois_') || code.startsWith('rdap_')) return 'Registry did not answer'

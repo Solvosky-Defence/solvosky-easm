@@ -16,6 +16,9 @@ internal sealed record KnownExploit(string? AddedOn, string? DueOn, bool Ransomw
 /// <summary>FIRST EPSS: probability (0–1) of exploitation in the next 30 days, and the share of CVEs that score lower.</summary>
 internal sealed record ExploitProbability(double Score, double Percentile);
 
+/// <summary>EPSS scores found, and how many CVEs stayed without a score because FIRST did not answer.</summary>
+internal sealed record EpssScores(IReadOnlyDictionary<string, ExploitProbability> Scores, int Unchecked);
+
 /// <summary>
 /// "These versions are affected": one exact version, or a range. <see cref="Before"/> is the first fixed version.
 /// </summary>
