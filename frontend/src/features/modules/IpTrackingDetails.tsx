@@ -14,6 +14,10 @@ export interface IpProfile {
   lastChanged: string | null
   totalIps: number
   edge: string | null
+  /** Where the host was located before its location last changed (location tracking), when it did. */
+  previousLocation: string | null
+  /** Day of that change (yyyy-MM-dd). */
+  locationChanged: string | null
 }
 
 /** One address of the host (evidence.addresses), newest first, current address(es) at the top. */
@@ -60,6 +64,8 @@ export function readProfile(
     lastChanged: text(p.lastChanged),
     totalIps: typeof p.totalIps === 'number' && Number.isFinite(p.totalIps) ? p.totalIps : 0,
     edge: text(p.edge),
+    previousLocation: text(p.previousLocation),
+    locationChanged: text(p.locationChanged),
   }
 }
 
@@ -185,20 +191,22 @@ export function IpTrackingDetails({ findingId }: { findingId: string }) {
             )}
 
             {isAddress ? (
-              <section aria-label="IP summary" className="grid grid-cols-2 gap-2.5 md:grid-cols-5">
+              <section aria-label="IP summary" className="grid grid-cols-2 gap-2.5 md:grid-cols-3">
                 <Stat label="IP address" value={profile.currentIp} mono />
                 <Stat label="ASN" value={profile.asn} mono />
                 <Stat label="Network owner" value={profile.network} />
-                <Stat label="Location" value={profile.location} />
+                <Stat label="Current location" value={profile.location} />
+                <PreviousLocation profile={profile} />
                 <Stat label="Host names seen" value={String(hostnames.length)} />
               </section>
             ) : (
-              <section aria-label="IP summary" className="grid grid-cols-2 gap-2.5 md:grid-cols-3">
+              <section aria-label="IP summary" className="grid grid-cols-2 gap-2.5 md:grid-cols-4">
                 <Stat label="Current IP" value={profile.currentIp} mono />
                 <Stat label="Previous IP" value={profile.previousIp ?? 'None recorded'} mono />
+                <Stat label="Current location" value={profile.location} />
+                <PreviousLocation profile={profile} />
                 <Stat label="ASN" value={profile.asn} mono />
                 <Stat label="Network owner" value={profile.network} />
-                <Stat label="Location" value={profile.location} />
                 <Stat label="Total IPs seen" value={String(profile.totalIps)} />
               </section>
             )}
@@ -321,9 +329,43 @@ export function IpTrackingDetails({ findingId }: { findingId: string }) {
   )
 }
 
-function Stat({ label, value, mono }: { label: string; value: string; mono?: boolean }) {
+/** Location tracking: where the host was before its location last changed, and since when it is elsewhere. */
+function PreviousLocation({ profile }: { profile: IpProfile }) {
+  if (!profile.previousLocation) {
+    return <Stat label="Previous location" value="No change recorded" />
+  }
+  const since = formatDay(profile.locationChanged)
   return (
-    <div className="min-w-0 rounded-lg border-l-2 border-primary/40 bg-surface-2/70 px-3.5 py-2.5">
+    <Stat
+      label="Previous location"
+      value={profile.previousLocation}
+      hint={since === '—' ? 'Location changed' : `Changed on ${since}`}
+      highlight
+    />
+  )
+}
+
+function Stat({
+  label,
+  value,
+  mono,
+  hint,
+  highlight,
+}: {
+  label: string
+  value: string
+  mono?: boolean
+  hint?: string
+  /** Marks a change (amber edge), e.g. a new location. */
+  highlight?: boolean
+}) {
+  return (
+    <div
+      className={cn(
+        'min-w-0 rounded-lg border-l-2 bg-surface-2/70 px-3.5 py-2.5',
+        highlight ? 'border-amber' : 'border-primary/40',
+      )}
+    >
       <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
         {label}
       </p>
@@ -336,6 +378,7 @@ function Stat({ label, value, mono }: { label: string; value: string; mono?: boo
       >
         {value}
       </p>
+      {hint && <p className="mt-0.5 truncate text-[11px] font-medium text-amber">{hint}</p>}
     </div>
   )
 }

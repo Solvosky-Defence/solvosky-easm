@@ -17,6 +17,7 @@ import {
 import type { LucideIcon } from 'lucide-react'
 import { Badge, severityTone } from '../../components/ui/Badge'
 import { cn } from '../../lib/cn'
+import { LiveStateIcon } from './LiveStateIcon'
 import { asText, hostLink, portalLink } from './text'
 import { FINDING_STATUSES } from './types'
 import type { CellKind, FindingStatus, ResultRow } from './types'
@@ -77,6 +78,19 @@ function daysClass(days: number): string {
   if (days < 30) return 'text-high'
   if (days < 90) return 'text-amber'
   return 'text-emerald'
+}
+
+const TONES = new Set(['good', 'warn', 'bad', 'neutral'])
+
+/** Text colour of a scanner tone (good / warn / bad / neutral), as used by the SSL lock. */
+export function toneTextClass(tone: string): string {
+  return tone === 'good'
+    ? 'text-emerald'
+    : tone === 'warn'
+      ? 'text-amber'
+      : tone === 'neutral'
+        ? 'text-muted-foreground'
+        : 'text-critical'
 }
 
 /** What a cell can ask the page to do. Every handler is optional so cells also work in the drawer. */
@@ -322,7 +336,7 @@ export function Cell({
         const hosts = (
           Array.isArray(value) ? value : text === '—' || text === '' ? [] : [text]
         ).map(String)
-        if (hosts.length === 0) return <span className="text-muted-foreground">—</span>
+        if (hosts.length === 0) return <span className="italic text-muted-foreground">Unknown</span>
         const shown = hosts.slice(0, 5)
         return (
           <span className="flex flex-col items-start gap-1">
@@ -398,8 +412,16 @@ export function Cell({
       }
       case 'days': {
         const days = Number(value)
+        // CertPulse: the same colour as the row's SSL lock, so the countdown and the lock always agree.
+        const lockTone =
+          typeof row.sslTone === 'string' && TONES.has(row.sslTone) ? row.sslTone : ''
         return (
-          <span className={cn('font-mono text-[11px] font-semibold tabular-nums', daysClass(days))}>
+          <span
+            className={cn(
+              'font-mono text-[11px] font-semibold tabular-nums',
+              lockTone ? toneTextClass(lockTone) : daysClass(days),
+            )}
+          >
             {Number.isNaN(days)
               ? text
               : days < 0
@@ -427,16 +449,7 @@ export function Cell({
           const LockIcon = sslTone === 'bad' ? LockOpen : Lock
           return (
             <span
-              className={cn(
-                'inline-flex items-center justify-center',
-                sslTone === 'good'
-                  ? 'text-emerald'
-                  : sslTone === 'warn'
-                    ? 'text-amber'
-                    : sslTone === 'neutral'
-                      ? 'text-muted-foreground'
-                      : 'text-critical',
-              )}
+              className={cn('inline-flex items-center justify-center', toneTextClass(sslTone))}
               title={text}
             >
               <LockIcon className="size-4" aria-hidden="true" />
@@ -457,6 +470,8 @@ export function Cell({
           </span>
         )
       }
+      case 'liveState':
+        return <LiveStateIcon state={text} />
       case 'privacy':
         return <PrivacyIcon value={text} />
       case 'verdict':

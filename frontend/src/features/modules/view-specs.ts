@@ -108,7 +108,7 @@ export const moduleViews: Record<string, ModuleViewSpec> = {
         { ...col('subdomain', 'Subdomain', 'domain'), subKey: 'parentDomain' },
         col('ip', 'IP', 'mono'),
         col('issuedBy', 'Issued by', 'text', true),
-        col('state', 'State', 'muted', true),
+        { ...col('state', 'State', 'muted', true), look: 'liveState' },
         severity(),
         status,
         detected(),
@@ -141,10 +141,10 @@ export const moduleViews: Record<string, ModuleViewSpec> = {
     table: {
       title: 'Domain Registry Inventory',
       subtitle: 'Ownership changes, expiry dates and WHOIS privacy status',
-      searchPlaceholder: 'Search domain…',
+      searchPlaceholder: 'Search asset…',
       columns: [
         alertId,
-        col('domain', 'Domain', 'domain'),
+        col('domain', 'Asset', 'domain'),
         col('registrar', 'Registrar', 'text', true),
         col('registeredAt', 'Registered date', 'date', true),
         { ...col('location', 'Location', 'muted', true), sortable: false },
@@ -184,7 +184,7 @@ export const moduleViews: Record<string, ModuleViewSpec> = {
       columns: [
         alertId,
         col('asset', 'Asset / IP', 'mono'),
-        { ...col('hosts', 'Domain', 'hostList'), sortable: false },
+        { ...col('hosts', 'Domain', 'hostList'), look: 'hostList', sortable: false },
         { ...col('port', 'Port', 'monoStrong'), sortable: false },
         { ...col('service', 'Service', 'text'), sortable: false },
         { ...col('protocol', 'Protocol', 'muted'), sortable: false },
@@ -255,12 +255,11 @@ export const moduleViews: Record<string, ModuleViewSpec> = {
     table: {
       title: 'Detailed Header Analysis',
       subtitle: 'HTTP security headers, impact and the value that should be published',
-      searchPlaceholder: 'Search domain…',
+      searchPlaceholder: 'Search asset…',
       columns: [
         alertId,
-        { ...col('domain', 'Domain', 'domain'), subKey: 'summary' },
+        { ...col('domain', 'Asset', 'domain'), subKey: 'summary' },
         { ...col('header', 'Header key', 'mono'), sortable: false },
-        { ...col('impact', 'Impact', 'longText'), sortable: false },
         status,
         severity(),
         detected('Detected at'),
@@ -293,10 +292,10 @@ export const moduleViews: Record<string, ModuleViewSpec> = {
     table: {
       title: 'Certificate Details',
       subtitle: 'SSL protection, validity and expiry countdown',
-      searchPlaceholder: 'Search domain…',
+      searchPlaceholder: 'Search asset…',
       columns: [
         alertId,
-        { ...col('domain', 'Domain', 'domain'), subKey: 'summary' },
+        { ...col('domain', 'Asset', 'domain'), subKey: 'summary' },
         { ...col('ssl', 'SSL', 'ssl'), sortable: false },
         { ...col('issuer', 'Issuer', 'text'), sortable: false },
         { ...col('expiration', 'Expiration', 'date'), sortable: false },
@@ -370,13 +369,12 @@ export const moduleViews: Record<string, ModuleViewSpec> = {
       title: 'Identified Technologies',
       subtitle:
         'Frameworks and server software powering the digital footprint – click a row for the evidence',
-      searchPlaceholder: 'Search domain…',
+      searchPlaceholder: 'Search asset…',
       columns: [
         alertId,
-        { ...col('domain', 'Domain', 'domain'), subKey: 'summary' },
+        col('domain', 'Asset', 'domain'),
         { ...col('technology', 'Technologies', 'tags'), sortable: false },
         { ...col('category', 'Category', 'muted'), sortable: false },
-        { ...col('versionState', 'Version status', 'check', true), sortable: false },
         severity(),
         status,
         detected(),
@@ -410,15 +408,15 @@ export const moduleViews: Record<string, ModuleViewSpec> = {
     table: {
       title: 'Tracked Domains',
       subtitle: 'Current IP, network and location of each host – click a row for its IP history',
-      searchPlaceholder: 'Search domain…',
+      searchPlaceholder: 'Search asset…',
       columns: [
         alertId,
-        { ...col('domain', 'Domain', 'domain'), subKey: 'summary' },
+        { ...col('domain', 'Asset', 'domain'), subKey: 'summary' },
         { ...col('ip', 'IP address', 'mono'), sortable: false },
         { ...col('ipVersion', 'IP version', 'text'), sortable: false },
         { ...col('asn', 'ASN', 'mono'), sortable: false },
         { ...col('provider', 'Network', 'text'), sortable: false },
-        { ...col('location', 'Location', 'text'), sortable: false },
+        { ...col('location', 'Location', 'text'), sortable: false, subKey: 'previousLocation' },
         severity(),
         status,
         detected(),
@@ -495,10 +493,10 @@ export const moduleViews: Record<string, ModuleViewSpec> = {
     table: {
       title: 'Library Scanner',
       subtitle: 'Outdated or vulnerable front-end libraries on monitored domains',
-      searchPlaceholder: 'Search domain, library or version…',
+      searchPlaceholder: 'Search asset, library or version…',
       columns: [
         alertId,
-        col('domain', 'Domain name', 'domain'),
+        col('domain', 'Asset', 'domain'),
         col('library', 'Library', 'text'),
         col('version', 'Version', 'mono'),
         severity(),
@@ -540,10 +538,10 @@ export const moduleViews: Record<string, ModuleViewSpec> = {
     table: {
       title: 'Admin Portal Exposure',
       subtitle: 'Administrative paths reachable from the internet',
-      searchPlaceholder: 'Search domain or path…',
+      searchPlaceholder: 'Search asset or path…',
       columns: [
         alertId,
-        col('domain', 'Domain name', 'domain'),
+        col('domain', 'Asset', 'domain'),
         { ...col('path', 'Path', 'mono'), look: 'portalPath' },
         severity(),
         status,
@@ -622,11 +620,11 @@ export const moduleViews: Record<string, ModuleViewSpec> = {
     table: {
       title: 'Domain Reputation Overview',
       subtitle: 'Trust score, blacklist hits and SSL state',
-      searchPlaceholder: 'Search domains…',
+      searchPlaceholder: 'Search assets…',
       columns: [
         alertId,
         // Second line: the blacklists the domain is on and its subdomains (checked or listed).
-        { ...col('domain', 'Domain', 'domain'), subKey: 'where' },
+        { ...col('domain', 'Asset', 'domain'), subKey: 'where' },
         col('score', 'Trust score', 'score'),
         status,
         col('blacklists', 'Blacklists', 'blacklist'),
@@ -830,7 +828,7 @@ function emailSecurityViews(): Record<string, ModuleViewSpec> {
     ...col(key, header, 'check'),
     sortable: false,
   })
-  const domain: ColumnSpec = { ...col('domain', 'Domain', 'domain'), subKey: 'summary' }
+  const domain: ColumnSpec = { ...col('domain', 'Asset', 'domain'), subKey: 'summary' }
   const statusChart = (title: string, subtitle: string) => ({
     title,
     subtitle,
@@ -859,10 +857,10 @@ function emailSecurityViews(): Record<string, ModuleViewSpec> {
       table: {
         title: 'Email Spoofing',
         subtitle: 'SPF, DMARC and DKIM of your verified domains – click a row for the DNS evidence',
-        searchPlaceholder: 'Search domain…',
+        searchPlaceholder: 'Search asset…',
         columns: [
           alertId,
-          col('domain', 'Domain', 'domain'), // the verdict has its own column
+          col('domain', 'Asset', 'domain'), // the verdict has its own column
           { ...col('spoofStatus', 'Spoofing status', 'verdict'), sortable: false },
           check('spf', 'SPF'),
           check('dmarc', 'DMARC'),
@@ -901,7 +899,7 @@ function emailSecurityViews(): Record<string, ModuleViewSpec> {
       table: {
         title: 'Mail Security',
         subtitle: 'MX, MTA-STS, TLS-RPT and STARTTLS – click a row for the DNS evidence',
-        searchPlaceholder: 'Search domain…',
+        searchPlaceholder: 'Search asset…',
         columns: [
           alertId,
           domain,
@@ -909,7 +907,6 @@ function emailSecurityViews(): Record<string, ModuleViewSpec> {
           check('mtaSts', 'MTA-STS'),
           check('tlsRpt', 'TLS-RPT'),
           check('starttls', 'STARTTLS'),
-          { ...col('issue', 'Issue', 'text', true), sortable: false },
           severity(),
           status,
           detected(),
@@ -938,7 +935,7 @@ function emailSecurityViews(): Record<string, ModuleViewSpec> {
       table: {
         title: 'BIMI Records',
         subtitle: 'Brand logo records and mark certificates (information only)',
-        searchPlaceholder: 'Search domain…',
+        searchPlaceholder: 'Search asset…',
         columns: [
           alertId,
           domain,

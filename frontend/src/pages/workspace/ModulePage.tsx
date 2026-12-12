@@ -377,6 +377,12 @@ function ModuleView({
                             findingId={String(row.findingId)}
                             source={evidenceSource}
                             layout={EVIDENCE_VIEWS[viewKey] ? 'table' : 'cards'}
+                            impact={
+                              viewKey === 'surfacewatch/header-health' &&
+                              typeof row.impact === 'string'
+                                ? row.impact
+                                : undefined
+                            }
                           />
                         )
                     : undefined
