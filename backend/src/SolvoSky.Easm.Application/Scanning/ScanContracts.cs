@@ -28,6 +28,7 @@ public static class ScanModules
 
     public const string VulnIntel = "vulnintel";
     public const string Vulnerabilities = "vulnerabilities";
+    public const string LibraryScanner = "library-scanner";
     public const string AdminPortal = "admin-portal";
 
     public const string InfraSight = "infrasight";
@@ -58,7 +59,7 @@ public static class ScanModules
             [RepuTrac] = new HashSet<string>(StringComparer.Ordinal) { DomainType, SubdomainType, IpAddressType },
 
             // Vulnerabilities works on the software InfraSight and SurfaceWatch found on the identifiers' servers;
-            // Admin Portal checks the live web sites of domains and subdomains.
+            // Library Scanner and Admin Portal check the live web sites of domains and subdomains.
             [VulnIntel] = new HashSet<string>(StringComparer.Ordinal) { DomainType, SubdomainType, IpAddressType },
         };
 
@@ -69,7 +70,7 @@ public static class ScanModules
         InfraSight => [TechStack, HistoricIp],
         SurfaceWatch => [HeaderHealth, CertPulse, OpenPorts, SubdomainTakeover, Waflyzer],
         RepuTrac => [IpReputation, DomainReputation],
-        VulnIntel => [Vulnerabilities, AdminPortal],
+        VulnIntel => [Vulnerabilities, LibraryScanner, AdminPortal],
         _ => [],
     };
 
@@ -93,6 +94,7 @@ public static class ScanModules
         IpReputation => "RT-IP",
         DomainReputation => "RT-DM",
         Vulnerabilities => "VI-CV",
+        LibraryScanner => "VI-LB",
         AdminPortal => "VI-AP",
         _ => throw new ArgumentOutOfRangeException(nameof(subModuleCode), "No reference prefix for this sub-module."),
     };

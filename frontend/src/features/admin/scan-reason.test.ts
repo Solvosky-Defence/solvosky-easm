@@ -43,6 +43,15 @@ describe('scanReason', () => {
     expect(scanReason('urlhaus_unavailable')).toBe('URLhaus did not answer (skipped this scan)')
   })
 
+  it('explains library versions OSV.dev did not answer for', () => {
+    expect(scanReason('sites_not_checked_2;libraries_not_checked_3')).toBe(
+      '2 sites not checked (no answer, blocked, error page or redirect to another site); earlier results kept; 3 library versions not checked (OSV.dev did not answer); earlier results kept',
+    )
+    expect(scanReason('libraries_not_checked_1')).toBe(
+      '1 library version not checked (OSV.dev did not answer); earlier results kept',
+    )
+  })
+
   it('explains a missing EPSS answer', () => {
     expect(scanReason('epss_unavailable_12')).toBe(
       '12 CVEs without a chance-of-attack score (FIRST EPSS did not answer)',

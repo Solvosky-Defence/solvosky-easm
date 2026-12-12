@@ -18,8 +18,16 @@ internal sealed record CellValue(string Text, string Tone, IReadOnlyList<string>
 /// <summary>
 /// One card of the details panel (opened by clicking a row): the check's result, what was found, the current
 /// record(s) or evidence and what to do. All text is plain; records are shown exactly as found.
+/// <paramref name="Cves"/>: CVE numbers the card is about (Library Scanner), shown in their own column; null elsewhere.
 /// </summary>
-internal sealed record EvidenceCard(string Name, string Status, string Tone, IReadOnlyList<string> Lines, IReadOnlyList<string> Records, string Recommendation);
+internal sealed record EvidenceCard(
+    string Name,
+    string Status,
+    string Tone,
+    IReadOnlyList<string> Lines,
+    IReadOnlyList<string> Records,
+    string Recommendation,
+    IReadOnlyList<string>? Cves = null);
 
 /// <summary>
 /// Evidence of one finding, stored as JSON on the finding (Email Security, InfraSight):

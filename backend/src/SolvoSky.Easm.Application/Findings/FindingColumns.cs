@@ -104,6 +104,10 @@ public static class FindingColumns
                 VulnerabilitiesColumns.Fill(data, row);
                 break;
 
+            case ScanModules.LibraryScanner:
+                LibraryScannerColumns.Fill(data, row);
+                break;
+
             case ScanModules.AdminPortal:
                 AdminPortalColumns.Fill(data, row);
                 break;

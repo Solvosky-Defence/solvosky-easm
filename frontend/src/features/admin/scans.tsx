@@ -2,14 +2,7 @@ import { useState } from 'react'
 import type { ReactNode } from 'react'
 import { AdminTable } from './AdminTable'
 import type { AdminColumn } from './AdminTable'
-import {
-  isScanActive,
-  useCancelScan,
-  useOrganizations,
-  useScan,
-  useScanningStatus,
-  useScans,
-} from './api'
+import { isScanActive, useCancelScan, useOrganizations, useScan, useScans } from './api'
 import type { ListParams, ScanListItem, ScanStatus, ScanTrigger } from './api'
 import { apiMessage, formatDateTime } from './format'
 import { SkeletonRows, SkeletonStatusRow } from '../../components/ui/Skeleton'
@@ -92,6 +85,9 @@ function oneReason(code: string): string {
   if (code.startsWith('cves_capped_')) {
     return `${counted(code, 'cves_capped_', 'less dangerous CVE')} not listed (100 per software and server)`
   }
+  if (code.startsWith('libraries_not_checked_')) {
+    return `${counted(code, 'libraries_not_checked_', 'library version')} not checked (OSV.dev did not answer); earlier results kept`
+  }
   if (code.startsWith('epss_unavailable_')) {
     return `${counted(code, 'epss_unavailable_', 'CVE')} without a chance-of-attack score (FIRST EPSS did not answer)`
   }
@@ -107,32 +103,6 @@ export function scanReason(code: string | null | undefined): string {
   const parts = code.split(';').filter((part) => part.length > 0)
   if (parts.length === 0) return '—'
   return parts.map(oneReason).join('; ')
-}
-
-/** A due scan waiting longer than this means no Worker is picking scans up. */
-const STUCK_AFTER_MS = 2 * 60_000
-
-/**
- * Warning when scans are queued but nothing runs them – the Worker process is stopped or cannot reach the
- * database. Without it a scan just shows "Queued" forever.
- */
-export function WorkerWarning() {
-  const { data } = useScanningStatus()
-  const since = data?.oldestWaitingSince ? new Date(data.oldestWaitingSince) : null
-  if (!data?.enabled || !since || Date.now() - since.getTime() < STUCK_AFTER_MS) return null
-
-  return (
-    <p
-      role="alert"
-      className="mb-3 rounded-xl border border-amber/40 bg-amber/10 px-4 py-2.5 text-[12.5px] text-amber"
-    >
-      {data.queued} scan{data.queued === 1 ? ' is' : 's are'} waiting since{' '}
-      {formatDateTime(since.toISOString())} and none is running. The scan Worker is probably not
-      running: start the SolvoSky.Easm.Worker service (locally{' '}
-      <code className="font-mono">dotnet run --project src\SolvoSky.Easm.Worker</code>) and check
-      its log in <code className="font-mono">logs/worker-*.log</code>.
-    </p>
-  )
 }
 
 /** "Retrying" = queued again after an error (the Worker retries after 5 and 10 minutes, then gives up). */
@@ -259,7 +229,6 @@ export function ScansTable({
 
   return (
     <>
-      <WorkerWarning />
       {actionError && (
         <p
           role="alert"

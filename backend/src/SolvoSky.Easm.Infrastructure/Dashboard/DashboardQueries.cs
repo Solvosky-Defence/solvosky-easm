@@ -13,7 +13,7 @@ namespace SolvoSky.Easm.Infrastructure.Dashboard;
 /// Global Threat Map. Assets and findings are read through the tenant filter (current organisation only); the IP
 /// location cache is shared reference data and is only joined to this organisation's own addresses.
 /// </summary>
-internal sealed class DashboardQueries(EasmDbContext db) : IDashboardQueries
+internal sealed partial class DashboardQueries(EasmDbContext db) : IDashboardQueries
 {
     private const int MaxListed = 5;
 

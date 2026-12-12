@@ -81,7 +81,7 @@ internal static class CatalogSeed
         new("vulnintel", "VulnIntel", "Known vulnerabilities and exposed admin portals.", CatalogStatus.Active,
         [
             new("vulnerabilities", "Vulnerabilities"),
-            new("library-scanner", "Library Scanner", CatalogStatus.ComingSoon),
+            new("library-scanner", "Library Scanner"),
             new("admin-portal", "Admin Portal"),
         ]),
         new("darkweb", "Dark Web", "Leaked cards, customer, employee and third-party data.", CatalogStatus.Hidden,

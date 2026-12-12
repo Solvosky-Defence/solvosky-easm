@@ -1,36 +1,38 @@
-import { ArrowUpRight, Download } from 'lucide-react'
-import { Link } from 'react-router'
+import { Download } from 'lucide-react'
 import { ErrorState } from '../../components/feedback/States'
-import { Skeleton, SkeletonGroup } from '../../components/ui/Skeleton'
-import { Badge } from '../../components/ui/Badge'
 import { Button } from '../../components/ui/Button'
 import { Panel } from '../../components/ui/Panel'
-import { accentClasses, moduleAccent, moduleIcon } from '../../config/module-icons'
-import type { Accent } from '../../config/module-icons'
+import { ActivityTrend } from '../../features/dashboard/ActivityTrend'
+import { InsightsSection } from '../../features/dashboard/InsightsSection'
+import { ModulePostureCard } from '../../features/dashboard/ModulePostureCard'
+import { OverviewSkeleton } from '../../features/dashboard/OverviewSkeleton'
+import { useOverview } from '../../features/dashboard/overview-api'
+import { PostureGauge } from '../../features/dashboard/PostureGauge'
+import { timeAgo } from '../../features/dashboard/severity'
+import { SeverityOverview } from '../../features/dashboard/SeverityOverview'
 import { ThreatMap } from '../../features/dashboard/ThreatMap'
-import { useMe, useWorkspaceModules } from '../../features/workspace/api'
-import { cn } from '../../lib/cn'
+import { TopRisks } from '../../features/dashboard/TopRisks'
+import { useMe } from '../../features/workspace/api'
 import { PageHeader } from '../PageHeader'
 
-// Severity tiles of the Security Overview. Counts arrive with the findings API (Phase F);
-// until then the tiles show a dash – never sample numbers.
-const severityTiles: { label: string; accent: Accent; className: string }[] = [
-  { label: 'Critical', accent: 'critical', className: 'text-critical' },
-  { label: 'High', accent: 'high', className: 'text-high' },
-  { label: 'Medium', accent: 'amber', className: 'text-medium' },
-  { label: 'Low', accent: 'cyan', className: 'text-low' },
-]
-
+/**
+ * Workspace overview: the organisation's security rating, open findings by severity, 30-day activity, the most
+ * serious findings, where its servers are, and each module's state – all from its own scan results.
+ */
 export function DashboardPage() {
-  const { data: modules, isPending, error, refetch } = useWorkspaceModules()
+  const { data: overview, isPending, error, refetch } = useOverview()
   const { data: me } = useMe()
   const organization = me?.organization
+  const lastScan = overview?.lastScanAt
+    ? `last scan ${timeAgo(overview.lastScanAt)}`
+    : 'last scan: not yet run'
+  const scannedModules = overview?.modules.filter((m) => m.rating).length ?? 0
 
   return (
     <>
       <PageHeader
         title={organization ? `${organization.name} — Security Posture` : 'Security Posture'}
-        description={[organization?.rootDomain, 'last scan: not yet run']
+        description={[organization?.rootDomain, overview ? lastScan : null]
           .filter(Boolean)
           .join(' · ')}
         actions={
@@ -41,161 +43,58 @@ export function DashboardPage() {
         }
       />
 
-      <div className="grid gap-4 xl:grid-cols-[320px_minmax(0,1fr)]">
-        <Panel title="Security Posture" subtitle="Overall rating (0–100)">
-          <PostureGauge score={undefined} />
-        </Panel>
+      {error && <ErrorState error={error} onRetry={() => void refetch()} />}
+      {isPending && <OverviewSkeleton />}
 
-        <Panel title="Security Overview" subtitle="Open findings by severity">
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-            <div className="rounded-lg border border-border bg-surface-2 p-3 sm:col-span-2 lg:col-span-1">
-              <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
-                Rating
-              </p>
-              <p className="mt-1 font-display text-2xl font-bold text-muted-foreground">—</p>
-            </div>
-            {severityTiles.map((tile) => (
-              <div key={tile.label} className="rounded-lg border border-border bg-surface-2 p-3">
-                <p
-                  className={cn(
-                    'text-[10px] font-semibold uppercase tracking-[0.14em]',
-                    accentClasses[tile.accent].text,
-                  )}
-                >
-                  {tile.label}
-                </p>
-                <p className={cn('mt-1 font-mono text-2xl font-semibold', tile.className)}>—</p>
-              </div>
+      {overview && (
+        <>
+          <div className="grid gap-4 xl:grid-cols-[320px_minmax(0,1fr)]">
+            <Panel title="Security Posture" subtitle="Overall rating (0–100)">
+              <PostureGauge
+                rating={overview.rating}
+                openTotal={overview.open.total}
+                scannedModules={scannedModules}
+              />
+            </Panel>
+            <Panel title="Security Overview" subtitle="Open findings by severity">
+              <SeverityOverview overview={overview} />
+            </Panel>
+          </div>
+
+          <div className="mt-4 grid gap-4 xl:grid-cols-[minmax(0,1fr)_380px]">
+            <Panel
+              title="Open findings trend"
+              subtitle="Open findings by severity over the last 30 days"
+            >
+              <ActivityTrend trend={overview.trend} />
+            </Panel>
+            <Panel title="Top risks" subtitle="Most serious open findings">
+              <TopRisks risks={overview.topRisks} modules={overview.modules} />
+            </Panel>
+          </div>
+        </>
+      )}
+
+      {overview && overview.modules.length > 0 && (
+        <section aria-labelledby="modules-heading" className="mt-6">
+          <h2 id="modules-heading" className="mb-3 text-sm font-semibold">
+            Security modules
+          </h2>
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            {overview.modules.map((module) => (
+              <ModulePostureCard key={module.code} module={module} />
             ))}
           </div>
-          <p className="mt-3 text-xs text-muted-foreground">
-            Counts appear after the first scan of your verified identifiers.
-          </p>
-        </Panel>
-      </div>
+        </section>
+      )}
 
-      <div className="mt-4">
+      <div className="mt-6">
         <ThreatMap />
       </div>
 
-      <h2 className="mb-3 mt-6 text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
-        Security modules
-      </h2>
-      {isPending && (
-        <SkeletonGroup
-          label="Loading modules…"
-          className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3"
-        >
-          {[0, 1, 2, 3, 4, 5].map((i) => (
-            <div key={i} className="panel flex flex-col gap-3 p-4" aria-hidden="true">
-              <div className="flex items-center gap-3">
-                <Skeleton className="size-9 rounded-lg" />
-                <Skeleton className="h-4 w-32" />
-              </div>
-              <Skeleton className="h-3 w-full" />
-              <Skeleton className="h-3 w-3/4" />
-            </div>
-          ))}
-        </SkeletonGroup>
-      )}
-      {error && <ErrorState error={error} onRetry={() => void refetch()} />}
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-        {modules?.map((module) => {
-          const Icon = moduleIcon(module.iconKey)
-          const colors = accentClasses[moduleAccent(module.iconKey)]
-          const firstPage = module.subModules[0]
-          const to = firstPage
-            ? `/app/m/${module.routeKey}/${firstPage.routeKey}`
-            : `/app/m/${module.routeKey}`
-          return (
-            <Link
-              key={module.code}
-              to={to}
-              className="panel group flex flex-col gap-3 p-4 transition-colors hover:border-primary/50"
-            >
-              <div className="flex items-center gap-3">
-                <span
-                  className={cn(
-                    'grid size-9 shrink-0 place-items-center rounded-lg border border-border',
-                    colors.soft,
-                  )}
-                >
-                  <Icon className={cn('size-4', colors.text)} aria-hidden="true" />
-                </span>
-                <span className="min-w-0 flex-1 truncate font-display font-semibold">
-                  {module.name}
-                </span>
-                {module.status === 'ComingSoon' ? (
-                  <Badge>Soon</Badge>
-                ) : (
-                  <ArrowUpRight
-                    className="size-4 text-muted-foreground transition-colors group-hover:text-foreground"
-                    aria-hidden="true"
-                  />
-                )}
-              </div>
-              {module.description && (
-                <p className="line-clamp-2 text-[13px] text-muted-foreground">
-                  {module.description}
-                </p>
-              )}
-            </Link>
-          )
-        })}
+      <div className="mt-6">
+        <InsightsSection />
       </div>
     </>
-  )
-}
-
-/** Half-circle gauge. Without a score it shows the empty track and a clear "no data" label. */
-function PostureGauge({ score }: { score: number | undefined }) {
-  const radius = 80
-  const length = Math.PI * radius
-  const value = score === undefined ? 0 : Math.min(100, Math.max(0, score))
-  const color =
-    value >= 80
-      ? 'var(--emerald)'
-      : value >= 60
-        ? 'var(--amber)'
-        : value >= 40
-          ? 'var(--high)'
-          : 'var(--critical)'
-
-  return (
-    <div className="flex flex-col items-center">
-      <svg viewBox="0 0 200 116" className="w-full max-w-[240px]" role="img" aria-label="Score">
-        <title>
-          {score === undefined ? 'Security score: not available yet' : `Security score ${value}`}
-        </title>
-        <path
-          d="M20 100 A80 80 0 0 1 180 100"
-          fill="none"
-          stroke="var(--surface-2)"
-          strokeWidth="14"
-          strokeLinecap="round"
-        />
-        {score !== undefined && (
-          <path
-            d="M20 100 A80 80 0 0 1 180 100"
-            fill="none"
-            stroke={color}
-            strokeWidth="14"
-            strokeLinecap="round"
-            strokeDasharray={`${(value / 100) * length} ${length}`}
-          />
-        )}
-        <text
-          x="100"
-          y="92"
-          textAnchor="middle"
-          className="fill-foreground font-display text-[34px] font-bold"
-        >
-          {score === undefined ? '—' : value}
-        </text>
-      </svg>
-      <p className="text-xs text-muted-foreground">
-        {score === undefined ? 'Awaiting first scan' : 'Out of 100'}
-      </p>
-    </div>
   )
 }

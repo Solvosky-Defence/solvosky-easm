@@ -48,6 +48,20 @@ describe('moduleView', () => {
     expect(moduleViews['surfacewatch/open-ports']!.table.takedown).toBeFalsy()
   })
 
+  it('keeps the Admin Portal path look and gives Library Scanner its cards and charts', () => {
+    const portal = moduleView('vulnintel', 'admin-portal', [
+      { key: 'path', header: 'Path', kind: 'mono', isOptional: false, isSortable: true },
+    ])
+    expect(portal.table.columns.find((c) => c.key === 'path')!.kind).toBe('portalPath')
+
+    const libraries = moduleViews['vulnintel/library-scanner']!
+    expect(libraries.idPrefix).toBe('VI-LB')
+    expect(libraries.table.columns.map((c) => c.key)).toEqual(
+      expect.arrayContaining(['domain', 'library', 'version']),
+    )
+    expect(libraries.charts.map((c) => c.groupBy)).toEqual(['library', 'risk'])
+  })
+
   it('every layout has an actions column', () => {
     for (const [key, view] of Object.entries(moduleViews)) {
       expect(
