@@ -54,4 +54,14 @@ describe('CVE ID column', () => {
       'Recommendation',
     ])
   })
+
+  it('adds the Impact column only when the finding has one (Header Health)', () => {
+    expect(tableHeaders(false, false, true)).toEqual([
+      'Check',
+      'Result',
+      'What was found',
+      'Impact',
+      'Recommendation',
+    ])
+  })
 })

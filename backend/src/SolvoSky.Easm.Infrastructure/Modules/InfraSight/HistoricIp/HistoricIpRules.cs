@@ -42,7 +42,10 @@ internal sealed record IpTrackingAddress(
     string Tone,
     IReadOnlyList<string> Sources);
 
-/// <summary>Summary cards of the details dialog: the host's current address and what changed.</summary>
+/// <summary>
+/// Summary cards of the details dialog: the host's current address and what changed – including its earlier location
+/// and the day the location changed (location tracking), when it did.
+/// </summary>
 internal sealed record IpTrackingProfile(
     string CurrentIp,
     string? PreviousIp,
@@ -53,7 +56,9 @@ internal sealed record IpTrackingProfile(
     string? FirstSeen,
     string? LastChanged,
     int TotalIps,
-    string? Edge);
+    string? Edge,
+    string? PreviousLocation = null,
+    string? LocationChanged = null);
 
 /// <summary>A host name that pointed to an IP address identifier (passive DNS), dates yyyy-MM-dd.</summary>
 internal sealed record IpTrackingHostname(string Host, string? FirstSeen, string? LastSeen);
@@ -139,8 +144,11 @@ internal static partial class HistoricIpRules
         return CultureInfo.InvariantCulture.TextInfo.ToTitleCase(name.ToLowerInvariant());
     }
 
-    /// <summary>The host's single result: current address in the columns, every address in the history.</summary>
-    public static HostOutcome Evaluate(HostFacts facts, IReadOnlyDictionary<string, string> exposed, DateTimeOffset now)
+    /// <summary>
+    /// The host's single result: current address in the columns, every address in the history, and the earlier
+    /// location when it changed (<paramref name="earlier"/>: what the previous scan stored).
+    /// </summary>
+    public static HostOutcome Evaluate(HostFacts facts, IReadOnlyDictionary<string, string> exposed, DateTimeOffset now, LocationTrail? earlier = null)
     {
         ArgumentNullException.ThrowIfNull(facts);
         ArgumentNullException.ThrowIfNull(exposed);
@@ -161,6 +169,13 @@ internal static partial class HistoricIpRules
         var primary = current.FirstOrDefault();
         var place = primary is null ? null : facts.Places.GetValueOrDefault(primary.Ip);
         var lastPrevious = previous.FirstOrDefault();
+        var lastChanged = previous.Count == 0 ? null : primary?.FirstSeen is { } since ? Date(since) : lastPrevious?.LastSeen is { } left ? Date(left) : null;
+        var (previousLocation, locationChanged) = LocationTracking.Track(
+            place?.Location,
+            earlier,
+            lastPrevious is null ? null : facts.Places.GetValueOrDefault(lastPrevious.Ip)?.Location,
+            lastChanged,
+            DateOnly.FromDateTime(now.UtcDateTime));
 
         RuleResult rule;
         string summary;
@@ -198,6 +213,7 @@ internal static partial class HistoricIpRules
             ["provider"] = new(place?.Network ?? "Unknown network", Tone.Neutral),
             ["location"] = new(place?.Location ?? "Unknown", Tone.Neutral),
         };
+        AddPreviousLocation(columns, previousLocation);
 
         var countries = current.Select(a => CountryOf(facts.Places.GetValueOrDefault(a.Ip))).Distinct(StringComparer.Ordinal).ToList();
         var networks = current.Select(a => facts.Places.GetValueOrDefault(a.Ip)?.Network ?? "Unknown").Distinct(StringComparer.Ordinal).ToList();
@@ -241,9 +257,11 @@ internal static partial class HistoricIpRules
             place?.Network ?? "Unknown network",
             place?.Location ?? "Unknown",
             ordered.Select(a => a.FirstSeen).Where(d => d is not null).Min() is { } first ? Date(first) : null,
-            previous.Count == 0 ? null : primary?.FirstSeen is { } since ? Date(since) : lastPrevious?.LastSeen is { } left ? Date(left) : null,
+            lastChanged,
             ordered.Count,
-            edge);
+            edge,
+            previousLocation,
+            locationChanged);
 
         return new HostOutcome(rule, new IpTrackingEvidence(summary, null, columns, cards, facets, profile, history));
     }
@@ -277,7 +295,8 @@ internal static partial class HistoricIpRules
         IReadOnlyList<PassiveDnsRecord> hostnames,
         string? earlierNetwork,
         IReadOnlyList<string> sources,
-        DateTimeOffset now)
+        DateTimeOffset now,
+        LocationTrail? earlier = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(ip);
         ArgumentNullException.ThrowIfNull(hostnames);
@@ -313,6 +332,8 @@ internal static partial class HistoricIpRules
             ["provider"] = new(network ?? "Unknown network", Tone.Neutral),
             ["location"] = new(place?.Location ?? "Unknown", Tone.Neutral),
         };
+        var (previousLocation, locationChanged) = LocationTracking.Track(place?.Location, earlier, null, null, DateOnly.FromDateTime(now.UtcDateTime));
+        AddPreviousLocation(columns, previousLocation);
         var facets = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal)
         {
             ["host"] = [ip],
@@ -332,7 +353,7 @@ internal static partial class HistoricIpRules
         var row = new IpTrackingAddress(ip, VersionOf(ip), place?.Location ?? "Unknown", place?.Asn, network ?? "Unknown network",
             firstSeen is { } f ? Date(f) : null, Date(now), Current, Tone.Good, sources);
         var profile = new IpTrackingProfile(ip, null, VersionOf(ip), place?.Asn ?? "Unknown", network ?? "Unknown network",
-            place?.Location ?? "Unknown", firstSeen is { } first ? Date(first) : null, null, 1, null);
+            place?.Location ?? "Unknown", firstSeen is { } first ? Date(first) : null, null, 1, null, previousLocation, locationChanged);
         var hosts = names.Select(h => new IpTrackingHostname(h.Host, h.First is { } a ? Date(a) : null, h.Last is { } b ? Date(b) : null)).ToList();
 
         return new HostOutcome(rule, new IpTrackingEvidence(summary, null, columns, cards, facets, profile, [row], "address", hosts));
@@ -361,6 +382,15 @@ internal static partial class HistoricIpRules
 
         var to = current[0];
         return $"Hosting moved from {Describe(previous)} to {Describe(to)}";
+    }
+
+    /// <summary>Second line under the Location column: where the row was located before the last change.</summary>
+    private static void AddPreviousLocation(Dictionary<string, CellValue> columns, string? previousLocation)
+    {
+        if (previousLocation is not null)
+        {
+            columns["previousLocation"] = new($"Previously {OutboundSafety.CleanText(previousLocation, 80)}", Tone.Neutral);
+        }
     }
 
     internal static string VersionOf(string ip) =>

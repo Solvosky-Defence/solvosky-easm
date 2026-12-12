@@ -148,7 +148,8 @@ internal sealed partial class HistoricIpScanner(
                     ? await OriginChecksAsync(facts, settings, cancellationToken).ConfigureAwait(false)
                     : new Dictionary<string, string>(StringComparer.Ordinal);
 
-                var outcome = HistoricIpRules.Evaluate(facts, exposed, now);
+                var trail = LocationTracking.Read(earlier.FirstOrDefault(e => e.AssetId == host.Id && e.Key.Length == 0)?.Evidence);
+                var outcome = HistoricIpRules.Evaluate(facts, exposed, now, trail);
                 opened += await findings.UpsertAsync(ModuleCode, SubModuleCode, FindingType, host, key: null, host.Value, outcome.Rule, outcome.Evidence, cancellationToken).ConfigureAwait(false);
                 rows++;
 
@@ -190,7 +191,7 @@ internal sealed partial class HistoricIpScanner(
             .ConfigureAwait(false);
 
         string[] sources = hostnames is { Count: > 0 } ? ["verified IP identifier", "passive DNS (AlienVault OTX)"] : ["verified IP identifier"];
-        var outcome = HistoricIpRules.EvaluateAddress(ip, places.GetValueOrDefault(ip), hostnames ?? [], EarlierNetwork(earlier), sources, now);
+        var outcome = HistoricIpRules.EvaluateAddress(ip, places.GetValueOrDefault(ip), hostnames ?? [], EarlierNetwork(earlier), sources, now, LocationTracking.Read(earlier));
         var opened = await findings.UpsertAsync(ModuleCode, SubModuleCode, FindingType, asset, key: null, ip, outcome.Rule, outcome.Evidence, cancellationToken).ConfigureAwait(false);
         await InfraSightScope.RecordAsync(db, observations, asset, SubModuleCode, new { network = outcome.Evidence.Profile.Network, asn = outcome.Evidence.Profile.Asn }, cancellationToken).ConfigureAwait(false);
 

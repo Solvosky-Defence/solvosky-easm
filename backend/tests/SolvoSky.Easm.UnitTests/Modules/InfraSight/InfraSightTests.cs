@@ -269,4 +269,73 @@ public sealed class InfraSightTests
         EvidenceColumns.Facets(Evidence, TechStackColumns.Groups).Keys.ShouldBe(["category", "technology"], ignoreOrder: true);
         EvidenceColumns.Facets(Evidence, HistoricIpColumns.Groups).ShouldBeEmpty(); // another sub-module's groups are never read
     }
+
+    [Fact]
+    public void IpTracking_LocationTracking_KeepsThePreviousLocationUntilItChangesAgain()
+    {
+        var today = new DateOnly(2026, 12, 12);
+
+        // Same IP, located elsewhere than at the previous scan.
+        LocationTracking.Track("Mumbai, India", new LocationTrail("Frankfurt, Germany", null, null), null, null, today)
+            .ShouldBe(("Frankfurt, Germany", "2026-12-12"));
+
+        // No change since: the recorded change is carried forward.
+        LocationTracking.Track("Mumbai, India", new LocationTrail("Mumbai, India", "Frankfurt, Germany", "2026-12-01"), null, null, today)
+            .ShouldBe(("Frankfurt, Germany", "2026-12-01"));
+
+        // First scan: the address used before the current one was located elsewhere.
+        LocationTracking.Track("Mumbai, India", null, "Berlin, Germany", "2026-11-20", today).ShouldBe(("Berlin, Germany", "2026-11-20"));
+
+        // An unknown location (lookup failed) is never a change, and nothing changed means nothing to show.
+        LocationTracking.Track("Unknown", new LocationTrail("Frankfurt, Germany", null, null), null, null, today).ShouldBe(((string?)null, (string?)null));
+        LocationTracking.Track("Mumbai, India", new LocationTrail("Unknown", null, null), null, null, today).ShouldBe(((string?)null, (string?)null));
+        LocationTracking.Track("Mumbai, India", new LocationTrail("Mumbai, India", null, null), "Mumbai, India", "2026-11-20", today).ShouldBe(((string?)null, (string?)null));
+
+        // Moved back to the earlier location: no change shown.
+        LocationTracking.Track("Frankfurt, Germany", new LocationTrail("Frankfurt, Germany", "Frankfurt, Germany", "2026-12-01"), null, null, today).ShouldBe(((string?)null, (string?)null));
+    }
+
+    [Fact]
+    public void IpTracking_ReadsTheLocationTrailOfThePreviousScan()
+    {
+        var trail = LocationTracking.Read("""{"profile":{"location":"Mumbai, India","previousLocation":"Frankfurt, Germany","locationChanged":"2026-12-01"}}""");
+
+        trail.ShouldBe(new LocationTrail("Mumbai, India", "Frankfurt, Germany", "2026-12-01"));
+        LocationTracking.Read("""{"profile":{"location":"Mumbai, India","locationChanged":"<script>"}}""")!.ChangedOn.ShouldBeNull();
+        LocationTracking.Read("not json").ShouldBeNull();
+        LocationTracking.Read(null).ShouldBeNull();
+    }
+
+    [Fact]
+    public void IpTracking_SameIpLocatedElsewhere_ShowsThePreviousLocation()
+    {
+        var facts = new HostFacts(
+            "shop.example.com",
+            new HashSet<string>(StringComparer.Ordinal) { "4.4.4.4" },
+            [],
+            [new IpHistory("4.4.4.4", Now.AddDays(-40), Now, ["current DNS (both resolvers)"])],
+            new Dictionary<string, IpPlace>(StringComparer.Ordinal) { ["4.4.4.4"] = new("Mumbai, India", "IN", "Provider A", "AS64496") });
+
+        var outcome = HistoricIpRules.Evaluate(facts, new Dictionary<string, string>(StringComparer.Ordinal), Now, new LocationTrail("Frankfurt, Germany", null, null));
+
+        outcome.Rule.Severity.ShouldBe(FindingSeverity.Low); // a re-located address is a record, not a risk
+        outcome.Evidence.Profile.PreviousLocation.ShouldBe("Frankfurt, Germany");
+        outcome.Evidence.Profile.LocationChanged.ShouldNotBeNull();
+        outcome.Evidence.Columns["previousLocation"].Text.ShouldBe("Previously Frankfurt, Germany");
+
+        var unchanged = HistoricIpRules.Evaluate(facts, new Dictionary<string, string>(StringComparer.Ordinal), Now);
+        unchanged.Evidence.Profile.PreviousLocation.ShouldBeNull();
+        unchanged.Evidence.Columns.ContainsKey("previousLocation").ShouldBeFalse();
+    }
+
+    [Fact]
+    public void IpTracking_AddressIdentifier_TracksItsLocation()
+    {
+        var place = new IpPlace("Mumbai, India", "IN", "Provider A", "AS64496");
+
+        var outcome = HistoricIpRules.EvaluateAddress("203.0.114.10", place, [], "Provider A", ["verified IP identifier"], Now, new LocationTrail("Singapore, Singapore", null, null));
+
+        outcome.Evidence.Profile.PreviousLocation.ShouldBe("Singapore, Singapore");
+        outcome.Evidence.Columns["previousLocation"].Text.ShouldBe("Previously Singapore, Singapore");
+    }
 }

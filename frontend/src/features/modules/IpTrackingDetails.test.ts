@@ -40,6 +40,24 @@ describe('IP Tracking details', () => {
     expect(rows[1].network).toBe('Unknown network')
   })
 
+  it('reads the location tracking: previous location and the day it changed', () => {
+    const moved = {
+      profile: {
+        ...evidence.profile,
+        previousLocation: 'Frankfurt, Germany',
+        locationChanged: '2026-12-10',
+      },
+    }
+    expect(readProfile(moved)).toMatchObject({
+      previousLocation: 'Frankfurt, Germany',
+      locationChanged: '2026-12-10',
+    })
+    expect(readProfile(evidence)).toMatchObject({ previousLocation: null, locationChanged: null })
+    expect(
+      readProfile({ profile: { ...evidence.profile, previousLocation: 42 } })?.previousLocation,
+    ).toBeNull()
+  })
+
   it('has no profile before the first scan', () => {
     expect(readProfile({})).toBeNull()
     expect(readProfile({ profile: { currentIp: 7 } })).toBeNull()
