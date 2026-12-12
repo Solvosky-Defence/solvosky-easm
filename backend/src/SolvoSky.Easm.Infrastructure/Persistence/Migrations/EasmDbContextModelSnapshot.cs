@@ -5253,7 +5253,7 @@ namespace SolvoSky.Easm.Infrastructure.Persistence.Migrations
                             ModuleDefinitionId = new Guid("5dc5f7f3-b5aa-8d1a-bd64-7faae503363e"),
                             Name = "Library Scanner",
                             RouteKey = "library-scanner",
-                            Status = "ComingSoon",
+                            Status = "Active",
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
                         },
                         new

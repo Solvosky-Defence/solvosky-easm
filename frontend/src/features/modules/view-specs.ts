@@ -469,15 +469,29 @@ export const moduleViews: Record<string, ModuleViewSpec> = {
       ],
     },
   },
+  // Library Scanner: one row per JavaScript library version on a site with known holes, or a major version behind.
   'vulnintel/library-scanner': {
     idPrefix: 'VI-LB',
     kpis: [
-      total('Vulnerable libraries'),
-      critical('Critical'),
-      { label: 'High', accent: 'high', measure: { type: 'severity', values: ['high'] } },
-      distinct('Domains affected', 'domain'),
+      total('Risky libraries', 'Vulnerable or outdated library versions'),
+      where('Vulnerable', 'risk', 'Vulnerable', 'critical', 'With known security holes'),
+      criticalHigh('Critical & high', 'Update these first'),
+      distinct('Domains affected', 'domain', 'Sites with a risky library'),
     ],
-    charts: [],
+    charts: [
+      {
+        title: 'Libraries',
+        subtitle: 'Which libraries need an update',
+        kind: 'bar',
+        groupBy: 'library',
+      },
+      {
+        title: 'Risk',
+        subtitle: 'Known holes or a major version behind',
+        kind: 'donut',
+        groupBy: 'risk',
+      },
+    ],
     table: {
       title: 'Library Scanner',
       subtitle: 'Outdated or vulnerable front-end libraries on monitored domains',

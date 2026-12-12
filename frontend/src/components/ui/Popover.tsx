@@ -1,6 +1,29 @@
 import { useEffect, useRef, useState } from 'react'
-import type { ReactNode } from 'react'
+import type { ReactNode, RefObject } from 'react'
 import { cn } from '../../lib/cn'
+
+/** Closes an open popover on a click outside it or on Esc. */
+function useDismiss(
+  open: boolean,
+  setOpen: (open: boolean) => void,
+  ref: RefObject<HTMLDivElement | null>,
+) {
+  useEffect(() => {
+    if (!open) return undefined
+    const onClick = (e: MouseEvent) => {
+      if (!ref.current?.contains(e.target as Node)) setOpen(false)
+    }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpen(false)
+    }
+    document.addEventListener('mousedown', onClick)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('mousedown', onClick)
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [open, setOpen, ref])
+}
 
 /**
  * Small menu that opens under a round icon button (visible columns, filters) and closes on an outside
@@ -22,22 +45,7 @@ export function IconPopover({
 }) {
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
-
-  useEffect(() => {
-    if (!open) return undefined
-    const onClick = (e: MouseEvent) => {
-      if (!ref.current?.contains(e.target as Node)) setOpen(false)
-    }
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setOpen(false)
-    }
-    document.addEventListener('mousedown', onClick)
-    document.addEventListener('keydown', onKey)
-    return () => {
-      document.removeEventListener('mousedown', onClick)
-      document.removeEventListener('keydown', onKey)
-    }
-  }, [open])
+  useDismiss(open, setOpen, ref)
 
   return (
     <div ref={ref} className="relative">
@@ -62,6 +70,58 @@ export function IconPopover({
       )}
       {open && (
         <div className="panel-in absolute right-0 z-30 mt-2 w-60 rounded-xl border border-border bg-popover p-2 text-popover-foreground shadow-2xl">
+          {children}
+        </div>
+      )}
+    </div>
+  )
+}
+
+/**
+ * A rounded status chip (e.g. the scan line on the Scans page) that opens a wider explanation panel under it;
+ * closes on an outside click or Esc. `attention` adds a soft pulse ring so a problem is noticed.
+ */
+export function ChipPopover({
+  label,
+  trigger,
+  className,
+  attention,
+  children,
+}: {
+  /** Accessible name of the chip. */
+  label: string
+  trigger: ReactNode
+  /** Colours of the chip (border, background, text). */
+  className?: string
+  attention?: boolean
+  children: ReactNode
+}) {
+  const [open, setOpen] = useState(false)
+  const ref = useRef<HTMLDivElement>(null)
+  useDismiss(open, setOpen, ref)
+
+  return (
+    <div ref={ref} className="relative">
+      <button
+        type="button"
+        aria-label={label}
+        aria-expanded={open}
+        aria-haspopup="dialog"
+        onClick={() => setOpen((o) => !o)}
+        className={cn(
+          'inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 text-[12px] font-semibold shadow-xs transition duration-150 hover:-translate-y-px hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 active:translate-y-0',
+          attention && 'animate-pulse motion-reduce:animate-none',
+          className,
+        )}
+      >
+        {trigger}
+      </button>
+      {open && (
+        <div
+          role="dialog"
+          aria-label={label}
+          className="panel-in absolute right-0 z-30 mt-2 w-80 max-w-[calc(100vw-2rem)] rounded-xl border border-border bg-popover p-3 text-popover-foreground shadow-2xl"
+        >
           {children}
         </div>
       )}

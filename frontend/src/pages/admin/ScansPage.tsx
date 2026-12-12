@@ -2,6 +2,7 @@ import { Power, PowerOff } from 'lucide-react'
 import { useState } from 'react'
 import { useScanningStatus, useSetScanningEnabled } from '../../features/admin/api'
 import { apiMessage } from '../../features/admin/format'
+import { ScanQueueStatus } from '../../features/admin/ScanQueueStatus'
 import { ScansTable } from '../../features/admin/scans'
 import { ActionError } from '../../features/admin/tables'
 import { AdminHeading, ConfirmModal, RowButton, StatusBadge } from '../../features/admin/ui'
@@ -24,15 +25,10 @@ export function ScansPage() {
     <>
       <AdminHeading
         title="Scans"
-        description="Scan runs of every organization: queued, running and finished, with their steps. Scans run in the Worker, never inside a web request."
+        description="Scan runs of every organization: waiting, running and finished, with their steps."
         actions={
           <>
-            {status.data && (
-              <span className="text-xs text-muted-foreground">
-                {status.data.running} running · {status.data.queued} queued · limit{' '}
-                {status.data.dailyManualLimit} manual scans per module per day
-              </span>
-            )}
+            {status.data && <ScanQueueStatus status={status.data} />}
             <StatusBadge status={enabled ? 'Enabled' : 'Paused'} />
             {enabled ? (
               <RowButton

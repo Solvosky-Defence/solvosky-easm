@@ -443,7 +443,8 @@ internal sealed partial class SafeHttpProbe : IDisposable
                 || mediaType.StartsWith("text/", StringComparison.OrdinalIgnoreCase)
                 || mediaType.EndsWith("/xml", StringComparison.OrdinalIgnoreCase)
                 || mediaType.EndsWith("+xml", StringComparison.OrdinalIgnoreCase)
-                || mediaType.EndsWith("/json", StringComparison.OrdinalIgnoreCase);
+                || mediaType.EndsWith("/json", StringComparison.OrdinalIgnoreCase)
+                || mediaType.Contains("javascript", StringComparison.OrdinalIgnoreCase); // script files (Library Scanner)
             var (body, truncated) = text
                 ? await ReadPageAsync(response.Content, MaxBodyBytes, timeout.Token).ConfigureAwait(false)
                 : (string.Empty, false);

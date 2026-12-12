@@ -34,6 +34,19 @@ public interface IDashboardQueries
 {
     /// <summary>Map points of the current organisation (tenant filter), at most <paramref name="maxPoints"/>.</summary>
     Task<ThreatMapDto> ThreatMapAsync(int maxPoints, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Overview numbers of the current organisation (tenant filter): open findings per module and severity, last finished
+    /// scan per module, live assets, findings found and fixed since <paramref name="since"/>, and the most serious open findings.
+    /// </summary>
+    Task<OverviewData> OverviewDataAsync(DateTimeOffset since, int maxTopRisks, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Insights rows of the current organisation (tenant filter): certificates and domains expiring between
+    /// <paramref name="expiredAfter"/> and <paramref name="expiringBefore"/>, findings found or fixed since
+    /// <paramref name="changedSince"/>, and every open finding with its host.
+    /// </summary>
+    Task<InsightsData> InsightsDataAsync(DateTimeOffset expiringBefore, DateTimeOffset expiredAfter, DateTimeOffset changedSince, CancellationToken cancellationToken);
 }
 
 public sealed class GetThreatMapHandler(WorkspaceContext context, IDashboardQueries queries)

@@ -196,6 +196,10 @@ internal sealed class FindingQueries(EasmDbContext db) : IFindingQueries
                 groups[VulnerabilitiesColumns.AgeGroup] = Count(known.Select(k => VulnerabilitiesColumns.AgeBand(k, today)));
                 break;
 
+            case ScanModules.LibraryScanner:
+                await AddEvidenceGroupsAsync(groups, findings, LibraryScannerColumns.Groups, cancellationToken).ConfigureAwait(false);
+                break;
+
             case ScanModules.AdminPortal:
                 await AddEvidenceGroupsAsync(groups, findings, AdminPortalColumns.Groups, cancellationToken).ConfigureAwait(false);
                 break;

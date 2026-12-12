@@ -104,7 +104,7 @@ export function WorkspaceLayout() {
   }
 
   return (
-    <div className="flex h-screen gap-3 overflow-hidden bg-background p-3">
+    <div className="relative flex h-screen gap-3 overflow-hidden bg-background p-3">
       <SidebarShell tagline="Defender" footer="SolvoSky Defender EASM · authorised use only">
         <NavSection title="Overview">
           {overviewItems.map((item) => (
@@ -144,7 +144,7 @@ export function WorkspaceLayout() {
           context={me?.organization?.name ?? 'Organisation workspace'}
           status={organisationStatus(me)}
         />
-        <main className="min-w-0 flex-1 overflow-y-auto px-6 py-5">
+        <main className="relative min-w-0 flex-1 overflow-y-auto px-6 py-5">
           <Outlet />
         </main>
       </div>
