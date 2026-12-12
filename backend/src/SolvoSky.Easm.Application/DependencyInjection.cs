@@ -125,6 +125,8 @@ public static class DependencyInjection
         services.AddScoped<ListFindingEventsHandler>();
         services.AddScoped<GetFindingHistoryHandler>();
         services.AddScoped<GetThreatMapHandler>();
+        services.AddScoped<GetOverviewHandler>();
+        services.AddScoped<GetInsightsHandler>();
         services.AddScoped<ChangeFindingStatusHandler>();
         services.AddScoped<AddFindingCommentHandler>();
         services.AddScoped<ListRecentScansHandler>();

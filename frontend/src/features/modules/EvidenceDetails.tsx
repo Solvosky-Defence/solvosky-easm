@@ -1,6 +1,7 @@
 import { ClipboardList, ExternalLink } from 'lucide-react'
 import { Skeleton } from '../../components/ui/Skeleton'
 import { CheckPill } from './cells'
+import { CveList, cveIds } from './CveList'
 import { useFindingHistory } from './findings-api'
 import { evidenceLink } from './text'
 
@@ -12,6 +13,8 @@ interface MailCheck {
   lines: string[]
   records: string[]
   recommendation: string
+  /** CVE numbers the card is about (Library Scanner); empty elsewhere. */
+  cves: string[]
 }
 
 /** An address on many blacklists has one card per detection. */
@@ -37,6 +40,7 @@ export function readChecks(evidence: Record<string, unknown> | null | undefined)
       lines: strings(c.lines),
       records: strings(c.records),
       recommendation: text(c.recommendation),
+      cves: cveIds(c.cves),
     }))
     .filter((c) => c.name.length > 0)
 }
@@ -151,11 +155,29 @@ export function EvidenceDetails({
   )
 }
 
-const TABLE_HEADERS = ['Check', 'Result', 'What was found', 'Evidence', 'Recommendation'] as const
+type TableHeader = 'Check' | 'Result' | 'CVE ID' | 'What was found' | 'Evidence' | 'Recommendation'
+
+/** Column widths (%) of the evidence table, for the columns it shows. */
+const WIDTHS: Record<TableHeader, number> = {
+  Check: 15,
+  Result: 10,
+  'CVE ID': 13,
+  'What was found': 26,
+  Evidence: 18,
+  Recommendation: 18,
+}
+
+/** The columns shown: CVE ID only when a check names CVEs, Evidence only when a check has some. */
+export function tableHeaders(withCves: boolean, withEvidence: boolean): TableHeader[] {
+  return (
+    ['Check', 'Result', 'CVE ID', 'What was found', 'Evidence', 'Recommendation'] as TableHeader[]
+  ).filter((h) => (h !== 'CVE ID' || withCves) && (h !== 'Evidence' || withEvidence))
+}
 
 /**
  * The same evidence as a table: one row per check, columns as in the results table above it. The Evidence column is
- * left out when no check has any (a clean IP Reputation result).
+ * left out when no check has any (a clean IP Reputation result); the CVE ID column appears only when a check names
+ * CVEs (Library Scanner).
  */
 function EvidenceTable({
   checks,
@@ -167,7 +189,9 @@ function EvidenceTable({
   summary: string | null
 }) {
   const withEvidence = checks.some((check) => check.records.length > 0)
-  const headers = withEvidence ? TABLE_HEADERS : TABLE_HEADERS.filter((h) => h !== 'Evidence')
+  const withCves = checks.some((check) => check.cves.length > 0)
+  const headers = tableHeaders(withCves, withEvidence)
+  const shown = headers.reduce((sum, h) => sum + WIDTHS[h], 0)
   return (
     <section
       aria-label="Finding details"
@@ -190,11 +214,9 @@ function EvidenceTable({
       <div className="overflow-x-auto">
         <table className="w-full min-w-[860px] table-fixed text-left text-[12px]">
           <colgroup>
-            <col className="w-[16%]" />
-            <col className="w-[11%]" />
-            <col className="w-[27%]" />
-            {withEvidence && <col className="w-[20%]" />}
-            <col className={withEvidence ? 'w-[26%]' : 'w-[46%]'} />
+            {headers.map((h) => (
+              <col key={h} style={{ width: `${(WIDTHS[h] / shown) * 100}%` }} />
+            ))}
           </colgroup>
           <thead className="bg-surface-2">
             <tr className="border-b border-border text-[11px] uppercase tracking-wider text-muted-foreground">
@@ -214,6 +236,11 @@ function EvidenceTable({
                 <td className="px-4 py-3">
                   <CheckPill text={check.status} tone={check.tone} />
                 </td>
+                {withCves && (
+                  <td className="px-4 py-3">
+                    <CveList ids={check.cves} />
+                  </td>
+                )}
                 <td className="px-4 py-3 text-muted-foreground">
                   {check.lines.length > 0 ? (
                     <ul className="space-y-1 leading-snug">

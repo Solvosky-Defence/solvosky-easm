@@ -510,6 +510,7 @@ const EVIDENCE_VIEWS: Record<string, string> = {
   'surfacewatch/waflyzer': 'Scan evidence',
   'reputrac/ip-reputation': 'Reputation evidence',
   'reputrac/domain-reputation': 'Reputation evidence',
+  'vulnintel/library-scanner': 'Library evidence',
   'vulnintel/admin-portal': 'Portal evidence',
 }
 
