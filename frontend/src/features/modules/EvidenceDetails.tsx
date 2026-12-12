@@ -53,6 +53,7 @@ export function EvidenceDetails({
   findingId,
   source = 'DNS evidence',
   layout = 'cards',
+  impact,
 }: {
   findingId: string
   /** Shown after "Security findings", e.g. "DNS evidence" or "Scan evidence". */
@@ -62,6 +63,8 @@ export function EvidenceDetails({
    * found, the evidence and the recommendation side by side (SurfaceWatch).
    */
   layout?: 'cards' | 'table'
+  /** What the finding means for the site (Header Health), shown as its own column of the table layout. */
+  impact?: string
 }) {
   const { data, isLoading, error } = useFindingHistory(findingId)
 
@@ -90,7 +93,7 @@ export function EvidenceDetails({
   }
 
   if (layout === 'table') {
-    return <EvidenceTable checks={checks} source={source} summary={summary} />
+    return <EvidenceTable checks={checks} source={source} summary={summary} impact={impact} />
   }
 
   return (
@@ -155,7 +158,8 @@ export function EvidenceDetails({
   )
 }
 
-type TableHeader = 'Check' | 'Result' | 'CVE ID' | 'What was found' | 'Evidence' | 'Recommendation'
+type TableHeader =
+  'Check' | 'Result' | 'CVE ID' | 'What was found' | 'Impact' | 'Evidence' | 'Recommendation'
 
 /** Column widths (%) of the evidence table, for the columns it shows. */
 const WIDTHS: Record<TableHeader, number> = {
@@ -163,15 +167,36 @@ const WIDTHS: Record<TableHeader, number> = {
   Result: 10,
   'CVE ID': 13,
   'What was found': 26,
+  Impact: 22,
   Evidence: 18,
   Recommendation: 18,
 }
 
-/** The columns shown: CVE ID only when a check names CVEs, Evidence only when a check has some. */
-export function tableHeaders(withCves: boolean, withEvidence: boolean): TableHeader[] {
+/**
+ * The columns shown: CVE ID only when a check names CVEs, Impact only when the finding has one (Header Health),
+ * Evidence only when a check has some.
+ */
+export function tableHeaders(
+  withCves: boolean,
+  withEvidence: boolean,
+  withImpact = false,
+): TableHeader[] {
   return (
-    ['Check', 'Result', 'CVE ID', 'What was found', 'Evidence', 'Recommendation'] as TableHeader[]
-  ).filter((h) => (h !== 'CVE ID' || withCves) && (h !== 'Evidence' || withEvidence))
+    [
+      'Check',
+      'Result',
+      'CVE ID',
+      'What was found',
+      'Impact',
+      'Evidence',
+      'Recommendation',
+    ] as TableHeader[]
+  ).filter(
+    (h) =>
+      (h !== 'CVE ID' || withCves) &&
+      (h !== 'Evidence' || withEvidence) &&
+      (h !== 'Impact' || withImpact),
+  )
 }
 
 /**
@@ -183,14 +208,17 @@ function EvidenceTable({
   checks,
   source,
   summary,
+  impact,
 }: {
   checks: MailCheck[]
   source: string
   summary: string | null
+  impact?: string
 }) {
   const withEvidence = checks.some((check) => check.records.length > 0)
   const withCves = checks.some((check) => check.cves.length > 0)
-  const headers = tableHeaders(withCves, withEvidence)
+  const shownImpact = impact?.trim() ?? ''
+  const headers = tableHeaders(withCves, withEvidence, shownImpact.length > 0)
   const shown = headers.reduce((sum, h) => sum + WIDTHS[h], 0)
   return (
     <section
@@ -254,6 +282,9 @@ function EvidenceTable({
                     '—'
                   )}
                 </td>
+                {shownImpact && (
+                  <td className="px-4 py-3 leading-snug text-foreground">{shownImpact}</td>
+                )}
                 {withEvidence && (
                   <td className="px-4 py-3">
                     {check.records.length > 0 ? (

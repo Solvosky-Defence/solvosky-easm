@@ -178,7 +178,7 @@ internal static class CatalogSeed
         ],
         ["assetscope/whois-watchguard"] =
         [
-            AlertId, new("domain", "Domain", ColumnKind.Domain), new("registrar", "Registrar", ColumnKind.Text, Optional: true),
+            AlertId, new("domain", "Asset", ColumnKind.Domain), new("registrar", "Registrar", ColumnKind.Text, Optional: true),
             new("registeredAt", "Registered date", ColumnKind.Date, Optional: true),
             new("location", "Location", ColumnKind.Muted, Optional: true, Sortable: false),
             new("expiresAt", "Expiry date", ColumnKind.Expiry), new("privacy", "WHOIS privacy", ColumnKind.Privacy, Optional: true),
@@ -198,12 +198,12 @@ internal static class CatalogSeed
         ],
         ["surfacewatch/header-health"] =
         [
-            AlertId, new("domain", "Domain", ColumnKind.Domain), new("header", "Header key", ColumnKind.Mono, Sortable: false),
-            new("impact", "Impact", ColumnKind.LongText, Sortable: false), StatusCol, SeverityCol(), Detected("Detected at"), ActionsCol,
+            AlertId, new("domain", "Asset", ColumnKind.Domain), new("header", "Header key", ColumnKind.Mono, Sortable: false),
+            new("impact", "Impact", ColumnKind.LongText, Sortable: false, Hidden: true), StatusCol, SeverityCol(), Detected("Detected at"), ActionsCol,
         ],
         ["surfacewatch/certpulse"] =
         [
-            AlertId, new("domain", "Domain", ColumnKind.Domain), new("ssl", "SSL", ColumnKind.Ssl, Sortable: false),
+            AlertId, new("domain", "Asset", ColumnKind.Domain), new("ssl", "SSL", ColumnKind.Ssl, Sortable: false),
             new("issuer", "Issuer", ColumnKind.Text, Sortable: false), new("expiration", "Expiration", ColumnKind.Date, Sortable: false),
             new("daysLeft", "Days left", ColumnKind.Days, Sortable: false), StatusCol, ActionsCol,
         ],
@@ -215,7 +215,7 @@ internal static class CatalogSeed
         ],
         ["mailshield/email-spoofing"] =
         [
-            AlertId, new("domain", "Domain", ColumnKind.Domain),
+            AlertId, new("domain", "Asset", ColumnKind.Domain),
             new("spoofStatus", "Spoofing status", ColumnKind.Verdict, Sortable: false),
             new("spf", "SPF", ColumnKind.Check, Sortable: false), new("dmarc", "DMARC", ColumnKind.Check, Sortable: false),
             new("dkim", "DKIM", ColumnKind.Check, Sortable: false),
@@ -223,15 +223,15 @@ internal static class CatalogSeed
         ],
         ["mailshield/mail-security"] =
         [
-            AlertId, new("domain", "Domain", ColumnKind.Domain),
+            AlertId, new("domain", "Asset", ColumnKind.Domain),
             new("mx", "MX", ColumnKind.Check, Sortable: false), new("mtaSts", "MTA-STS", ColumnKind.Check, Sortable: false),
             new("tlsRpt", "TLS-RPT", ColumnKind.Check, Sortable: false), new("starttls", "STARTTLS", ColumnKind.Check, Sortable: false),
-            new("issue", "Issue", ColumnKind.Text, Optional: true, Sortable: false),
+            new("issue", "Issue", ColumnKind.Text, Optional: true, Sortable: false, Hidden: true),
             SeverityCol(), StatusCol, Detected(), ActionsCol,
         ],
         ["mailshield/bimi-records"] =
         [
-            AlertId, new("domain", "Domain", ColumnKind.Domain),
+            AlertId, new("domain", "Asset", ColumnKind.Domain),
             new("bimiVersion", "BIMI version", ColumnKind.Check, Sortable: false),
             new("logo", "Logo", ColumnKind.Mono, Optional: true, Sortable: false),
             new("certificate", "Certificate", ColumnKind.Mono, Optional: true, Sortable: false),
@@ -239,15 +239,15 @@ internal static class CatalogSeed
         ],
         ["infrasight/tech-stack"] =
         [
-            AlertId, new("domain", "Domain", ColumnKind.Domain),
+            AlertId, new("domain", "Asset", ColumnKind.Domain),
             new("technology", "Technologies", ColumnKind.Tags, Sortable: false),
             new("category", "Category", ColumnKind.Muted, Sortable: false),
-            new("versionState", "Version status", ColumnKind.Check, Optional: true, Sortable: false),
+            new("versionState", "Version status", ColumnKind.Check, Optional: true, Sortable: false, Hidden: true),
             SeverityCol(), StatusCol, Detected(), ActionsCol,
         ],
         ["infrasight/historic-ip"] =
         [
-            AlertId, new("domain", "Domain", ColumnKind.Domain),
+            AlertId, new("domain", "Asset", ColumnKind.Domain),
             new("ip", "IP address", ColumnKind.Mono, Sortable: false),
             new("ipVersion", "IP version", ColumnKind.Text, Sortable: false),
             new("asn", "ASN", ColumnKind.Mono, Sortable: false),
@@ -264,12 +264,12 @@ internal static class CatalogSeed
         ],
         ["vulnintel/library-scanner"] =
         [
-            AlertId, new("domain", "Domain name", ColumnKind.Domain), new("library", "Library", ColumnKind.Text),
+            AlertId, new("domain", "Asset", ColumnKind.Domain), new("library", "Library", ColumnKind.Text),
             new("version", "Version", ColumnKind.Mono), SeverityCol(), StatusCol, Detected("Detected at"), ActionsCol,
         ],
         ["vulnintel/admin-portal"] =
         [
-            AlertId, new("domain", "Domain name", ColumnKind.Domain), new("path", "Path", ColumnKind.Mono),
+            AlertId, new("domain", "Asset", ColumnKind.Domain), new("path", "Path", ColumnKind.Mono),
             SeverityCol(), StatusCol, Detected("Detected at"), ActionsCol,
         ],
         ["reputrac/ip-reputation"] =
@@ -279,7 +279,7 @@ internal static class CatalogSeed
         ],
         ["reputrac/domain-reputation"] =
         [
-            AlertId, new("domain", "Domain", ColumnKind.Domain), new("score", "Trust score", ColumnKind.Score),
+            AlertId, new("domain", "Asset", ColumnKind.Domain), new("score", "Trust score", ColumnKind.Score),
             StatusCol, new("blacklists", "Blacklists", ColumnKind.Blacklist), new("ssl", "SSL status", ColumnKind.Ssl), ActionsCol,
         ],
         ["brandguard/social-presence"] = Brand("Profile name", "Platform"),

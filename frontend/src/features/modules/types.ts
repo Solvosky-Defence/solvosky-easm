@@ -20,7 +20,8 @@ export type FindingStatus = (typeof FINDING_STATUSES)[number]
  * - check: result pill (Email Security), coloured by the row's `<key>Tone` (good / warn / bad / neutral)
  * - privacy: WHOIS privacy as an eye icon (hidden / public) with a tooltip
  * - verdict: overall verdict with a shield icon (Spoof-protected / Spoofable …), coloured the same way
- * - hostList: host names stacked one per line as small mono chips ("—" when none)
+ * - hostList: host names stacked one per line as small mono chips ("Unknown" when none was found)
+ * - liveState: subdomain state as a signal icon – green with a tick (Active / New), dark with a red badge (Inactive)
  * - portalPath: admin address in blue (a link to the real login page) with the portal's name as a violet chip
  */
 export const CELL_KINDS = [
@@ -49,6 +50,7 @@ export const CELL_KINDS = [
   'privacy',
   'hostList',
   'portalPath',
+  'liveState',
 ] as const
 
 export type CellKind = (typeof CELL_KINDS)[number]

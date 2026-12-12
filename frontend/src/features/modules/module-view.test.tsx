@@ -62,6 +62,51 @@ describe('moduleView', () => {
     expect(libraries.charts.map((c) => c.groupBy)).toEqual(['library', 'risk'])
   })
 
+  it('calls the host column "Asset" and keeps details out of the main tables', () => {
+    const header = (key: string, column: string) =>
+      moduleViews[key]!.table.columns.find((c) => c.key === column)?.header
+    for (const key of [
+      'assetscope/whois-watchguard',
+      'surfacewatch/header-health',
+      'surfacewatch/certpulse',
+      'mailshield/email-spoofing',
+      'mailshield/mail-security',
+      'mailshield/bimi-records',
+      'infrasight/tech-stack',
+      'infrasight/historic-ip',
+      'vulnintel/library-scanner',
+      'vulnintel/admin-portal',
+      'reputrac/domain-reputation',
+    ]) {
+      expect(header(key, 'domain'), key).toBe('Asset')
+    }
+    expect(header('brandguard/domain-impersonation', 'domain')).toBe('Domain') // a look-alike, not your asset
+
+    const keys = (key: string) => moduleViews[key]!.table.columns.map((c) => c.key)
+    expect(keys('mailshield/mail-security')).not.toContain('issue')
+    expect(keys('infrasight/tech-stack')).not.toContain('versionState')
+    expect(keys('surfacewatch/header-health')).not.toContain('impact')
+    const techDomain = moduleViews['infrasight/tech-stack']!.table.columns.find(
+      (c) => c.key === 'domain',
+    )!
+    expect(techDomain.subKey).toBeUndefined()
+  })
+
+  it('keeps the presentation looks over the API kinds', () => {
+    const ports = moduleView('surfacewatch', 'open-ports', [
+      { key: 'hosts', header: 'Domain', kind: 'tags', isOptional: false, isSortable: false },
+    ])
+    expect(ports.table.columns.find((c) => c.key === 'hosts')!.kind).toBe('hostList')
+    const subdomains = moduleView('assetscope', 'subdomain-mapper', [
+      { key: 'state', header: 'State', kind: 'muted', isOptional: true, isSortable: true },
+    ])
+    expect(subdomains.table.columns.find((c) => c.key === 'state')!.kind).toBe('liveState')
+    const location = moduleViews['infrasight/historic-ip']!.table.columns.find(
+      (c) => c.key === 'location',
+    )!
+    expect(location.subKey).toBe('previousLocation')
+  })
+
   it('every layout has an actions column', () => {
     for (const [key, view] of Object.entries(moduleViews)) {
       expect(
