@@ -121,10 +121,22 @@ public sealed class ScanningOptions
     /// </summary>
     public string? AbuseChAuthKey { get; set; }
 
-    /// <summary>RepuTrac IP Reputation: public addresses checked per identifier, 10–500 (AbuseIPDB free: 1,000 checks a day).</summary>
-    public int ReputationMaxAddresses { get; set; } = 100;
+    /// <summary>
+    /// RepuTrac IP Reputation: public addresses checked per identifier, 10–5000. The blocklists check every one;
+    /// AbuseIPDB (free: 1,000 checks a day) is asked while its daily quota lasts, the rest is noted as not checked.
+    /// </summary>
+    public int ReputationMaxAddresses { get; set; } = 2000;
 
-    internal int SafeReputationMaxAddresses => Math.Clamp(ReputationMaxAddresses, 10, 500);
+    internal int SafeReputationMaxAddresses => Math.Clamp(ReputationMaxAddresses, 10, 5000);
+
+    /// <summary>
+    /// Open Ports and IP Reputation: live hosts per verified domain whose addresses are checked, 10–5000. Every
+    /// address the Subdomain Mapper found is checked up to this safety limit; a domain with more is marked partial
+    /// ("address_limit") so it is never silently incomplete.
+    /// </summary>
+    public int AddressScanMaxHosts { get; set; } = 2000;
+
+    internal int SafeAddressScanMaxHosts => Math.Clamp(AddressScanMaxHosts, 10, 5000);
 
     /// <summary>
     /// VulnIntel: optional NIST NVD API key (free; secret store). Without it NVD allows 5 requests in 30 seconds instead

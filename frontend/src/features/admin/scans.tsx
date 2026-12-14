@@ -7,6 +7,7 @@ import type { ListParams, ScanListItem, ScanStatus, ScanTrigger } from './api'
 import { apiMessage, formatDateTime } from './format'
 import { SkeletonRows, SkeletonStatusRow } from '../../components/ui/Skeleton'
 import { ConfirmModal, Modal, RowButton, Stacked, StatusBadge } from './ui'
+import { useModuleOptions } from './use-module-options'
 import { useTableState } from './use-table-state'
 
 // Scan list, progress and steps (AssetScope plan, "CPanel"). Used on the Scans page and an organization's tab.
@@ -37,6 +38,7 @@ const REASONS: Record<string, string> = {
   abandoned: 'Stopped responding (Worker restarted)',
   domain_timeout: 'A domain hit the time limit; partial results saved',
   subdomain_limit_reached: 'Subdomain limit per domain reached',
+  address_limit: 'Address limit per domain reached (raise AddressScanMaxHosts to check more)',
   dns_unconfirmed: 'Many names could not be confirmed by DNS',
   registry_dns_disagree: 'Registry and DNS disagree; previous data kept',
 }
@@ -148,6 +150,7 @@ export function ScansTable({
   const table = useTableState(fixed)
   const { data, isLoading, error, refetch } = useScans(table.params)
   const { data: organizations } = useOrganizations({ pageSize: 100, sort: 'name' })
+  const { options: modules } = useModuleOptions()
   const cancel = useCancelScan()
   const [openId, setOpenId] = useState<string | null>(null)
   const [confirm, setConfirm] = useState<ScanListItem | null>(null)
@@ -250,6 +253,11 @@ export function ScansTable({
         filters={[
           { key: 'status', label: 'Status', options: STATUSES },
           { key: 'trigger', label: 'Trigger', options: TRIGGERS },
+          {
+            key: 'module',
+            label: 'Module',
+            options: modules.map((m) => ({ value: m.code, label: m.name })),
+          },
           ...(showOrg
             ? [
                 {

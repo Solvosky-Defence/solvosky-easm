@@ -43,6 +43,12 @@ internal sealed class FindingQueries(EasmDbContext db) : IFindingQueries
     private const int MaxEvidenceRows = 20_000;
     private const int MaxFacetValues = 500;
 
+    /// <summary>
+    /// Rows a search or column filter looks through (newest first). Search and filters match the values the table
+    /// shows, which are shaped in code (FindingColumns), so they run over the organisation's rows of one sub-module.
+    /// </summary>
+    private const int MaxMatchRows = 20_000;
+
     private static readonly Dictionary<string, Expression<Func<FindingSource, object?>>> Sort = new(StringComparer.OrdinalIgnoreCase)
     {
         ["id"] = s => s.Finding.Reference,
@@ -65,7 +71,7 @@ internal sealed class FindingQueries(EasmDbContext db) : IFindingQueries
     public async Task<PagedResult<FindingRawRow>> ListAsync(string moduleCode, string subModuleCode, FindingListQuery query, DateOnly today, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(query);
-        var source = Filtered(moduleCode, subModuleCode, query, today);
+        var source = await MatchingAsync(Filtered(moduleCode, subModuleCode, query, today), query, today, cancellationToken).ConfigureAwait(false);
         var sort = SortSpec.Parse(query.Sort, FindingListQuery.SortFields, "-severity,-detected");
         var page = query.ToPageRequest();
 
@@ -82,7 +88,8 @@ internal sealed class FindingQueries(EasmDbContext db) : IFindingQueries
     {
         ArgumentNullException.ThrowIfNull(query);
         var sort = SortSpec.Parse(query.Sort, FindingListQuery.SortFields, "-severity,-detected");
-        var rows = await Rows(Filtered(moduleCode, subModuleCode, query, today).ApplySort(sort, Sort).Take(Math.Clamp(max, 1, 50_000)))
+        var source = await MatchingAsync(Filtered(moduleCode, subModuleCode, query, today), query, today, cancellationToken).ConfigureAwait(false);
+        var rows = await Rows(source.ApplySort(sort, Sort).Take(Math.Clamp(max, 1, 50_000)))
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
         return await WithLocationsAsync(rows, cancellationToken).ConfigureAwait(false);
@@ -400,19 +407,39 @@ internal sealed class FindingQueries(EasmDbContext db) : IFindingQueries
             };
         }
 
-        if (!string.IsNullOrWhiteSpace(query.Search))
+        return source;
+    }
+
+    /// <summary>
+    /// Search and column filters on what the table shows: every column value (IPs, ports, services, technologies,
+    /// locations, check results …), the Alert ID, status and severity. The rows of the sub-module are shaped like the
+    /// table (FindingColumns) and matched in code; the matching IDs then go back to SQL for sorting and paging.
+    /// </summary>
+    private async Task<IQueryable<FindingSource>> MatchingAsync(IQueryable<FindingSource> source, FindingListQuery query, DateOnly today, CancellationToken cancellationToken)
+    {
+        var search = query.Search?.Trim();
+        var filters = FindingSearch.Parse(query.Filter);
+        if (string.IsNullOrEmpty(search) && filters.Count == 0)
         {
-            var pattern = Like.Contains(query.Search);
-            source = source.Where(s =>
-                EF.Functions.ILike(s.Asset.Value, pattern, Like.EscapeCharacter)
-                || EF.Functions.ILike(s.Finding.Reference, pattern, Like.EscapeCharacter)
-                || EF.Functions.ILike(s.Finding.Title, pattern, Like.EscapeCharacter)
-                || (s.Finding.Note != null && EF.Functions.ILike(s.Finding.Note, pattern, Like.EscapeCharacter))
-                || (s.Whois != null && s.Whois.Registrar != null && EF.Functions.ILike(s.Whois.Registrar, pattern, Like.EscapeCharacter))
-                || (s.Asset.TlsIssuer != null && EF.Functions.ILike(s.Asset.TlsIssuer, pattern, Like.EscapeCharacter)));
+            return source;
         }
 
-        return source;
+        var rows = await Rows(source.OrderByDescending(s => s.Finding.LastSeenAt).Take(MaxMatchRows)).ToListAsync(cancellationToken).ConfigureAwait(false);
+        rows = await WithLocationsAsync(rows, cancellationToken).ConfigureAwait(false);
+        var ids = rows
+            .Where(r => FindingSearch.Matches(r, FindingColumns.Data(r, today), search, filters))
+            .Select(r => r.FindingId)
+            .ToList();
+        return source.Where(s => ids.Contains(s.Finding.Id));
+    }
+
+    public async Task<IReadOnlyDictionary<string, IReadOnlyList<CountDto>>> FilterOptionsAsync(string moduleCode, string subModuleCode, IReadOnlyCollection<string> keys, DateOnly today, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(keys);
+        var source = Filtered(moduleCode, subModuleCode, new FindingListQuery(), today);
+        var rows = await Rows(source.OrderByDescending(s => s.Finding.LastSeenAt).Take(MaxMatchRows)).ToListAsync(cancellationToken).ConfigureAwait(false);
+        rows = await WithLocationsAsync(rows, cancellationToken).ConfigureAwait(false);
+        return FindingSearch.Options(rows.Select(r => FindingColumns.Data(r, today)), keys);
     }
 
     /// <summary>

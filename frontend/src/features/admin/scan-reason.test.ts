@@ -41,6 +41,9 @@ describe('scanReason', () => {
       'abuse.ch key not set: URLhaus not checked; Phishing list could not be downloaded (skipped this scan)',
     )
     expect(scanReason('urlhaus_unavailable')).toBe('URLhaus did not answer (skipped this scan)')
+    expect(scanReason('address_limit')).toBe(
+      'Address limit per domain reached (raise AddressScanMaxHosts to check more)',
+    )
   })
 
   it('explains library versions OSV.dev did not answer for', () => {

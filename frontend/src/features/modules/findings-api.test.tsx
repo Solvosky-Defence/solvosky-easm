@@ -167,7 +167,7 @@ describe('ModuleTable in server mode', () => {
     const onQueryChange = renderServer()
     expect(screen.getByText(/Page 1 of 4 · Total 37 entries/)).toBeTruthy()
     expect(onQueryChange).toHaveBeenLastCalledWith(
-      expect.objectContaining({ page: 1, pageSize: 10, search: '', sort: null }),
+      expect.objectContaining({ page: 1, pageSize: 10, search: '', sort: null, columns: {} }),
     )
 
     fireEvent.click(screen.getByRole('button', { name: 'Next page' }))

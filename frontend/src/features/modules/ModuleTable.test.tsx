@@ -119,6 +119,38 @@ describe('ModuleTable', () => {
     expect(screen.getByText('Page 1 of 3 · Total 23 entries')).toBeTruthy()
   })
 
+  it('filters by any repeating column value, with counts, and resets', () => {
+    renderTable()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Filter table' }))
+    const service = screen.getByRole('combobox', { name: 'Filter by service' })
+    expect(within(service).getByRole('option', { name: 'ssh (6)' })).toBeTruthy()
+    fireEvent.change(service, { target: { value: 'ssh' } })
+    expect(screen.getByText('Page 1 of 1 · Total 6 entries')).toBeTruthy()
+
+    fireEvent.change(screen.getByRole('combobox', { name: 'Filter by port' }), {
+      target: { value: '443' },
+    })
+    expect(screen.getByText('Page 1 of 1 · Total 0 entries')).toBeTruthy()
+    // Long text and secrets are searched, not offered as filters.
+    expect(screen.queryByRole('combobox', { name: 'Filter by impact' })).toBeNull()
+    expect(screen.queryByRole('combobox', { name: 'Filter by secret' })).toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Reset' }))
+    expect(screen.getByText('Page 1 of 3 · Total 23 entries')).toBeTruthy()
+  })
+
+  it('lets every column but the Alert ID and actions be hidden and shown again', () => {
+    renderTable()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Toggle columns' }))
+    expect(screen.queryByRole('checkbox', { name: 'Actions' })).toBeNull()
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Port' }))
+    expect(screen.queryByRole('columnheader', { name: /port/i })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Show all' }))
+    expect(screen.getByRole('columnheader', { name: /port/i })).toBeTruthy()
+  })
+
   it('searches across values and goes back to page 1', () => {
     renderTable()
 

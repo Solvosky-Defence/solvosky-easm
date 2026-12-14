@@ -95,10 +95,17 @@ internal sealed partial class IpReputationScanner(
             var watch = Stopwatch.StartNew();
             var candidates = await CandidatesAsync(run, target, dns, settings, cancellationToken).ConfigureAwait(false);
             var skippedEdge = candidates.Count(c => c.Value.Edge);
-            var toCheck = candidates
-                .Where(c => !c.Value.Edge && checkedThisRun.Add(c.Key))
-                .Take(settings.SafeReputationMaxAddresses)
-                .ToList();
+            var pending = candidates.Where(c => !c.Value.Edge && !checkedThisRun.Contains(c.Key)).ToList();
+            var toCheck = pending.Take(settings.SafeReputationMaxAddresses).ToList();
+            foreach (var (ip, _) in toCheck)
+            {
+                checkedThisRun.Add(ip);
+            }
+
+            if (pending.Count > toCheck.Count)
+            {
+                run.MarkPartial("address_limit");
+            }
 
             var ips = toCheck.Select(c => c.Key).ToList();
             var countries = await db.IpLocations.AsNoTracking()
@@ -217,8 +224,14 @@ internal sealed partial class IpReputationScanner(
             return map;
         }
 
-        var hosts = await HostScope.HostsAsync(db, run, target, webOnly: false, settings.SafeSurfaceWatchMaxHosts, clock.UtcNow, cancellationToken).ConfigureAwait(false);
-        foreach (var host in await HostScope.ResolveAsync(hosts, dns, cancellationToken).ConfigureAwait(false))
+        // Every live host the Subdomain Mapper found and every public address on it (up to the safety limit).
+        var hosts = await HostScope.HostsAsync(db, run, target, webOnly: false, settings.SafeAddressScanMaxHosts, clock.UtcNow, cancellationToken, allAddresses: true).ConfigureAwait(false);
+        if (hosts.Count >= settings.SafeAddressScanMaxHosts)
+        {
+            run.MarkPartial("address_limit");
+        }
+
+        foreach (var host in await HostScope.ResolveAsync(hosts, dns, cancellationToken, keepKnown: true).ConfigureAwait(false))
         {
             var behindEdge = host.CnameChain.Any(EdgeNetworks.IsEdgeCname);
             foreach (var address in host.Addresses.Where(IpRanges.IsPublic))
