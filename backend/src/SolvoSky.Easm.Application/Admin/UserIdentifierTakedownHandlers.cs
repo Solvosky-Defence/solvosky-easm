@@ -340,13 +340,28 @@ public sealed class ReviewIdentifierHandler(IAdminStore store, AdminContext cont
     }
 }
 
+/// <summary>
+/// Removes an identifier from the organisation's scope. <c>withResults</c> = false: only the identifier – it is no
+/// longer scanned, and everything already found stays in the tool. <c>withResults</c> = true: the identifier and every
+/// result found for it are deleted for good (assets, findings and their history). Both are audited.
+/// </summary>
 public sealed class RemoveIdentifierHandler(IAdminStore store, AdminContext context)
 {
-    public async Task HandleAsync(Guid id, CancellationToken cancellationToken)
+    public async Task HandleAsync(Guid id, bool withResults, CancellationToken cancellationToken)
     {
         var identifier = await store.FindIdentifierAsync(id, cancellationToken) ?? throw new NotFoundException("identifier");
+        if (withResults)
+        {
+            await store.RemoveWithResultsAsync(
+                identifier,
+                findings => context.Audit(identifier.OrganizationId, "identifier.removed-with-data",
+                    $"Identifier and its data removed: {identifier.Value} ({findings} finding{(findings == 1 ? string.Empty : "s")} deleted)", "identifier", identifier.Id),
+                cancellationToken);
+            return;
+        }
+
         store.Remove(identifier);
-        context.Audit(identifier.OrganizationId, "identifier.removed", $"Identifier removed: {identifier.Value}", "identifier", identifier.Id);
+        context.Audit(identifier.OrganizationId, "identifier.removed", $"Identifier removed (data kept): {identifier.Value}", "identifier", identifier.Id);
         await store.SaveChangesAsync(cancellationToken);
     }
 }
