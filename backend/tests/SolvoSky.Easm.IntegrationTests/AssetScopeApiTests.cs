@@ -536,6 +536,30 @@ public sealed class AssetScopeApiTests(PostgresApiFactory factory) : IClassFixtu
         (await factory.WithDbAsync(db => db.Findings.IgnoreQueryFilters().AnyAsync(f => f.Id == otherFinding))).ShouldBeTrue();
     }
 
+    /// <summary>CPanel "Delete organisation and all its data": every scan result of it goes, another organisation's stays.</summary>
+    [Fact]
+    public async Task DeleteOrganizationWithData_DeletesOnlyItsResults()
+    {
+        await using var app = NoMfa(factory);
+        using var superAdmin = Client(app, await SuperAdminTokenAsync(factory, app));
+        var tenant = await CreateOrganizationAsync(app, superAdmin, AssetScope);
+        var other = await CreateOrganizationAsync(app, superAdmin, AssetScope);
+        var seeded = await SeedAsync(tenant);
+        var kept = await SeedAsync(other);
+
+        (await superAdmin.DeleteAsync($"/api/v1/admin/organizations/{tenant.Id}?withResults=true")).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+
+        await factory.WithDbAsync(async db =>
+        {
+            (await db.Findings.IgnoreQueryFilters().AnyAsync(f => f.OrganizationId == tenant.Id)).ShouldBeFalse();
+            (await db.FindingEvents.IgnoreQueryFilters().AnyAsync(e => e.FindingId == seeded.SubdomainFindingId)).ShouldBeFalse();
+            (await db.Assets.IgnoreQueryFilters().AnyAsync(a => a.OrganizationId == tenant.Id)).ShouldBeFalse();
+            (await db.Findings.IgnoreQueryFilters().AnyAsync(f => f.Id == kept.SubdomainFindingId)).ShouldBeTrue();
+            (await db.AuditEntries.AnyAsync(a => a.OrganizationId == tenant.Id && a.Action == "organization.deleted-with-data")).ShouldBeTrue();
+            return true;
+        });
+    }
+
     [Fact]
     public async Task KillSwitch_StopsEveryScan()
     {

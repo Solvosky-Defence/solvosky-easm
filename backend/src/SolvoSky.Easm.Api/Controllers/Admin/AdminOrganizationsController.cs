@@ -48,11 +48,11 @@ public sealed class AdminOrganizationsController(IAdminQueries queries, AdminCon
     }
 
     [HttpDelete("{id:guid}")]
-    [EndpointSummary("Delete (hide) an organisation and disable its users; history is kept")]
+    [EndpointSummary("Delete (hide) an organisation and disable its users; withResults=true also deletes all its scan results")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
-    public async Task<IActionResult> Delete(Guid id, [FromServices] DeleteOrganizationHandler handler, CancellationToken cancellationToken)
+    public async Task<IActionResult> Delete(Guid id, [FromServices] DeleteOrganizationHandler handler, CancellationToken cancellationToken, [FromQuery] bool withResults = false)
     {
-        await handler.HandleAsync(id, cancellationToken);
+        await handler.HandleAsync(id, withResults, cancellationToken);
         return NoContent();
     }
 
