@@ -5730,6 +5730,10 @@ namespace SolvoSky.Easm.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("mfa_enabled_at");
 
+                    b.Property<DateTimeOffset?>("MfaResetAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("mfa_reset_at");
+
                     b.Property<string>("MfaSecretProtected")
                         .HasMaxLength(1024)
                         .HasColumnType("character varying(1024)")
@@ -5747,6 +5751,10 @@ namespace SolvoSky.Easm.Infrastructure.Persistence.Migrations
                         .HasMaxLength(256)
                         .HasColumnType("character varying(256)")
                         .HasColumnName("password_hash");
+
+                    b.Property<DateTimeOffset?>("PasswordResetAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("password_reset_at");
 
                     b.Property<string>("Reference")
                         .HasMaxLength(20)

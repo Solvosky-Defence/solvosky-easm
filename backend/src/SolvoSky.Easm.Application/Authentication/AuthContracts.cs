@@ -85,6 +85,12 @@ public enum StepPurpose
 
     /// <summary>Lost authenticator: password accepted, waiting for the one-time code sent by e-mail.</summary>
     MfaRecovery,
+
+    /// <summary>
+    /// Lost authenticator: the e-mailed code was correct; only this step may set up the new authenticator (a plain
+    /// password sign-in never can).
+    /// </summary>
+    MfaReEnrol,
 }
 
 public sealed record StepToken(StepPurpose Purpose, Guid UserId, LoginSurface Surface, string SecurityStamp);

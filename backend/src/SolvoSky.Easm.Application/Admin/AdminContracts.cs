@@ -42,6 +42,16 @@ public interface IAdminStore
 
     Task<OrganizationUsage> GetUsageAsync(Guid organizationId, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Serialises seat changes of one organisation (invite, reactivate, role change): its row stays locked until the
+    /// returned scope is committed or disposed, so two requests at the same moment cannot both take the last seat
+    /// (security audit 2026-12-14, X-2c7c4f6a25). Read the usage after this call.
+    /// </summary>
+    Task<ISeatChangeScope> BeginSeatChangeAsync(Guid organizationId, CancellationToken cancellationToken);
+
+    /// <summary>Accounts created in the organisation since <paramref name="since"/>, suspended ones included.</summary>
+    Task<int> CountUsersCreatedSinceAsync(Guid organizationId, DateTimeOffset since, CancellationToken cancellationToken);
+
     Task<User?> FindUserAsync(Guid id, CancellationToken cancellationToken);
 
     Task<bool> EmailExistsAsync(string normalisedEmail, Guid? exceptUserId, CancellationToken cancellationToken);
@@ -362,4 +372,10 @@ public sealed class ActivityListQueryValidator : PagedQueryValidator<ActivityLis
     {
         RuleFor(x => x.To).GreaterThanOrEqualTo(x => x.From).When(x => x.From is not null && x.To is not null);
     }
+}
+
+/// <summary>An open seat change (see <see cref="IAdminStore.BeginSeatChangeAsync"/>). Disposing without commit rolls back.</summary>
+public interface ISeatChangeScope : IAsyncDisposable
+{
+    Task CommitAsync(CancellationToken cancellationToken);
 }

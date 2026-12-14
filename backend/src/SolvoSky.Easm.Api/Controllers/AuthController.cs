@@ -167,6 +167,7 @@ public sealed class AuthController(IOptions<CorsSettings> cors) : ApiControllerB
     /// <summary>New access token from the refresh cookie (rotated). Requires the CSRF header.</summary>
     [HttpPost("refresh")]
     [AllowAnonymous]
+    [SessionRateLimit]
     [EndpointSummary("Refresh the session (cookie + X-CSRF-Token)")]
     [ProducesResponseType<SessionResponse>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Refresh([FromServices] RefreshSessionHandler handler, CancellationToken cancellationToken)
@@ -192,6 +193,7 @@ public sealed class AuthController(IOptions<CorsSettings> cors) : ApiControllerB
     /// <summary>Signs out: revokes the session of the refresh cookie and the access token, clears cookies.</summary>
     [HttpPost("logout")]
     [AllowAnonymous]
+    [SessionRateLimit]
     [EndpointSummary("Sign out")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> Logout(
@@ -211,6 +213,7 @@ public sealed class AuthController(IOptions<CorsSettings> cors) : ApiControllerB
 
     /// <summary>The signed-in session (used by the SPA after a reload).</summary>
     [HttpGet("session")]
+    [SessionRateLimit]
     // No [AllowAnonymous]: the default policy requires a valid access token with an active session.
     [EndpointSummary("Current session")]
     [ProducesResponseType<CurrentSessionResponse>(StatusCodes.Status200OK)]

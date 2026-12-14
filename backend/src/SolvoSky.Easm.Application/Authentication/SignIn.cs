@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
+using SolvoSky.Easm.Application.Common.Exceptions;
 using SolvoSky.Easm.Application.Common.Time;
 using SolvoSky.Easm.Application.Identity;
 using SolvoSky.Easm.Domain.Identity;
@@ -81,6 +82,32 @@ public sealed partial class SignInService(
     public Task<(User User, LoginSurface Surface)> ReadStepAsync(string? token, StepPurpose purpose, CancellationToken cancellationToken) =>
         ReadStepAsync(token, [purpose], cancellationToken);
 
+    /// <summary>
+    /// Lost authenticator: after the e-mailed code, the only step that may set up the new authenticator. The client
+    /// sees the usual "set up your authenticator" step.
+    /// </summary>
+    public SignInStepResult IssueNewAuthenticatorStep(User user, LoginSurface surface)
+    {
+        var lifetime = _options.ActivationLifetime;
+        var token = stepTokens.Protect(new StepToken(StepPurpose.MfaReEnrol, user.Id, surface, user.SecurityStamp), lifetime);
+        return new SignInStepResult(SignInNextStep.EnrolMfa, token, Now.Add(lifetime));
+    }
+
+    /// <summary>
+    /// Reads a step that may set up an authenticator: the activation step, or – after "Lost your authenticator?" –
+    /// only the step issued after the e-mailed code. A password-only step never replaces a reset authenticator.
+    /// </summary>
+    public async Task<(User User, LoginSurface Surface)> ReadEnrolmentStepAsync(string? token, CancellationToken cancellationToken)
+    {
+        var (user, surface, purpose) = await ReadStepCoreAsync(token, [StepPurpose.Activation, StepPurpose.MfaReEnrol], cancellationToken);
+        if (user.AwaitsNewAuthenticator != (purpose == StepPurpose.MfaReEnrol))
+        {
+            throw AuthenticationFailedException.StepExpired();
+        }
+
+        return (user, surface);
+    }
+
     /// <summary>Lost authenticator: a step token for entering the e-mailed code (same lifetime as an e-mailed code).</summary>
     public SignInStepResult IssueRecoveryStep(User user, LoginSurface surface)
     {
@@ -91,6 +118,15 @@ public sealed partial class SignInService(
 
     /// <summary>As <see cref="ReadStepAsync(string?, StepPurpose, CancellationToken)"/>, accepting any of the purposes.</summary>
     public async Task<(User User, LoginSurface Surface)> ReadStepAsync(string? token, IReadOnlyCollection<StepPurpose> purposes, CancellationToken cancellationToken)
+    {
+        var (user, surface, _) = await ReadStepCoreAsync(token, purposes, cancellationToken);
+        return (user, surface);
+    }
+
+    private async Task<(User User, LoginSurface Surface, StepPurpose Purpose)> ReadStepCoreAsync(
+        string? token,
+        IReadOnlyCollection<StepPurpose> purposes,
+        CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(purposes);
         var step = stepTokens.Unprotect(token);
@@ -113,7 +149,7 @@ public sealed partial class SignInService(
             throw new AuthenticationFailedException();
         }
 
-        return (user, step.Surface);
+        return (user, step.Surface, step.Purpose);
     }
 
     /// <summary>Starts a session and issues access + refresh tokens (SEC-AUTH-06/07).</summary>
@@ -165,6 +201,7 @@ public sealed partial class PasswordSignInHandler(
     IAuthStore store,
     IPasswordHasher hasher,
     ITurnstileVerifier turnstile,
+    IClientSignInThrottle throttle,
     ILogger<PasswordSignInHandler> logger)
 {
     public const string CaptchaAction = "login";
@@ -199,10 +236,12 @@ public sealed partial class PasswordSignInHandler(
         }
 
         var now = signIn.Now;
+        var clientIp = command.Client.IpAddress;
         var surfaceMatches = user.IsSuperAdmin == (command.Surface == LoginSurface.CPanel);
         var allowed = surfaceMatches
             && user.Status != UserStatus.Disabled
             && !user.IsSignInBlocked(now)
+            && !await throttle.IsBlockedAsync(user.Id, clientIp, now, cancellationToken)
             && await store.IsOrganizationActiveAsync(user.OrganizationId, cancellationToken);
 
         // Which secret does this account accept right now?
@@ -216,17 +255,18 @@ public sealed partial class PasswordSignInHandler(
 
         if (!allowed || !passwordOk)
         {
-            // Wrong surface / disabled / blocked accounts are not counted again; wrong secrets are.
+            // Wrong surface / disabled / blocked accounts are not counted again; wrong secrets are – per account and
+            // address, so a stranger cannot lock the owner out (the owner's own address stays free).
             if (allowed)
             {
-                user.RegisterFailedSignIn(now);
-                await store.SaveChangesAsync(cancellationToken);
+                await throttle.RegisterFailureAsync(user.Id, clientIp, now, cancellationToken);
             }
 
             LogFailed(logger, user.Id, allowed ? "wrong_secret" : "not_allowed");
             throw new AuthenticationFailedException();
         }
 
+        await throttle.ResetAsync(user.Id, clientIp, cancellationToken);
         var requireMfa = signIn.Options.RequireMfa;
         SignInOutcome result;
         switch (user.Status)
@@ -251,9 +291,14 @@ public sealed partial class PasswordSignInHandler(
                     user.UpgradePasswordHash(hasher.Hash(password));
                 }
 
+                // An authenticator reset by e-mail and not replaced yet: the password alone must not set up a new one,
+                // so this sign-in continues at the code step, where "Lost your authenticator?" proves the e-mail again.
                 result = !requireMfa
                     ? SignInOutcome.SignedIn(signIn.StartSession(user, command.Surface, command.Client))
-                    : SignInOutcome.Continue(signIn.IssueStep(user, user.HasMfa ? SignInNextStep.Mfa : SignInNextStep.EnrolMfa, command.Surface));
+                    : SignInOutcome.Continue(signIn.IssueStep(
+                        user,
+                        user.HasMfa || user.AwaitsNewAuthenticator ? SignInNextStep.Mfa : SignInNextStep.EnrolMfa,
+                        command.Surface));
                 break;
         }
 
@@ -279,6 +324,14 @@ public sealed partial class MfaSignInHandler(
         ArgumentNullException.ThrowIfNull(command);
 
         var (user, surface) = await signIn.ReadStepAsync(command.StepToken, StepPurpose.MfaChallenge, cancellationToken);
+        if (user.AwaitsNewAuthenticator)
+        {
+            throw new BusinessRuleException(
+                "new_authenticator_pending",
+                "Set up your new authenticator",
+                "Your authenticator was reset. Choose \"Lost your authenticator?\" to get a code by email, then set up the new one.");
+        }
+
         if (user.Status != UserStatus.Active || !user.HasMfa)
         {
             throw AuthenticationFailedException.StepExpired();

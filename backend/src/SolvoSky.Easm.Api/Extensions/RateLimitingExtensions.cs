@@ -13,7 +13,8 @@ namespace SolvoSky.Easm.Api.Extensions;
 
 /// <summary>
 /// API rate limiting (docs/foundation/09, SRS NFR-SEC-04). Limits come from configuration section
-/// <c>RateLimiting</c>. Health endpoints are exempt. Rejections return 429 Problem Details with Retry-After.
+/// <c>RateLimiting</c>. The liveness check is exempt; the readiness check (database and Redis) has its own small
+/// per-IP window. Rejections return 429 Problem Details with Retry-After.
 /// Counters are in memory per API instance; move to Redis when the API is scaled out (ADR).
 /// </summary>
 internal static class RateLimitingExtensions
@@ -31,11 +32,15 @@ internal static class RateLimitingExtensions
     {
         options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
 
-        // Safety net for every request, partitioned by client IP.
+        // Safety net for every request, partitioned by client IP. Health checks have their own limits (below).
         options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(http =>
             http.IsHealthCheck()
                 ? RateLimitPartition.GetNoLimiter("health")
                 : RateLimitPartition.GetFixedWindowLimiter($"global:{http.GetClientIp()}", _ => FixedWindow(settings.Global)));
+
+        // Readiness opens a database connection and a Redis round trip: never unlimited (security audit X-f20bbed451).
+        options.AddPolicy(RateLimitPolicies.Health, http =>
+            RateLimitPartition.GetFixedWindowLimiter($"health:{http.GetClientIp()}", _ => FixedWindow(settings.Health)));
 
         options.AddPolicy(RateLimitPolicies.Auth, http =>
             RateLimitPartition.GetFixedWindowLimiter($"auth:{http.GetClientIp()}", _ => FixedWindow(settings.Auth)));
@@ -45,6 +50,11 @@ internal static class RateLimitingExtensions
         options.AddPolicy(RateLimitPolicies.Api, http =>
         {
             var metadata = http.GetEndpoint()?.Metadata;
+            if (metadata?.GetMetadata<SessionRateLimitAttribute>() is not null)
+            {
+                return RateLimitPartition.GetTokenBucketLimiter($"api:{http.GetRateLimitIdentity()}", _ => TokenBucket(settings.Api));
+            }
+
             if (metadata?.GetMetadata<AuthRateLimitAttribute>() is not null)
             {
                 return RateLimitPartition.GetFixedWindowLimiter($"auth:{http.GetClientIp()}", _ => FixedWindow(settings.Auth));

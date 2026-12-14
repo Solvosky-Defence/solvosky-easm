@@ -60,7 +60,7 @@ public sealed class BeginMfaEnrolmentHandler(
 {
     public async Task<MfaEnrolment> HandleAsync(string? stepToken, CancellationToken cancellationToken)
     {
-        var (user, _) = await signIn.ReadStepAsync(stepToken, StepPurpose.Activation, cancellationToken);
+        var (user, _) = await signIn.ReadEnrolmentStepAsync(stepToken, cancellationToken);
         if (!user.CanEnrolMfa)
         {
             throw AuthenticationFailedException.StepExpired();
@@ -94,7 +94,7 @@ public sealed partial class ConfirmMfaEnrolmentHandler(
     {
         ArgumentNullException.ThrowIfNull(command);
 
-        var (user, surface) = await signIn.ReadStepAsync(command.StepToken, StepPurpose.Activation, cancellationToken);
+        var (user, surface) = await signIn.ReadEnrolmentStepAsync(command.StepToken, cancellationToken);
         if (!user.CanEnrolMfa || user.MfaSecretProtected is null)
         {
             throw AuthenticationFailedException.StepExpired();
