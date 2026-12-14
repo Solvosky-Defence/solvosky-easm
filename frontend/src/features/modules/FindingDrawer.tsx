@@ -90,7 +90,11 @@ export function FindingDrawer({
                       field={c.key}
                       header={c.header}
                       value={row[c.key]}
-                      subText={c.subKey ? asText(row[c.subKey]) : undefined}
+                      subText={
+                        c.subKey && asText(row[c.subKey]) !== '—'
+                          ? asText(row[c.subKey])
+                          : undefined
+                      }
                       row={row}
                       readOnly={readOnly}
                       actions={{

@@ -1,3 +1,4 @@
+import { Ban, MailPlus, Pencil, Trash2, UserCheck } from 'lucide-react'
 import { useState } from 'react'
 import type { ReactNode } from 'react'
 import { AdminTable } from './AdminTable'
@@ -17,7 +18,7 @@ import {
 import type { Activity, AdminUser, Identifier, Invitation, ListParams } from './api'
 import { apiMessage, formatDateTime, invitationLine } from './format'
 import { InvitationDialog, ReviewIdentifierDialog, UserForm } from './forms'
-import { ConfirmModal, RowButton, Stacked, StatusBadge } from './ui'
+import { ConfirmModal, IconButton, RowButton, Stacked, StatusBadge } from './ui'
 import { useOrganizationFilter } from './org-filter'
 import { RemoveIdentifierDialog } from './RemoveIdentifierDialog'
 import { useTableState } from './use-table-state'
@@ -106,23 +107,40 @@ export function UsersTable({
       hideable: false,
       render: (u) => (
         <div className="flex flex-wrap gap-1.5">
-          <RowButton onClick={() => setEditing(u)}>Edit</RowButton>
+          <IconButton aria-label={`Edit ${u.name}`} title="Edit" onClick={() => setEditing(u)}>
+            <Pencil className="size-3.5" aria-hidden="true" />
+          </IconButton>
           {u.status === 'Disabled' ? (
-            <RowButton onClick={() => suspend.mutate({ id: u.id, suspend: false }, { onError })}>
-              Activate
-            </RowButton>
+            <IconButton
+              aria-label={`Activate ${u.name}`}
+              title="Activate"
+              className="hover:border-emerald/40 hover:bg-emerald/10 hover:text-emerald"
+              onClick={() => suspend.mutate({ id: u.id, suspend: false }, { onError })}
+            >
+              <UserCheck className="size-3.5" aria-hidden="true" />
+            </IconButton>
           ) : (
-            <RowButton tone="danger" onClick={() => setSuspending(u)}>
-              Suspend
-            </RowButton>
+            <IconButton
+              aria-label={`Suspend ${u.name}`}
+              title="Suspend"
+              className="hover:border-critical/40 hover:bg-critical/10 hover:text-critical"
+              onClick={() => setSuspending(u)}
+            >
+              <Ban className="size-3.5" aria-hidden="true" />
+            </IconButton>
           )}
-          <RowButton
+          <IconButton
+            aria-label={`Resend credentials to ${u.name}`}
+            title={
+              u.status === 'PendingInvitation' || u.status === 'SetupPending'
+                ? 'Resend credentials'
+                : 'Credentials already used – the account is set up'
+            }
             disabled={u.status !== 'PendingInvitation' && u.status !== 'SetupPending'}
-            title={u.status === 'Active' ? 'Already activated' : undefined}
             onClick={() => resend.mutate(u.id, { onSuccess: setInvitation, onError })}
           >
-            Credential resend
-          </RowButton>
+            <MailPlus className="size-3.5" aria-hidden="true" />
+          </IconButton>
         </div>
       ),
     },
@@ -268,9 +286,14 @@ export function IdentifiersTable({
               Reject
             </RowButton>
           )}
-          <RowButton tone="danger" onClick={() => setRemoving(i)}>
-            Remove
-          </RowButton>
+          <IconButton
+            aria-label={`Remove ${i.value}`}
+            title="Remove"
+            className="hover:border-critical/40 hover:text-critical"
+            onClick={() => setRemoving(i)}
+          >
+            <Trash2 className="size-3.5" aria-hidden="true" />
+          </IconButton>
         </div>
       ),
     },
