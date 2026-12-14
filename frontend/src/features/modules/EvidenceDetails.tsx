@@ -5,7 +5,7 @@ import { CveList, cveIds } from './CveList'
 import { useFindingHistory } from './findings-api'
 import { evidenceLink } from './text'
 
-/** One evidence card as stored by the scanners (Email Security, InfraSight). */
+/** One evidence card as stored by the scanners (Mail Defense, Tech Fingerprint). */
 interface MailCheck {
   name: string
   status: string
@@ -46,7 +46,7 @@ export function readChecks(evidence: Record<string, unknown> | null | undefined)
 }
 
 /**
- * Expanded row of the evidence-based tables (Email Security, InfraSight): one card per check or technology with
+ * Expanded row of the evidence-based tables (Mail Defense, Tech Fingerprint): one card per check or technology with
  * the result, what was found, the current record / evidence and the recommendation – from the finding's last scan.
  */
 export function EvidenceDetails({
@@ -59,8 +59,8 @@ export function EvidenceDetails({
   /** Shown after "Security findings", e.g. "DNS evidence" or "Scan evidence". */
   source?: string
   /**
-   * cards: one card per check (Email Security, InfraSight). table: one table row per check with the result, what was
-   * found, the evidence and the recommendation side by side (SurfaceWatch).
+   * cards: one card per check (Mail Defense, Tech Fingerprint). table: one table row per check with the result, what was
+   * found, the evidence and the recommendation side by side (Surface Intelligence).
    */
   layout?: 'cards' | 'table'
   /** What the finding means for the site (Header Health), shown as its own column of the table layout. */

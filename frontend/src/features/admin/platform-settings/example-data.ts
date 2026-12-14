@@ -83,49 +83,45 @@ const module = (
 }
 
 export const exampleModules: ModuleSettings[] = [
-  module('brandguard', 'BrandGuard', 'ComingSoon', [
-    ['social-presence', 'Social Presence'],
-    ['rogue-app-detection', 'Rogue App Detection'],
+  module('brandguard', 'Brand Defense', 'ComingSoon', [
+    ['social-presence', 'Social Surveillance'],
+    ['rogue-app-detection', 'Rogue Apps'],
     ['domain-impersonation', 'Domain Impersonation'],
-    ['fake-website-detection', 'Fake Website Detection'],
+    ['fake-website-detection', 'Web Impersonation'],
     ['code-exposure', 'Code Exposure'],
-    ['brand-visibility', 'Brand Visibility'],
-    ['brandmention-radar', 'BrandMention Radar'],
+    ['brandmention-radar', 'Brand Mentions'],
   ]),
-  module('assetscope', 'AssetScope', 'Active', [
-    ['subdomain-mapper', 'Subdomain Mapper'],
-    ['whois-watchguard', 'WHOIS WatchGuard'],
+  module('assetscope', 'Asset Radar', 'Active', [
+    ['subdomain-mapper', 'Subdomain Discovery'],
+    ['whois-watchguard', 'WHOIS Discovery'],
+    ['historic-ip', 'IP History'],
+    ['tech-stack', 'Tech Fingerprint'],
   ]),
-  module('mailshield', 'Email Security', 'Active', [
+  module('mailshield', 'Mail Defense', 'Active', [
     ['email-spoofing', 'Email Spoofing'],
     ['mail-security', 'Mail Security'],
     ['bimi-records', 'BIMI Records'],
   ]),
-  module('infrasight', 'InfraSight', 'Active', [
-    ['tech-stack', 'Tech Stack'],
-    ['historic-ip', 'IP Tracking'],
+  module('surfacewatch', 'Surface Intelligence', 'Active', [
+    ['open-ports', 'Port Exposure'],
+    ['subdomain-takeover', 'Dead Domain'],
+    ['header-health', 'Security Headers'],
+    ['certpulse', 'SSL Certificates'],
+    ['waflyzer', 'WAF Status'],
+    ['admin-portal', 'Admin Exposure'],
   ]),
-  module('surfacewatch', 'SurfaceWatch', 'Active', [
-    ['open-ports', 'Open Ports'],
-    ['subdomain-takeover', 'Subdomain Takeover'],
-    ['header-health', 'Header Health'],
-    ['certpulse', 'CertPulse'],
-    ['waflyzer', 'WAFlyzer'],
-  ]),
-  module('reputrac', 'RepuTrac', 'Active', [
+  module('reputrac', 'Threat Reputation', 'Active', [
     ['ip-reputation', 'IP Reputation'],
     ['domain-reputation', 'Domain Reputation'],
   ]),
-  module('vulnintel', 'VulnIntel', 'ComingSoon', [
+  module('vulnintel', 'Vulnerability Radar', 'Active', [
     ['vulnerabilities', 'Vulnerabilities'],
-    ['library-scanner', 'Library Scanner'],
-    ['admin-portal', 'Admin Portal'],
+    ['library-scanner', 'Vulnerable Libraries'],
   ]),
-  module('darkweb', 'Dark Web', 'Hidden', [
-    ['card-leak', 'Card Leak'],
-    ['customer-leaks', 'Customer Leaks'],
+  module('darkweb', 'Dark Web & Leaks', 'ComingSoon', [
+    ['customer-leaks', 'Credential Leaks'],
+    ['card-leak', 'Card Leaks'],
     ['employee-leaks', 'Employee Leaks'],
-    ['third-party-leaks', 'Third-Party Leaks'],
   ]),
   module('threatintel', 'Threat Intelligence', 'Hidden', [['threat-feed', 'Threat Feed']]),
   module('supplychain', 'Supply Chain', 'Hidden', []),
@@ -184,13 +180,13 @@ export const exampleProviders: Provider[] = [
   {
     code: 'abuseipdb',
     name: 'AbuseIPDB',
-    usedFor: 'RepuTrac, IP Reputation: abuse score of an address',
+    usedFor: 'Threat Reputation, IP Reputation: abuse score of an address',
   },
-  { code: 'spamhaus', name: 'Spamhaus', usedFor: 'RepuTrac: IP and domain blocklists' },
+  { code: 'spamhaus', name: 'Spamhaus', usedFor: 'Threat Reputation: IP and domain blocklists' },
   {
     code: 'abusech',
     name: 'abuse.ch',
-    usedFor: 'RepuTrac, Domain Reputation: malware links (URLhaus)',
+    usedFor: 'Threat Reputation, Domain Reputation: malware links (URLhaus)',
   },
   {
     code: 'brevo',

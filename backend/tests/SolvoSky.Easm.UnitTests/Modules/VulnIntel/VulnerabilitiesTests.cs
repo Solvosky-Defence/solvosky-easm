@@ -243,8 +243,8 @@ public sealed class VulnerabilitiesTests
     [Fact]
     public void Vulnerabilities_IsTheVulnIntelSubModule()
     {
-        ScanModules.SubModulesOf(ScanModules.VulnIntel).ShouldBe([ScanModules.Vulnerabilities, ScanModules.LibraryScanner, ScanModules.AdminPortal]);
-        ScanModules.ReferencePrefix(ScanModules.Vulnerabilities).ShouldBe("VI-CV");
+        ScanModules.SubModulesOf(ScanModules.VulnIntel).ShouldBe([ScanModules.Vulnerabilities, ScanModules.LibraryScanner]);
+        ScanModules.ReferencePrefix(ScanModules.Vulnerabilities).ShouldBe("VR-VU");
         ScanModules.IdentifierTypes[ScanModules.VulnIntel].ShouldContain(ScanModules.IpAddressType);
 
         var today = new DateOnly(2026, 12, 10);

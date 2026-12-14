@@ -395,7 +395,7 @@ export function TakedownsPage() {
   return (
     <>
       <AdminHeading
-        eyebrow="BrandGuard · Takedown operations"
+        eyebrow="Brand Defense · Takedown operations"
         title="Takedown requests"
         description="Track reported targets, review evidence and update case status."
         actions={

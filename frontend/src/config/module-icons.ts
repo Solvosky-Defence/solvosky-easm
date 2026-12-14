@@ -66,7 +66,7 @@ export function moduleIcon(iconKey: string): LucideIcon {
 
 /** Icon of each sub-module (by sub-module code), shown next to its name in the menu. */
 const subModuleIcons: Record<string, LucideIcon> = {
-  // BrandGuard
+  // Brand Defense
   'social-presence': Users,
   'rogue-app-detection': Smartphone,
   'domain-impersonation': Copy,
@@ -74,27 +74,27 @@ const subModuleIcons: Record<string, LucideIcon> = {
   'code-exposure': CodeXml,
   'brand-visibility': Eye,
   'brandmention-radar': AtSign,
-  // AssetScope
+  // Asset Radar
   'subdomain-mapper': Network,
   'whois-watchguard': FileSearch,
   'ip-discovery': MapPin,
-  // Email Security
+  // Mail Defense
   'email-spoofing': MailX,
   'mail-security': LockKeyhole,
   'bimi-records': Image,
-  // InfraSight
+  // Asset Radar (formerly InfraSight)
   'tech-stack': Layers,
   'historic-ip': History,
-  // SurfaceWatch
+  // Surface Intelligence
   'open-ports': Plug,
   'subdomain-takeover': Unlink,
   'header-health': HeartPulse,
   certpulse: FileBadge,
   waflyzer: BrickWall,
-  // RepuTrac
+  // Threat Reputation
   'ip-reputation': Router,
   'domain-reputation': Globe,
-  // VulnIntel
+  // Vulnerability Radar (Admin Exposure is in Surface Intelligence)
   vulnerabilities: TriangleAlert,
   'library-scanner': Package,
   'admin-portal': KeyRound,

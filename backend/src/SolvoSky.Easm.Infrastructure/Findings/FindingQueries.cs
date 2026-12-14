@@ -539,7 +539,9 @@ internal sealed class FindingQueries(EasmDbContext db) : IFindingQueries
             RootDomain = s.Asset.RootDomain,
             TlsIssuer = s.Asset.TlsIssuer,
             // Modules whose table columns come from the scan evidence (JSON on the finding).
-            Evidence = s.Finding.ModuleCode == ScanModules.MailShield || s.Finding.ModuleCode == ScanModules.InfraSight || s.Finding.ModuleCode == ScanModules.SurfaceWatch
+            // Tech Stack and Historic IP (Asset Radar, formerly InfraSight) read the evidence; Subdomain Mapper and WHOIS do not.
+            Evidence = s.Finding.ModuleCode == ScanModules.MailShield || s.Finding.SubModuleCode == ScanModules.TechStack
+                || s.Finding.SubModuleCode == ScanModules.HistoricIp || s.Finding.ModuleCode == ScanModules.SurfaceWatch
                 || s.Finding.ModuleCode == ScanModules.RepuTrac || s.Finding.ModuleCode == ScanModules.VulnIntel
                 ? s.Finding.Evidence
                 : null,

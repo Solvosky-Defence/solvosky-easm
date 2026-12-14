@@ -58,14 +58,14 @@ const semanticColors: Record<string, string> = {
   Disabled: 'var(--high)',
   D: 'var(--high)',
   F: 'var(--critical)',
-  // InfraSight
+  // Asset Radar: Tech Fingerprint and IP History
   'End-of-life': 'var(--critical)',
   Supported: 'var(--emerald)',
   Current: 'var(--emerald)',
   Previous: 'var(--muted-foreground)',
   Exposed: 'var(--critical)',
   'Recently moved': 'var(--high)',
-  // SurfaceWatch
+  // Surface Intelligence
   Protected: 'var(--emerald)',
   Warning: 'var(--amber)',
   'Not detected / Invalid': 'var(--critical)',

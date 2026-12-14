@@ -31,6 +31,23 @@ public sealed class FindingHistoryTests
     }
 
     [Fact]
+    public void Fingerprint_OfMovedSubModules_KeepsTheFormerModule_SoRescansMatchExistingFindings()
+    {
+        var asset = Host();
+
+        // Tech Stack and Historic IP moved from InfraSight to Asset Radar, Admin Portal from VulnIntel to Surface Intelligence.
+        FindingWriter.Fingerprint("assetscope", "tech-stack", "technology", asset, "nginx")
+            .ShouldBe(FindingWriter.Fingerprint("infrasight", "tech-stack", "technology", asset, "nginx"));
+        FindingWriter.Fingerprint("assetscope", "historic-ip", "ip", asset)
+            .ShouldBe(FindingWriter.Fingerprint("infrasight", "historic-ip", "ip", asset));
+        FindingWriter.Fingerprint("surfacewatch", "admin-portal", "portal", asset, "/admin")
+            .ShouldBe(FindingWriter.Fingerprint("vulnintel", "admin-portal", "portal", asset, "/admin"));
+
+        var original = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes("infrasight|historic-ip|ip|Subdomain|www.example.com")));
+        FindingWriter.Fingerprint("assetscope", "historic-ip", "ip", asset).ShouldBe(original);
+    }
+
+    [Fact]
     public void Fingerprint_WithKeys_SeparatesFindingsOnOneAsset()
     {
         var asset = Host();

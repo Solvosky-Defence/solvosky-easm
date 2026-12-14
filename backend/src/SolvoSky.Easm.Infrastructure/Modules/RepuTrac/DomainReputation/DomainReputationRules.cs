@@ -370,14 +370,14 @@ internal static class DomainReputationRules
     }
 
     private static EvidenceCard SslCard(string? state, int penalty) => state is null
-        ? new EvidenceCard("SSL certificate (CertPulse)", "Not scanned", Tone.Neutral, ["No CertPulse result for this domain yet."], [], "Run SurfaceWatch to include the certificate in the trust score.")
+        ? new EvidenceCard("SSL certificate (SSL Certificates)", "Not scanned", Tone.Neutral, ["No SSL Certificates result for this domain yet."], [], "Run Surface Intelligence to include the certificate in the trust score.")
         : new EvidenceCard(
-            "SSL certificate (CertPulse)",
+            "SSL certificate (SSL Certificates)",
             state,
             state == "Valid" ? Tone.Good : state == "Expiring" ? Tone.Warn : Tone.Bad,
-            [$"Certificate state from the last CertPulse scan: {state}", Cost(penalty)],
+            [$"Certificate state from the last SSL Certificates scan: {state}", Cost(penalty)],
             [],
-            state == "Valid" ? "No action needed." : "Renew or replace the certificate (see SurfaceWatch › CertPulse).");
+            state == "Valid" ? "No action needed." : "Renew or replace the certificate (see Surface Intelligence › SSL Certificates).");
 
     private static EvidenceCard AgeCard(DateTimeOffset? registered, int? ageDays, int penalty) => registered is not { } date
         ? new EvidenceCard("Domain age (WHOIS)", "Unknown", Tone.Neutral, ["The registry did not publish a registration date."], [], "No action needed.")
@@ -390,14 +390,14 @@ internal static class DomainReputationRules
             ageDays < 180 ? "New domains are trusted less by mail and web filters; this improves on its own with time." : "No action needed.");
 
     private static EvidenceCard MailCard(string? status, int penalty) => status is null or "Unverified"
-        ? new EvidenceCard("Email spoofing (Email Security)", "Not scanned", Tone.Neutral, ["No Email Spoofing result for this domain yet."], [], "Run Email Security to include spoofing protection in the trust score.")
+        ? new EvidenceCard("Email spoofing (Mail Defense)", "Not scanned", Tone.Neutral, ["No Email Spoofing result for this domain yet."], [], "Run Mail Defense to include spoofing protection in the trust score.")
         : new EvidenceCard(
-            "Email spoofing (Email Security)",
+            "Email spoofing (Mail Defense)",
             status,
             status == "Spoof-protected" ? Tone.Good : status == "Partial protection" ? Tone.Warn : Tone.Bad,
-            [$"Spoofing status from the last Email Security scan: {status}", Cost(penalty)],
+            [$"Spoofing status from the last Mail Defense scan: {status}", Cost(penalty)],
             [],
-            status == "Spoof-protected" ? "No action needed." : "Enforce DMARC (quarantine or reject) and an SPF fail policy (see Email Security › Email Spoofing).");
+            status == "Spoof-protected" ? "No action needed." : "Enforce DMARC (quarantine or reject) and an SPF fail policy (see Mail Defense › Email Spoofing).");
 
     private static string Cost(int penalty) => penalty == 0 ? "No effect on the trust score" : $"Trust score −{Number(penalty)}";
 

@@ -314,7 +314,7 @@ public sealed class IpReputationTests
     public void IpReputation_IsTheRepuTracSubModule()
     {
         ScanModules.SubModulesOf(ScanModules.RepuTrac).ShouldBe([ScanModules.IpReputation, ScanModules.DomainReputation]);
-        ScanModules.ReferencePrefix(ScanModules.IpReputation).ShouldBe("RT-IP");
+        ScanModules.ReferencePrefix(ScanModules.IpReputation).ShouldBe("TR-IP");
         ScanModules.IdentifierTypes[ScanModules.RepuTrac].ShouldContain(ScanModules.IpAddressType);
     }
 
