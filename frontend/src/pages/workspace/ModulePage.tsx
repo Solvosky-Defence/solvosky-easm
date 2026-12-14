@@ -28,6 +28,8 @@ import {
   useAddFindingComment,
   useChangeFindingStatus,
   useFindingEvents,
+  columnFilters,
+  useFilterOptions,
   useFindingSummary,
   useFindings,
 } from '../../features/modules/findings-api'
@@ -40,6 +42,7 @@ import type {
 import { MODULE_PAGE_SIZE, ModuleTable } from '../../features/modules/ModuleTable'
 import type { ModuleTableQuery } from '../../features/modules/ModuleTable'
 import { CommentsDialog, RevealDialog, TextDialog } from '../../features/modules/RowDialogs'
+import { filterableColumns } from '../../features/modules/table-filters'
 import type {
   ChartSpec,
   ColumnSpec,
@@ -164,6 +167,7 @@ function ModuleView({
     search: '',
     status: '',
     severity: '',
+    columns: {},
     sort: null,
     page: 1,
     pageSize: MODULE_PAGE_SIZE,
@@ -184,11 +188,17 @@ function ModuleView({
         : undefined,
       status: tableQuery.status ? toApiStatus(tableQuery.status as FindingStatus) : undefined,
       severity: tableQuery.severity ? toApiSeverity(tableQuery.severity as Severity) : undefined,
+      filter: columnFilters(tableQuery.columns),
     }),
     [tableQuery, search],
   )
   const findings = useFindings(moduleCode, subCode ?? '', params, live)
   const summary = useFindingSummary(moduleCode, subCode ?? '', live)
+  const filterKeys = useMemo(
+    () => filterableColumns(spec.table.columns).map((c) => c.key),
+    [spec.table.columns],
+  )
+  const filterOptions = useFilterOptions(moduleCode, subCode ?? '', filterKeys, live)
   const changeStatus = useChangeFindingStatus()
   const addComment = useAddFindingComment()
   const rows: ResultRow[] = useMemo(
@@ -392,6 +402,7 @@ function ModuleView({
               total: findings.data?.totalCount ?? 0,
               onQueryChange: setTableQuery,
               sortableKeys: sortableKeysFor(viewKey),
+              filterOptions: filterOptions.data,
             }}
           />
         </div>

@@ -36,6 +36,9 @@ public sealed class FindingListQuery : PagedQuery
 
     /// <summary>WHOIS WatchGuard: renewal window.</summary>
     public ExpiryBand? ExpiryBand { get; init; }
+
+    /// <summary>Column filters as "key:value" (e.g. "service:SSH"); rows must show that value in that column.</summary>
+    public string[]? Filter { get; init; }
 }
 
 public sealed class FindingListQueryValidator : PagedQueryValidator<FindingListQuery>
@@ -46,6 +49,29 @@ public sealed class FindingListQueryValidator : PagedQueryValidator<FindingListQ
         RuleFor(x => x.Severity).IsInEnum();
         RuleFor(x => x.State).IsInEnum();
         RuleFor(x => x.ExpiryBand).IsInEnum();
+        RuleFor(x => x.Filter)
+            .Must(f => f is null || f.Length <= FindingSearch.MaxFilters)
+            .WithMessage($"At most {FindingSearch.MaxFilters} column filters.");
+        RuleForEach(x => x.Filter)
+            .Must(f => FindingSearch.TryParse(f, out _))
+            .WithMessage("A column filter is \"column:value\" with a known column name and up to 200 characters of text.");
+    }
+}
+
+/// <summary>Columns whose values the filter dropdowns of a module table list.</summary>
+public sealed class FilterOptionsQuery
+{
+    public string[]? Keys { get; init; }
+}
+
+public sealed class FilterOptionsQueryValidator : AbstractValidator<FilterOptionsQuery>
+{
+    public FilterOptionsQueryValidator()
+    {
+        RuleFor(x => x.Keys)
+            .Must(k => k is null || k.Length <= FindingSearch.MaxOptionKeys)
+            .WithMessage($"At most {FindingSearch.MaxOptionKeys} columns.");
+        RuleForEach(x => x.Keys).Must(FindingSearch.IsKey).WithMessage("Unknown column.");
     }
 }
 
@@ -242,6 +268,9 @@ public interface IFindingQueries
     Task<IReadOnlyList<FindingRawRow>> ExportAsync(string moduleCode, string subModuleCode, FindingListQuery query, DateOnly today, int max, CancellationToken cancellationToken);
 
     Task<FindingSummaryDto> SummaryAsync(string moduleCode, string subModuleCode, DateOnly today, CancellationToken cancellationToken);
+
+    /// <summary>Values shown in each of the <paramref name="keys"/> columns, with how many rows show them (filter dropdowns).</summary>
+    Task<IReadOnlyDictionary<string, IReadOnlyList<CountDto>>> FilterOptionsAsync(string moduleCode, string subModuleCode, IReadOnlyCollection<string> keys, DateOnly today, CancellationToken cancellationToken);
 
     Task<FindingDetailSource?> GetAsync(Guid findingId, DateOnly today, CancellationToken cancellationToken);
 

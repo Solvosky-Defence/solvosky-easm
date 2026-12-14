@@ -171,6 +171,8 @@ export interface FindingParams {
   sort?: string
   status?: ApiFindingStatus
   severity?: ApiSeverity
+  /** Column filters as "key:value" (sent as repeated filter=… parameters). */
+  filter?: string[]
 }
 
 // ── Mapping between the API and the module table ───────────────────────────────────────────────
@@ -274,6 +276,8 @@ export const findingKeys = {
   list: (module: string, sub: string, params: FindingParams) =>
     [...findingKeys.all, 'list', module, sub, params] as const,
   summary: (module: string, sub: string) => [...findingKeys.all, 'summary', module, sub] as const,
+  filterOptions: (module: string, sub: string, keys: readonly string[]) =>
+    [...findingKeys.all, 'filter-options', module, sub, keys] as const,
   detail: (id: string) => [...findingKeys.all, 'detail', id] as const,
   events: (id: string) => [...findingKeys.all, 'events', id] as const,
   history: (id: string) => [...findingKeys.all, 'history', id] as const,
@@ -282,10 +286,51 @@ export const findingKeys = {
 const modulePath = (module: string, sub: string) =>
   `/modules/${encodeURIComponent(module)}/${encodeURIComponent(sub)}`
 
-function clean(params: FindingParams): Record<string, string | number> {
+type QueryParams = Record<string, string | number | string[]>
+
+function clean(params: Partial<FindingParams>): QueryParams {
   return Object.fromEntries(
-    Object.entries(params).filter(([, v]) => v !== undefined && v !== ''),
-  ) as Record<string, string | number>
+    Object.entries(params).filter(
+      ([, v]) => v !== undefined && v !== '' && !(Array.isArray(v) && v.length === 0),
+    ),
+  ) as QueryParams
+}
+
+/** Lists go as repeated parameters (filter=a&filter=b), the form the API binds to an array. */
+const repeatLists = { indexes: null }
+
+/** "key:value" column filters for the API, from the table's selections (empty values left out). */
+export function columnFilters(selected: Record<string, string>): string[] {
+  return Object.entries(selected)
+    .filter(([, value]) => value !== '')
+    .map(([key, value]) => `${key}:${value}`)
+}
+
+/** A column value with how many rows show it, for a filter dropdown. */
+export interface FilterOption {
+  name: string
+  value: number
+}
+
+/** Values shown in the given columns of a module table (most common first), for its filter dropdowns. */
+export function useFilterOptions(
+  module: string,
+  sub: string,
+  keys: readonly string[],
+  enabled: boolean,
+) {
+  return useQuery({
+    queryKey: findingKeys.filterOptions(module, sub, keys),
+    queryFn: async ({ signal }) =>
+      (
+        await apiClient.get<Record<string, FilterOption[]>>(
+          `${modulePath(module, sub)}/filter-options`,
+          { params: { keys: [...keys] }, paramsSerializer: repeatLists, signal },
+        )
+      ).data,
+    enabled: enabled && keys.length > 0,
+    staleTime: 60_000,
+  })
 }
 
 export function useFindings(module: string, sub: string, params: FindingParams, enabled: boolean) {
@@ -295,6 +340,7 @@ export function useFindings(module: string, sub: string, params: FindingParams, 
       (
         await apiClient.get<Paged<FindingRow>>(`${modulePath(module, sub)}/findings`, {
           params: clean(params),
+          paramsSerializer: repeatLists,
           signal,
         })
       ).data,
@@ -367,9 +413,10 @@ export function useAddFindingComment() {
 
 /** Downloads the CSV export with the table's current search, filters and sort. */
 export async function downloadFindingsCsv(module: string, sub: string, params: FindingParams) {
-  const { search, sort, status, severity } = params
+  const { search, sort, status, severity, filter } = params
   const response = await apiClient.get<Blob>(`${modulePath(module, sub)}/export`, {
-    params: clean({ search, sort, status, severity, page: 1, pageSize: 25 }),
+    params: clean({ search, sort, status, severity, filter, page: 1, pageSize: 25 }),
+    paramsSerializer: repeatLists,
     responseType: 'blob',
     headers: { Accept: 'text/csv' },
     timeout: 60_000,
