@@ -205,7 +205,7 @@ public sealed class VulnerabilitiesTests
         sure.Evidence.Detail.Vendor.ShouldBe("Apache Software Foundation");
         SoftwareCatalog.All.ShouldAllBe(p => SoftwareVendors.Of(p.Name) != null); // every product has a named vendor
         SoftwareCatalog.VendorOf(SoftwareCatalog.Find("nginx")!).ShouldBe("F5 (NGINX)");
-        sure.Evidence.Columns["where"].Text.ShouldBe("www.example.com +1 · Apache HTTP Server 2.4.49");
+        sure.Evidence.Columns["where"].Text.ShouldBe("www.example.com +1"); // the site only; the software is in the details
         sure.Evidence.Columns["flags"].Text.ShouldBe("Used in attacks · Version match");
         sure.Evidence.Facets["exploit"].ShouldBe(["Yes"]);
         sure.Evidence.Facets["patch"].ShouldBe(["Yes"]);
@@ -297,4 +297,14 @@ public sealed class VulnerabilitiesTests
             "versions":[{"version":"2.4.0","lessThan":"2.4.70","versionType":"semver","status":"affected"},{"version":"2.4.70","status":"unaffected"}]}]}]}},
          {"cve":{"id":"CVE-2026-0009","published":"2026-11-01T00:00:00.000","vulnStatus":"Rejected","descriptions":[],"metrics":{},"references":[]}}]}
         """;
+
+    [Theory]
+    [InlineData("www.example.com +1 · Apache HTTP Server 2.4.49", "www.example.com +1")]
+    [InlineData("koyanabank.com · OpenSSH 7.6p1", "koyanabank.com")]
+    [InlineData("shop.example.com", "shop.example.com")]
+    [InlineData("OpenSSH 7.6p1", "")] // an address without a site: only the software was shown
+    [InlineData("nginx", "")]
+    [InlineData(null, "")]
+    public void Vulnerabilities_LineUnderTheAsset_ShowsTheSiteOnly(string? stored, string shown) =>
+        VulnerabilitiesColumns.SiteOnly(stored).ShouldBe(shown);
 }

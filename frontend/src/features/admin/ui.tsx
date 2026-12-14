@@ -2,6 +2,7 @@ import { X } from 'lucide-react'
 import { useEffect, useId, useRef } from 'react'
 import type { ButtonHTMLAttributes, ReactNode } from 'react'
 import { Badge } from '../../components/ui/Badge'
+import { Tooltip } from '../../components/ui/Tooltip'
 import type { BadgeTone } from '../../components/ui/Badge'
 import { cn } from '../../lib/cn'
 import { initials } from './format'
@@ -149,13 +150,17 @@ export function RowButton({
   )
 }
 
-/** Round icon-only button (row actions, toolbar). Always pass an aria-label. */
+/**
+ * Round icon-only button (row actions, toolbar). Always pass an aria-label; a `title` is shown as a styled tooltip
+ * on hover and keyboard focus (not the browser's plain title box).
+ */
 export function IconButton({
   className,
   type = 'button',
+  title,
   ...props
 }: ButtonHTMLAttributes<HTMLButtonElement>) {
-  return (
+  const button = (
     <button
       type={type}
       className={cn(
@@ -165,6 +170,7 @@ export function IconButton({
       {...props}
     />
   )
+  return title ? <Tooltip label={title}>{button}</Tooltip> : button
 }
 
 export function TabBar<T extends string>({
