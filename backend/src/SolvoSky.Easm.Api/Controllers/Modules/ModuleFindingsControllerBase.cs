@@ -22,7 +22,7 @@ public abstract class ModuleFindingsControllerBase : ApiControllerBase
 
     [HttpGet("findings")]
     [RequirePermission(Permissions.FindingsView)]
-    [EndpointSummary("Table rows: paging, sort, search and filters (status, severity, state, expiry band)")]
+    [EndpointSummary("Table rows: paging, sort, search (every shown value) and filters (status, severity, state, expiry band, column:value)")]
     [ProducesResponseType<PagedResult<FindingRowDto>>(StatusCodes.Status200OK)]
     public async Task<ActionResult<PagedResult<FindingRowDto>>> List(
         [FromQuery] FindingListQuery query,
@@ -38,6 +38,16 @@ public abstract class ModuleFindingsControllerBase : ApiControllerBase
         [FromServices] GetFindingSummaryHandler handler,
         CancellationToken cancellationToken) =>
         Ok(await handler.HandleAsync(ModuleCode, SubModuleCode, cancellationToken));
+
+    [HttpGet("filter-options")]
+    [RequirePermission(Permissions.FindingsView)]
+    [EndpointSummary("Values shown in the given columns, for the table's filter dropdowns (most common first)")]
+    [ProducesResponseType<IReadOnlyDictionary<string, IReadOnlyList<CountDto>>>(StatusCodes.Status200OK)]
+    public async Task<ActionResult<IReadOnlyDictionary<string, IReadOnlyList<CountDto>>>> FilterOptions(
+        [FromQuery] FilterOptionsQuery query,
+        [FromServices] GetFilterOptionsHandler handler,
+        CancellationToken cancellationToken) =>
+        Ok(await handler.HandleAsync(ModuleCode, SubModuleCode, query, cancellationToken));
 
     [HttpGet("export")]
     [RequirePermission(Permissions.ReportsGenerate)]

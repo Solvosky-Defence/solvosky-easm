@@ -47,6 +47,7 @@ import {
   Stacked,
   StatusBadge,
 } from '../../features/admin/ui'
+import { useOrganizationFilter } from '../../features/admin/org-filter'
 import { useTableState } from '../../features/admin/use-table-state'
 
 // CPanel module pages (SRS 4.3–4.7), served by the admin API.
@@ -275,6 +276,7 @@ const TAKEDOWN_STATUS_OPTIONS = (Object.keys(TAKEDOWN_STATUS_LABELS) as Takedown
 export function TakedownsPage() {
   const table = useTableState({ sort: '-filedOn' })
   const { data, isLoading, isFetching, error, refetch } = useTakedowns(table.params)
+  const organizationFilter = useOrganizationFilter<Takedown>(true)
   const [viewing, setViewing] = useState<Takedown | null>(null)
   const [filing, setFiling] = useState(false)
 
@@ -407,6 +409,7 @@ export function TakedownsPage() {
         filters={[
           { key: 'priority', label: 'Priority', options: PRIORITY_OPTIONS },
           { key: 'status', label: 'Status', options: TAKEDOWN_STATUS_OPTIONS },
+          ...organizationFilter,
         ]}
         title={`All organizations' requests (${data?.totalCount ?? 0})`}
         subtitle="Requests filed by or for every organization"

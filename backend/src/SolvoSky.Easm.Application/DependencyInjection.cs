@@ -121,6 +121,7 @@ public static class DependencyInjection
         services.AddScoped<FindingAccess>();
         services.AddScoped<ListFindingsHandler>();
         services.AddScoped<GetFindingSummaryHandler>();
+        services.AddScoped<GetFilterOptionsHandler>();
         services.AddScoped<GetFindingHandler>();
         services.AddScoped<ListFindingEventsHandler>();
         services.AddScoped<GetFindingHistoryHandler>();

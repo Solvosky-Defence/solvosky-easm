@@ -1,27 +1,17 @@
-import {
-  ArrowDown,
-  ArrowUp,
-  ChevronLeft,
-  ChevronRight,
-  ChevronsUpDown,
-  Eye,
-  Filter,
-  Search,
-} from 'lucide-react'
+import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, ChevronsUpDown, Search } from 'lucide-react'
 import { Fragment, useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import { EmptyState } from '../../components/feedback/States'
 import { SkeletonRows, SkeletonStatusRow } from '../../components/ui/Skeleton'
-import { IconPopover } from '../../components/ui/Popover'
 import { PAGE_SIZES } from '../../lib/table-params'
 import { cn } from '../../lib/cn'
 import { Cell } from './cells'
-import { FINDING_STATUSES } from './types'
-import type { ColumnSpec, FindingStatus, ModuleViewSpec, ResultRow, Severity } from './types'
+import { columnOptions, filterableColumns, hideableColumns, matchesColumns } from './table-filters'
+import type { ColumnOption } from './table-filters'
+import { ColumnsMenu, FiltersMenu } from './TableMenus'
+import type { ColumnSpec, FindingStatus, ModuleViewSpec, ResultRow } from './types'
 
 export const MODULE_PAGE_SIZE = 10
-
-const SEVERITIES: Severity[] = ['critical', 'high', 'medium', 'low']
 
 export type SortState = { key: string; dir: 'asc' | 'desc' } | null
 
@@ -32,6 +22,8 @@ export interface ModuleTableQuery {
   status: string
   /** Lower-case severity; '' = all. */
   severity: string
+  /** Column filters: column key → value shown in that column ('' = all). */
+  columns: Record<string, string>
   sort: SortState
   page: number
   pageSize: number
@@ -43,6 +35,8 @@ export interface ServerTable {
   onQueryChange: (query: ModuleTableQuery) => void
   /** Column keys the API can sort on; other headers are not clickable. */
   sortableKeys?: ReadonlySet<string>
+  /** Values of each filterable column across all results (from the API), for the filter dropdowns. */
+  filterOptions?: Record<string, ColumnOption[]>
 }
 
 /**
@@ -90,6 +84,7 @@ export function ModuleTable({
   const [hidden, setHidden] = useState<Set<string>>(() => new Set())
   const [statusFilter, setStatusFilter] = useState('')
   const [severityFilter, setSeverityFilter] = useState('')
+  const [columnFilter, setColumnFilter] = useState<Record<string, string>>({})
   const [sort, setSort] = useState<SortState>(null)
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(MODULE_PAGE_SIZE)
@@ -106,11 +101,12 @@ export function ModuleTable({
       search: query,
       status: statusFilter,
       severity: severityFilter,
+      columns: columnFilter,
       sort,
       page,
       pageSize,
     })
-  }, [onQueryChange, query, statusFilter, severityFilter, sort, page, pageSize])
+  }, [onQueryChange, query, statusFilter, severityFilter, columnFilter, sort, page, pageSize])
 
   const serverMode = server !== undefined
   const filtered = useMemo(() => {
@@ -120,6 +116,7 @@ export function ModuleTable({
       (row) =>
         (!statusFilter || row.status === statusFilter) &&
         (!severityFilter || row.severity === severityFilter) &&
+        matchesColumns(row, columnFilter) &&
         (!q ||
           Object.values(row).some((value) =>
             (Array.isArray(value) ? value.join(' ') : String(value)).toLowerCase().includes(q),
@@ -129,14 +126,30 @@ export function ModuleTable({
     const column = spec.columns.find((c) => c.key === sort.key)
     const factor = sort.dir === 'asc' ? 1 : -1
     return [...result].sort((a, b) => factor * compare(a, b, sort.key, column))
-  }, [serverMode, rows, query, statusFilter, severityFilter, sort, spec.columns])
+  }, [serverMode, rows, query, statusFilter, severityFilter, columnFilter, sort, spec.columns])
+
+  const filterColumns = useMemo(() => filterableColumns(spec.columns), [spec.columns])
+  const localOptions = useMemo(
+    () =>
+      serverMode
+        ? undefined
+        : columnOptions(
+            rows,
+            filterColumns.map((c) => c.key),
+          ),
+    [serverMode, rows, filterColumns],
+  )
+  const options = server?.filterOptions ?? localOptions
 
   const total = server ? server.total : filtered.length
   const pages = Math.max(1, Math.ceil(total / pageSize))
   const current = Math.min(page, pages)
   const start = (current - 1) * pageSize
   const pageRows = serverMode ? rows : filtered.slice(start, start + pageSize)
-  const activeFilters = (statusFilter ? 1 : 0) + (severityFilter ? 1 : 0)
+  const activeFilters =
+    (statusFilter ? 1 : 0) +
+    (severityFilter ? 1 : 0) +
+    Object.values(columnFilter).filter(Boolean).length
   const filtering = query.trim() !== '' || activeFilters > 0
 
   function toggleSort(key: string) {
@@ -175,108 +188,49 @@ export function ModuleTable({
             />
           </label>
 
-          <IconPopover label="Toggle columns" icon={<Eye className="size-4" aria-hidden="true" />}>
-            <p className="px-2 pb-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-              Columns
-            </p>
-            {spec.columns
-              .filter((c) => c.optional)
-              .map((c) => (
-                <label
-                  key={c.key}
-                  className="flex items-center gap-2 rounded-md px-2 py-1.5 text-[12px] hover:bg-accent"
-                >
-                  <input
-                    type="checkbox"
-                    className="accent-primary"
-                    checked={!hidden.has(c.key)}
-                    onChange={() =>
-                      setHidden((h) => {
-                        const next = new Set(h)
-                        if (next.has(c.key)) next.delete(c.key)
-                        else next.add(c.key)
-                        return next
-                      })
-                    }
-                  />
-                  {c.header}
-                </label>
-              ))}
-            {!spec.columns.some((c) => c.optional) && (
-              <p className="px-2 py-1.5 text-[12px] text-muted-foreground">
-                All columns are required
-              </p>
-            )}
-          </IconPopover>
+          <ColumnsMenu
+            columns={hideableColumns(spec.columns)}
+            hidden={hidden}
+            onToggle={(key) =>
+              setHidden((h) => {
+                const next = new Set(h)
+                if (next.has(key)) next.delete(key)
+                else next.add(key)
+                return next
+              })
+            }
+            onShowAll={() => setHidden(new Set())}
+          />
 
-          {(hasStatus || hasSeverity) && (
-            <IconPopover
-              label="Filter table"
-              badge={activeFilters || undefined}
-              icon={<Filter className="size-4" aria-hidden="true" />}
-            >
-              <div className="space-y-2 p-1">
-                <div className="flex items-center justify-between">
-                  <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-                    Filters
-                  </p>
-                  <button
-                    type="button"
-                    className="text-[11px] font-semibold text-primary hover:underline"
-                    onClick={() => {
-                      setStatusFilter('')
-                      setSeverityFilter('')
-                      setPage(1)
-                    }}
-                  >
-                    Reset
-                  </button>
-                </div>
-                {hasStatus && (
-                  <label className="block space-y-1 text-[12px] font-medium">
-                    Status
-                    <select
-                      aria-label="Filter by status"
-                      value={statusFilter}
-                      onChange={(e) => {
-                        setStatusFilter(e.target.value)
-                        setPage(1)
-                      }}
-                      className="h-8 w-full rounded-lg border border-input bg-surface px-2 text-[12px]"
-                    >
-                      <option value="">All</option>
-                      {FINDING_STATUSES.map((s) => (
-                        <option key={s} value={s}>
-                          {s}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                )}
-                {hasSeverity && (
-                  <label className="block space-y-1 text-[12px] font-medium">
-                    {severityHeader}
-                    <select
-                      aria-label={`Filter by ${severityHeader.toLowerCase()}`}
-                      value={severityFilter}
-                      onChange={(e) => {
-                        setSeverityFilter(e.target.value)
-                        setPage(1)
-                      }}
-                      className="h-8 w-full rounded-lg border border-input bg-surface px-2 text-[12px] capitalize"
-                    >
-                      <option value="">All</option>
-                      {SEVERITIES.map((s) => (
-                        <option key={s} value={s}>
-                          {s}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                )}
-              </div>
-            </IconPopover>
-          )}
+          <FiltersMenu
+            showStatus={hasStatus}
+            showSeverity={hasSeverity}
+            severityHeader={severityHeader}
+            status={statusFilter}
+            severity={severityFilter}
+            onStatus={(value) => {
+              setStatusFilter(value)
+              setPage(1)
+            }}
+            onSeverity={(value) => {
+              setSeverityFilter(value)
+              setPage(1)
+            }}
+            columns={filterColumns}
+            options={options}
+            selected={columnFilter}
+            onColumn={(key, value) => {
+              setColumnFilter((f) => ({ ...f, [key]: value }))
+              setPage(1)
+            }}
+            onReset={() => {
+              setStatusFilter('')
+              setSeverityFilter('')
+              setColumnFilter({})
+              setPage(1)
+            }}
+            active={activeFilters}
+          />
         </div>
       </header>
 

@@ -18,6 +18,7 @@ import type { Activity, AdminUser, Identifier, Invitation, ListParams } from './
 import { apiMessage, formatDateTime, invitationLine } from './format'
 import { InvitationDialog, ReviewIdentifierDialog, UserForm } from './forms'
 import { ConfirmModal, RowButton, Stacked, StatusBadge } from './ui'
+import { useOrganizationFilter } from './org-filter'
 import { useTableState } from './use-table-state'
 
 // Server-side tables used both on their own CPanel page and inside an organization's tabs.
@@ -50,6 +51,7 @@ export function UsersTable({
 }) {
   const table = useTableState(fixed)
   const { data, isLoading, isFetching, error, refetch } = useUsers(table.params)
+  const organizationFilter = useOrganizationFilter<AdminUser>(showOrg)
   const suspend = useSetUserSuspended()
   const resend = useResendInvitation()
   const [editing, setEditing] = useState<AdminUser | null>(null)
@@ -154,6 +156,7 @@ export function UsersTable({
               (s) => ({ value: s, label: USER_STATUS_LABELS[s] }),
             ),
           },
+          ...organizationFilter,
         ]}
         title={title}
         headerActions={headerActions}
@@ -198,6 +201,7 @@ export function IdentifiersTable({
   const table = useTableState(fixed)
   const { data, isLoading, isFetching, error, refetch } = useIdentifiers(table.params)
   const { data: types = [] } = useIdentifierTypes()
+  const organizationFilter = useOrganizationFilter<Identifier>(showOrg)
   const remove = useRemoveIdentifier()
   const [reviewing, setReviewing] = useState<{ identifier: Identifier; approve: boolean } | null>(
     null,
@@ -292,6 +296,7 @@ export function IdentifiersTable({
             options: types.map((t) => ({ value: t.code, label: t.name })),
           },
           { key: 'status', label: 'Verification', options: ['Pending', 'Verified', 'Rejected'] },
+          ...organizationFilter,
         ]}
         title={title}
         subtitle={subtitle}

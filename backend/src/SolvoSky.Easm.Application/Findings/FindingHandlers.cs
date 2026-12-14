@@ -61,6 +61,23 @@ public sealed class GetFindingSummaryHandler(FindingAccess access, IFindingQueri
     }
 }
 
+/// <summary>Values for the column filter dropdowns of a module table, from the organisation's own results.</summary>
+public sealed class GetFilterOptionsHandler(FindingAccess access, IFindingQueries queries, IClock clock)
+{
+    public async Task<IReadOnlyDictionary<string, IReadOnlyList<CountDto>>> HandleAsync(string moduleCode, string subModuleCode, FilterOptionsQuery query, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+        var (module, sub) = await access.EnsureAsync(moduleCode, subModuleCode, cancellationToken);
+        var keys = (query.Keys ?? []).Where(FindingSearch.IsKey).Distinct(StringComparer.Ordinal).Take(FindingSearch.MaxOptionKeys).ToList();
+        if (keys.Count == 0)
+        {
+            return new Dictionary<string, IReadOnlyList<CountDto>>(StringComparer.Ordinal);
+        }
+
+        return await queries.FilterOptionsAsync(module, sub, keys, IstCalendar.Today(clock), cancellationToken);
+    }
+}
+
 public sealed class GetFindingHandler(FindingAccess access, IFindingQueries queries, IClock clock)
 {
     /// <summary>Another organisation's finding is "not found" (404), never 403 (SEC-AZ-05).</summary>
