@@ -19,6 +19,7 @@ import { apiMessage, formatDateTime, invitationLine } from './format'
 import { InvitationDialog, ReviewIdentifierDialog, UserForm } from './forms'
 import { ConfirmModal, RowButton, Stacked, StatusBadge } from './ui'
 import { useOrganizationFilter } from './org-filter'
+import { RemoveIdentifierDialog } from './RemoveIdentifierDialog'
 import { useTableState } from './use-table-state'
 
 // Server-side tables used both on their own CPanel page and inside an organization's tabs.
@@ -313,17 +314,13 @@ export function IdentifiersTable({
         />
       )}
       {removing && (
-        <ConfirmModal
-          title="Remove identifier?"
-          message={
-            <>
-              <b className="text-foreground">{removing.value}</b> will no longer be monitored. Its
-              history is kept.
-            </>
-          }
-          confirmLabel="Remove"
-          onConfirm={() =>
-            remove.mutate(removing.id, { onError: (e) => setActionError(apiMessage(e)) })
+        <RemoveIdentifierDialog
+          value={removing.value}
+          onRemove={(mode) =>
+            remove.mutate(
+              { id: removing.id, withResults: mode === 'everything' },
+              { onError: (e) => setActionError(apiMessage(e)) },
+            )
           }
           onClose={() => setRemoving(null)}
         />

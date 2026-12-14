@@ -571,8 +571,14 @@ export const useReviewIdentifier = () =>
     post(`${base}/identifiers/${id}/review`, { approve, note }),
   )
 
+/**
+ * Removes an identifier. withResults = false: only the identifier (no longer scanned; what was found stays in the
+ * tool). withResults = true: the identifier and every result found for it are deleted for good.
+ */
 export const useRemoveIdentifier = () =>
-  useAdminMutation((id: string) => del(`${base}/identifiers/${id}`))
+  useAdminMutation(({ id, withResults }: { id: string; withResults: boolean }) =>
+    del(`${base}/identifiers/${encodeURIComponent(id)}${withResults ? '?withResults=true' : ''}`),
+  )
 
 export const useCreateUser = () =>
   useAdminMutation(

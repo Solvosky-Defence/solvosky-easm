@@ -475,6 +475,67 @@ public sealed class AssetScopeApiTests(PostgresApiFactory factory) : IClassFixtu
         data.GetProperty("where").GetString().ShouldBe("Listed on Barracuda");
     }
 
+    /// <summary>
+    /// CPanel "Remove identifier": only the identifier (its results stay in the tool), or the identifier with every
+    /// result found for it – deleted in the database, history included, and nothing of another identifier or organisation.
+    /// </summary>
+    [Fact]
+    public async Task RemoveIdentifier_KeepsOrDeletesItsResults()
+    {
+        await using var app = NoMfa(factory);
+        using var superAdmin = Client(app, await SuperAdminTokenAsync(factory, app));
+        var tenant = await CreateOrganizationAsync(app, superAdmin, AssetScope);
+        var other = await CreateOrganizationAsync(app, superAdmin, AssetScope);
+        var identifiers = await JsonAsync(await superAdmin.GetAsync($"/api/v1/admin/identifiers?organizationId={tenant.Id}&pageSize=100"));
+        var domainId = identifiers.GetProperty("items").EnumerateArray().Single(i => i.GetProperty("value").GetString() == tenant.Domain).GetProperty("id").GetGuid();
+
+        Task<Guid> SeedFor(Guid organizationId, string domain, Guid? identifierId) => factory.WithDbAsync(async db =>
+        {
+            var now = DateTimeOffset.UtcNow;
+            var host = Asset.Discover(organizationId, AssetKind.Subdomain, $"app.{domain}", domain, identifierId, baseline: true, now);
+            var finding = Finding.Open(organizationId, Reference("AS-SD"), "assetscope", "subdomain-mapper", "subdomain", host.Id,
+                Fingerprint(host.Value), host.Value, null, FindingSeverity.Low, now);
+            db.AddRange(host, finding);
+            db.FindingEvents.Add(FindingEvent.For(finding, FindingEventKind.Created, null, null, "Low", null));
+            await db.SaveChangesAsync();
+            return finding.Id;
+        });
+
+        var ownFinding = await SeedFor(tenant.Id, tenant.Domain, domainId);
+        var otherFinding = await SeedFor(other.Id, other.Domain, null);
+
+        // A finding's history cannot be deleted outside the purge (append-only).
+        var blocked = false;
+        try
+        {
+            await factory.WithDbAsync(db => db.FindingEvents.IgnoreQueryFilters().Where(e => e.FindingId == ownFinding).ExecuteDeleteAsync());
+        }
+        catch (Exception)
+        {
+            blocked = true;
+        }
+
+        blocked.ShouldBeTrue();
+
+        (await superAdmin.DeleteAsync($"/api/v1/admin/identifiers/{domainId}?withResults=true")).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+
+        await factory.WithDbAsync(async db =>
+        {
+            (await db.Findings.IgnoreQueryFilters().AnyAsync(f => f.Id == ownFinding)).ShouldBeFalse();
+            (await db.FindingEvents.IgnoreQueryFilters().AnyAsync(e => e.FindingId == ownFinding)).ShouldBeFalse();
+            (await db.Assets.IgnoreQueryFilters().AnyAsync(a => a.IdentifierId == domainId)).ShouldBeFalse();
+            (await db.Findings.IgnoreQueryFilters().AnyAsync(f => f.Id == otherFinding)).ShouldBeTrue(); // another organisation's data stays
+            (await db.AuditEntries.AnyAsync(a => a.OrganizationId == tenant.Id && a.Action == "identifier.removed-with-data")).ShouldBeTrue();
+            return true;
+        });
+
+        // Removing only the identifier keeps what was found.
+        var keep = await JsonAsync(await superAdmin.GetAsync($"/api/v1/admin/identifiers?organizationId={other.Id}&pageSize=100"));
+        var otherId = keep.GetProperty("items").EnumerateArray().First().GetProperty("id").GetGuid();
+        (await superAdmin.DeleteAsync($"/api/v1/admin/identifiers/{otherId}")).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        (await factory.WithDbAsync(db => db.Findings.IgnoreQueryFilters().AnyAsync(f => f.Id == otherFinding))).ShouldBeTrue();
+    }
+
     [Fact]
     public async Task KillSwitch_StopsEveryScan()
     {

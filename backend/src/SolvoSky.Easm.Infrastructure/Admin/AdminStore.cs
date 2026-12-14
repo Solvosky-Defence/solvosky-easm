@@ -132,6 +132,25 @@ internal sealed class AdminStore(EasmDbContext db, AdminReferenceData referenceD
 
     public void Remove(Identifier identifier) => MarkDeleted(identifier);
 
+    public async Task<int> RemoveWithResultsAsync(Identifier identifier, Action<int> beforeSave, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(identifier);
+        ArgumentNullException.ThrowIfNull(beforeSave);
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+
+        // results.purge_identifier_results (migration 000012): deletes only this organisation's results of this
+        // identifier, inside the database, including the append-only finding history of those results.
+        var findings = await db.Database
+            .SqlQuery<int>($"SELECT results.purge_identifier_results({identifier.OrganizationId}, {identifier.Id}) AS \"Value\"")
+            .SingleAsync(cancellationToken);
+
+        MarkDeleted(identifier);
+        beforeSave(findings);
+        await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return findings;
+    }
+
     public Task SaveChangesAsync(CancellationToken cancellationToken) => db.SaveChangesAsync(cancellationToken);
 
     /// <summary>
