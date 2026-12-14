@@ -49,6 +49,11 @@ internal static class ServiceCollectionExtensions
             .Validate(ForwardedHeadersSettings.IsValid, "ForwardedHeaders:KnownProxies must contain IP addresses only, and KnownNetworks private CIDR ranges only.")
             .ValidateOnStart();
 
+        services.AddOptions<FrontendProxySettings>()
+            .BindConfiguration(FrontendProxySettings.SectionName)
+            .Validate(FrontendProxySettings.IsValid, "FrontendProxy:SharedSecret must be empty or at least 32 characters, and the header names letters, digits and '-' only.")
+            .ValidateOnStart();
+
         services.AddOptions<RateLimitingSettings>()
             .BindConfiguration(RateLimitingSettings.SectionName)
             .Validate(RateLimitingSettings.IsValid, "RateLimiting contains a limit or window outside the allowed range.")

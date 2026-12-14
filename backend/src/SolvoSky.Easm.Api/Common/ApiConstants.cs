@@ -19,6 +19,7 @@ internal static class RateLimitPolicies
     public const string Api = "api";
     public const string Export = "export";
     public const string Scan = "scan";
+    public const string Health = "health";
 }
 
 /// <summary>
@@ -27,6 +28,16 @@ internal static class RateLimitPolicies
 /// </summary>
 [AttributeUsage(AttributeTargets.Class | AttributeTargets.Method)]
 internal sealed class AuthRateLimitAttribute : Attribute
+{
+}
+
+/// <summary>
+/// Marks session upkeep inside the sign-in controller (refresh, sign-out, current session): it uses the normal "api"
+/// limit, so failed sign-ins of others behind the same address never end signed-in users' sessions (security audit
+/// 2026-12-14, X-cd5a5a3e99).
+/// </summary>
+[AttributeUsage(AttributeTargets.Method)]
+internal sealed class SessionRateLimitAttribute : Attribute
 {
 }
 

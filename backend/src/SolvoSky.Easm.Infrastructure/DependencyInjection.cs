@@ -146,6 +146,7 @@ public static class DependencyInjection
         });
         services.AddScoped<IPlatformSettings, PlatformSettingsReader>();
         services.AddSingleton<IPasswordHasher, IdentityPasswordHasher>();
+        services.AddSingleton<IClientSignInThrottle, DistributedSignInThrottle>();
         services.AddSingleton<ICommonPasswordList, EmbeddedCommonPasswordList>();
 
         // Secure default: the breach check is on unless explicitly switched off (automated tests only).
@@ -222,6 +223,10 @@ public static class DependencyInjection
         if (!string.IsNullOrWhiteSpace(redis))
         {
             services.AddStackExchangeRedisCache(options => options.Configuration = redis);
+        }
+        else
+        {
+            services.AddDistributedMemoryCache(); // per-address sign-in limits (Development, one process)
         }
 
         services.AddSingleton(new CacheKeyPrefix(CacheKeyPrefix.FromEnvironment(environmentName)));

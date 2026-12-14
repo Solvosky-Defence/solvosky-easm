@@ -11,12 +11,13 @@ internal static class PipelineExtensions
 {
     /// <summary>
     /// Middleware order matters for security (docs/foundation/05, 08, 09):
-    /// forwarded headers → correlation ID → security headers → request log → errors → HSTS/HTTPS →
+    /// forwarded headers → frontend proxy client IP → correlation ID → security headers → request log → errors → HSTS/HTTPS →
     /// routing → CORS → authentication → rate limiting → authorization → endpoints.
     /// </summary>
     public static WebApplication UseApiPipeline(this WebApplication app)
     {
         app.UseForwardedHeaders();
+        app.UseMiddleware<FrontendProxyClientIpMiddleware>();
         app.UseMiddleware<CorrelationIdMiddleware>();
         app.UseMiddleware<SecurityHeadersMiddleware>();
         app.UseApiRequestLogging();
@@ -78,7 +79,7 @@ internal static class PipelineExtensions
             ready.ResponseWriter = HealthResponseWriter.WriteDetailedAsync;
         }
 
-        app.MapHealthChecks("/health/ready", ready).DisableRateLimiting().AllowAnonymous();
+        app.MapHealthChecks("/health/ready", ready).RequireRateLimiting(RateLimitPolicies.Health).AllowAnonymous();
 
         app.MapControllers().RequireRateLimiting(RateLimitPolicies.Api);
     }
