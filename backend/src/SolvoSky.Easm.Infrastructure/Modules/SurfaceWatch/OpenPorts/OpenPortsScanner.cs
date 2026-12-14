@@ -73,14 +73,25 @@ internal sealed partial class OpenPortsScanner(
                 continue;
             }
 
-            var hosts = await HostScope.HostsAsync(db, run, target, webOnly: false, settings.SafeSurfaceWatchMaxHosts, clock.UtcNow, cancellationToken).ConfigureAwait(false);
-            var live = await HostScope.ResolveAsync(hosts, dns, cancellationToken).ConfigureAwait(false);
+            // Every live host the Subdomain Mapper found and every public address on it (up to the safety limit).
+            var limit = settings.SafeAddressScanMaxHosts;
+            var hosts = await HostScope.HostsAsync(db, run, target, webOnly: false, limit, clock.UtcNow, cancellationToken, allAddresses: true).ConfigureAwait(false);
+            var live = await HostScope.ResolveAsync(hosts, dns, cancellationToken, keepKnown: true).ConfigureAwait(false);
             var addresses = await AddressesAsync(live, cancellationToken).ConfigureAwait(false);
             var skippedEdge = addresses.Count(a => a.Value.Edge);
-            var toScan = addresses
-                .Where(a => !a.Value.Edge && !retiredThisRun.Contains(a.Key) && scannedThisRun.Add(a.Key))
-                .Take(settings.SafeSurfaceWatchMaxHosts)
+            var pending = addresses
+                .Where(a => !a.Value.Edge && !retiredThisRun.Contains(a.Key) && !scannedThisRun.Contains(a.Key))
                 .ToList();
+            var toScan = pending.Take(limit).ToList();
+            foreach (var (ip, _) in toScan)
+            {
+                scannedThisRun.Add(ip);
+            }
+
+            if (hosts.Count >= limit || pending.Count > toScan.Count)
+            {
+                run.MarkPartial("address_limit");
+            }
 
             var opened = 0;
             var resolved = 0;

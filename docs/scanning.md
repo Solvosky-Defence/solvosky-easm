@@ -111,14 +111,15 @@ free Cert Spotter key and store it: `dotnet user-secrets set "Scanning:CertSpott
 | `SmtpHeloName` | `scanner.solvosky.in` | host name used in EHLO (must be a valid host name) |
 | `InfraSightMaxHosts` | 150 | 10–1000 live hosts per verified domain for Tech Stack and IP Tracking |
 | `OriginExposureCheck` | `true` | IP Tracking: test whether earlier (pre-CDN) addresses still serve the site |
-| `SurfaceWatchMaxHosts` | 150 | 10–1000 live web sites per verified domain for Header Health and CertPulse; also the most addresses per identifier for Open Ports |
+| `SurfaceWatchMaxHosts` | 150 | 10–1000 live web sites per verified domain for Header Health and CertPulse |
+| `AddressScanMaxHosts` | 2000 | 10–5000 live hosts (and addresses) per verified domain for Open Ports and IP Reputation: every address the Subdomain Mapper found is checked – also wildcard names and hosts with a private address next to public ones (only public addresses are contacted), and the stored proven addresses when the resolvers disagree at scan time. A domain over the limit is marked partial (`address_limit`) |
 | `PortScan` | true | SurfaceWatch Open Ports connects to the curated port list; switch off where active checks are not allowed |
 | `PortProbesPerSecond` | 50 | 5–200 new TCP connections per second for the whole Open Ports scan |
 | `AbuseIpDbKey` | – (secret) | RepuTrac IP Reputation: AbuseIPDB key; without it the abuse score is not checked |
 | `SpamhausDqsKey` | – (secret) | RepuTrac: Spamhaus DQS key; Spamhaus ZEN (IP Reputation) and DBL (Domain Reputation) are checked only with it (the free DQS is for non-commercial use) |
 | `AbuseChAuthKey` | – (secret) | RepuTrac: abuse.ch Auth-Key – Domain Reputation asks URLhaus only with it; also sent with the Feodo Tracker download (the free community API is for non-commercial use) |
 | `NvdApiKey` | – (secret) | VulnIntel: optional free NIST NVD key; the same results, but 50 instead of 5 requests in 30 seconds, so the first scan of a day is faster |
-| `ReputationMaxAddresses` | 100 | 10–500 public addresses checked per identifier by IP Reputation |
+| `ReputationMaxAddresses` | 2000 | 10–5000 public addresses checked per identifier by IP Reputation (more = partial, `address_limit`); AbuseIPDB is asked while its daily quota lasts |
 | `GeoLocation` / `GeoLookupsPerRun` | `true` / 60 | IP location lookups for the Global Threat Map (Worker, every 15 min, 1 per second) |
 | `GeoApiKey` | – | optional ipapi.co key for production volume; **user-secrets / secret store only** |
 | `AutoScanIntervalHours` | 24 | 6–168 |
