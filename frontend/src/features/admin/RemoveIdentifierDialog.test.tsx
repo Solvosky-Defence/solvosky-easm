@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import { DeleteOrganizationDialog } from './DeleteOrganizationDialog'
 import { RemoveIdentifierDialog } from './RemoveIdentifierDialog'
 
 // jsdom has no <dialog> modal support yet.
@@ -31,7 +32,7 @@ describe('RemoveIdentifierDialog', () => {
         .checked,
     ).toBe(true)
     fireEvent.click(screen.getByRole('button', { name: 'Remove identifier' }))
-    expect(onRemove).toHaveBeenCalledWith('identifier')
+    expect(onRemove).toHaveBeenCalledWith('keepData')
     expect(onClose).toHaveBeenCalled()
   })
 
@@ -45,6 +46,15 @@ describe('RemoveIdentifierDialog', () => {
 
     fireEvent.change(screen.getByRole('textbox'), { target: { value: 'koyana.bank.in' } })
     fireEvent.click(screen.getByRole('button', { name: 'Delete identifier and data' }))
-    expect(onRemove).toHaveBeenCalledWith('everything')
+    expect(onRemove).toHaveBeenCalledWith('withData')
+  })
+
+  it('offers the same two choices when an organization is deleted', () => {
+    const onDelete = vi.fn()
+    render(<DeleteOrganizationDialog name="Bank" onDelete={onDelete} onClose={() => {}} />)
+    fireEvent.click(screen.getByRole('radio', { name: /Delete the organization and all its data/ }))
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Bank' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Delete organization and data' }))
+    expect(onDelete).toHaveBeenCalledWith('withData')
   })
 })

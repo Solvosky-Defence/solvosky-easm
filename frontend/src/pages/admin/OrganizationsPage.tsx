@@ -17,10 +17,10 @@ import {
   isDomain,
 } from '../../features/admin/format'
 import { CreateOrganizationForm, InvitationDialog } from '../../features/admin/forms'
+import { DeleteOrganizationDialog } from '../../features/admin/DeleteOrganizationDialog'
 import { ActionError } from '../../features/admin/tables'
 import {
   AdminHeading,
-  ConfirmModal,
   IconButton,
   PlanPill,
   RowButton,
@@ -193,16 +193,11 @@ export function OrganizationsPage() {
         />
       )}
       {deleting && (
-        <ConfirmModal
-          title="Delete organization?"
-          message={
-            <>
-              <b className="text-foreground">{deleting.name}</b> is hidden from the platform and all
-              its users are disabled. Its history and audit log are kept.
-            </>
+        <DeleteOrganizationDialog
+          name={deleting.name}
+          onDelete={(mode) =>
+            remove.mutate({ id: deleting.id, withResults: mode === 'withData' }, { onError })
           }
-          confirmLabel="Delete organization"
-          onConfirm={() => remove.mutate(deleting.id, { onError })}
           onClose={() => setDeleting(null)}
         />
       )}
