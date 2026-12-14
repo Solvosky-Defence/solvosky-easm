@@ -475,9 +475,26 @@ public sealed class AdminHandlerTests
         identifier.Status.ShouldBe(VerificationStatus.Verified);
         identifier.ReviewedBy.ShouldBe(AdminId);
 
-        await new RemoveIdentifierHandler(_store, _context).HandleAsync(identifier.Id, default);
+        await new RemoveIdentifierHandler(_store, _context).HandleAsync(identifier.Id, withResults: false, default);
         _store.Removed.ShouldContain(identifier);
+        _store.Purged.ShouldBeEmpty(); // only the identifier: its results stay in the tool
         _store.Audit.Select(a => a.Action).ShouldBe(new[] { "identifier.verified", "identifier.removed" });
+    }
+
+    [Fact]
+    public async Task RemoveIdentifierWithData_DeletesItsResults_AndIsRecorded()
+    {
+        var organization = AddOrganization();
+        var identifier = Identifier.Submit(organization.Id, "domain", "b.example.com");
+        _store.Identifiers.Add(identifier);
+
+        await new RemoveIdentifierHandler(_store, _context).HandleAsync(identifier.Id, withResults: true, default);
+
+        _store.Purged.ShouldBe(new[] { identifier });
+        _store.Removed.ShouldContain(identifier);
+        var audit = _store.Audit.Single();
+        audit.Action.ShouldBe("identifier.removed-with-data");
+        audit.Summary.ShouldBe("Identifier and its data removed: b.example.com (3 findings deleted)");
     }
 
     // ── Takedowns ─────────────────────────────────────────────────────────────────────────────────────
@@ -734,6 +751,18 @@ public sealed class AdminHandlerTests
         public void Remove(Organization organization) => Removed.Add(organization);
 
         public void Remove(Identifier identifier) => Removed.Add(identifier);
+
+        /// <summary>Identifiers removed with their data (the real store deletes the results in the database).</summary>
+        public List<Identifier> Purged { get; } = [];
+
+        public Task<int> RemoveWithResultsAsync(Identifier identifier, Action<int> beforeSave, CancellationToken cancellationToken)
+        {
+            Purged.Add(identifier);
+            Removed.Add(identifier);
+            beforeSave(3);
+            Saves++;
+            return Task.FromResult(3);
+        }
 
         public Task SaveChangesAsync(CancellationToken cancellationToken)
         {

@@ -86,6 +86,13 @@ public interface IAdminStore
 
     void Remove(Identifier identifier);
 
+    /// <summary>
+    /// Removes the identifier AND every result found for it (assets, findings, their history, change history, WHOIS
+    /// records) in one transaction. <paramref name="beforeSave"/> gets the number of findings deleted (for the audit
+    /// entry, saved in the same transaction).
+    /// </summary>
+    Task<int> RemoveWithResultsAsync(Identifier identifier, Action<int> beforeSave, CancellationToken cancellationToken);
+
     Task SaveChangesAsync(CancellationToken cancellationToken);
 }
 

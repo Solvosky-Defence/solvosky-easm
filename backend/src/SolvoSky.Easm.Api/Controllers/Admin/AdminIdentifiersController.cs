@@ -33,11 +33,11 @@ public sealed class AdminIdentifiersController(IAdminQueries queries) : AdminCon
     }
 
     [HttpDelete("{id:guid}")]
-    [EndpointSummary("Remove an identifier (kept in history)")]
+    [EndpointSummary("Remove an identifier: only the identifier (its results stay), or with withResults=true also every result found for it")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
-    public async Task<IActionResult> Remove(Guid id, [FromServices] RemoveIdentifierHandler handler, CancellationToken cancellationToken)
+    public async Task<IActionResult> Remove(Guid id, [FromServices] RemoveIdentifierHandler handler, CancellationToken cancellationToken, [FromQuery] bool withResults = false)
     {
-        await handler.HandleAsync(id, cancellationToken);
+        await handler.HandleAsync(id, withResults, cancellationToken);
         return NoContent();
     }
 }
