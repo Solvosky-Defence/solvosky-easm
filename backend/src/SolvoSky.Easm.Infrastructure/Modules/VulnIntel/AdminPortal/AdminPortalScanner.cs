@@ -41,7 +41,7 @@ internal sealed partial class AdminPortalScanner(
     /// <summary>Scan step note "sites_not_checked_{count}" (the CPanel shows it in plain words).</summary>
     public const string NotCheckedCode = "sites_not_checked_";
 
-    public string ModuleCode => ScanModules.VulnIntel;
+    public string ModuleCode => ScanModules.SurfaceWatch; // shown as Surface Intelligence › Admin Exposure (formerly VulnIntel)
 
     public string SubModuleCode => ScanModules.AdminPortal;
 

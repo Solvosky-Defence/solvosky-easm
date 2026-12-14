@@ -41,6 +41,7 @@ import type {
 } from '../../features/modules/findings-api'
 import { MODULE_PAGE_SIZE, ModuleTable } from '../../features/modules/ModuleTable'
 import type { ModuleTableQuery } from '../../features/modules/ModuleTable'
+import { movedPage } from '../../features/modules/moved-pages'
 import { CommentsDialog, RevealDialog, TextDialog } from '../../features/modules/RowDialogs'
 import { filterableColumns } from '../../features/modules/table-filters'
 import type {
@@ -68,6 +69,10 @@ export function ModulePage() {
   const { moduleKey, subKey } = useParams()
   const { data: modules, isPending, error, refetch } = useModuleRegistry()
   const me = useMe()
+
+  // Pages that moved to another module (InfraSight → Asset Radar, Admin Portal → Surface Intelligence).
+  const moved = movedPage(moduleKey, subKey)
+  if (moved) return <Navigate to={moved} replace />
 
   if (isPending || me.isPending) return <ModulePageSkeleton />
   if (error) return <ErrorState error={error} onRetry={() => void refetch()} />
@@ -154,7 +159,7 @@ function ModuleView({
   const vulnerabilities = viewKey === VULNERABILITIES
   const evidenceSource = PLAIN_ROWS.has(viewKey)
     ? undefined
-    : (EVIDENCE_VIEWS[viewKey] ?? EVIDENCE_SOURCES[moduleKey])
+    : (EVIDENCE_VIEWS[viewKey] ?? CARD_VIEWS[viewKey] ?? EVIDENCE_SOURCES[moduleKey])
   const accent = moduleAccent(iconKey)
   const title = subName ?? moduleName
   const [openId, setOpenId] = useState<string | null>(null)
@@ -511,11 +516,16 @@ function measureSummary(kpi: KpiSpec, summary: FindingSummary): number {
 /** Modules whose rows open evidence cards when clicked, and how the evidence is described. */
 const EVIDENCE_SOURCES: Record<string, string> = {
   mailshield: 'DNS evidence',
-  infrasight: 'Scan evidence',
+}
+
+/** Sub-modules whose rows open evidence cards (card layout): Tech Fingerprint and IP History (Asset Radar). */
+const CARD_VIEWS: Record<string, string> = {
+  'assetscope/tech-stack': 'Scan evidence',
+  'assetscope/historic-ip': 'Scan evidence',
 }
 
 /**
- * Sub-modules of other modules whose rows open evidence cards under the row, like Email Security and InfraSight:
+ * Sub-modules of other modules whose rows open evidence cards under the row, like Mail Defense and Tech Fingerprint:
  * Header Health (the value found and the value to publish), CertPulse (certificate details), Subdomain Takeover
  * (CNAME chain, provider, DNS and page result) and WAFlyzer (vendor markers and the blocking test). A long Impact or
  * Issue text opens the same row details instead of a popup.
@@ -528,14 +538,14 @@ const EVIDENCE_VIEWS: Record<string, string> = {
   'reputrac/ip-reputation': 'Reputation evidence',
   'reputrac/domain-reputation': 'Reputation evidence',
   'vulnintel/library-scanner': 'Library evidence',
-  'vulnintel/admin-portal': 'Portal evidence',
+  'surfacewatch/admin-portal': 'Portal evidence',
 }
 
 /** Informational sub-modules: the table row says it all, rows do not open detail cards. */
 const PLAIN_ROWS = new Set(['mailshield/bimi-records'])
 
 /** IP Tracking rows expand into the host's IP details and history instead of evidence cards. */
-const IP_TRACKING = 'infrasight/historic-ip'
+const IP_TRACKING = 'assetscope/historic-ip'
 
 /** Open Ports rows expand into every domain on the IP address and the other ports open on it. */
 const OPEN_PORTS = 'surfacewatch/open-ports'

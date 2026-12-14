@@ -114,9 +114,10 @@ public sealed class SubdomainTakeoverTests
     {
         var subModules = ScanModules.SubModulesOf(ScanModules.SurfaceWatch);
         subModules.ShouldContain(ScanModules.SubdomainTakeover);
-        subModules[^1].ShouldBe(ScanModules.Waflyzer);
-        ScanModules.ReferencePrefix(ScanModules.SubdomainTakeover).ShouldBe("SW-TK");
-        ScanModules.ReferencePrefix(ScanModules.Waflyzer).ShouldBe("SW-WF");
+        subModules.ShouldContain(ScanModules.Waflyzer);
+        subModules[^1].ShouldBe(ScanModules.AdminPortal); // Admin Exposure moved here from VulnIntel and runs last
+        ScanModules.ReferencePrefix(ScanModules.SubdomainTakeover).ShouldBe("SI-DD");
+        ScanModules.ReferencePrefix(ScanModules.Waflyzer).ShouldBe("SI-WS");
     }
 
     private static TakeoverOutcome Evaluate(string[] chain, bool dangling = false, string? unregistered = null, bool unclaimed = false) =>

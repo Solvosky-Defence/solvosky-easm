@@ -77,7 +77,7 @@ function oneReason(code: string): string {
   if (code === 'abuseipdb_limit')
     return 'AbuseIPDB daily limit reached: blocklists only for the rest'
   if (code === 'no_software_seen')
-    return 'No known server software seen yet: run InfraSight and SurfaceWatch first'
+    return 'No known server software seen yet: run Asset Radar (Tech Fingerprint) and Surface Intelligence (Port Exposure) first'
   if (code.startsWith('versions_hidden_')) {
     return `${counted(code, 'versions_hidden_', 'software product')} without an exact version (cannot be checked)`
   }

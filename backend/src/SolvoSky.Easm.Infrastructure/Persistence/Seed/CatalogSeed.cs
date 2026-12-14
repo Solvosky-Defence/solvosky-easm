@@ -21,76 +21,80 @@ internal static class SeedId
 
 /// <summary>
 /// Seed data for the catalogues (SRS 3.7, 5.2, FR-WL-01, 2.2). Changing a row here creates a migration.
-/// Release status follows SRS 10: MVP modules Active, later modules ComingSoon, Dark Web Hidden.
+/// Release status follows SRS 10: MVP modules Active, later modules ComingSoon.
 /// </summary>
 internal static class CatalogSeed
 {
     private static readonly DateTimeOffset SeededAt = new(2026, 11, 28, 0, 0, 0, TimeSpan.Zero);
 
-    private sealed record Sub(string Code, string Name, CatalogStatus Status = CatalogStatus.Active);
+    /// <param name="Home">
+    /// The module the sub-module was first seeded under, when it moved (its row and column IDs are derived from it and
+    /// never change, so moving keeps its columns): Tech Stack and Historic IP came from InfraSight, Admin Portal from
+    /// VulnIntel.
+    /// </param>
+    private sealed record Sub(string Code, string Name, CatalogStatus Status = CatalogStatus.Active, string? Home = null);
 
     private sealed record Module(string Code, string Name, string Description, CatalogStatus Status, Sub[] SubModules);
 
     /// <summary>
-    /// Modules in sidebar order (display_order 10, 20, …): BrandGuard, AssetScope, Email Security, InfraSight,
-    /// SurfaceWatch, RepuTrac, VulnIntel, Dark Web. Threat Intelligence and Supply Chain are kept but Hidden (not
-    /// planned now). A change of order or status needs a migration that updates catalog.module_definitions (see
-    /// 20261231000002_ModuleDisplayOrder).
+    /// Modules in sidebar order (display_order 10, 20, …): Brand Defense, Asset Radar, Mail Defense, Surface
+    /// Intelligence, Threat Reputation, Vulnerability Radar, Dark Web &amp; Leaks. The codes never change, only the shown
+    /// names (migration 20261231000014_ModuleRegrouping). InfraSight was merged into Asset Radar and is kept Hidden with no
+    /// sub-modules; Threat Intelligence and Supply Chain are kept but Hidden (not planned now). A change of name, order
+    /// or status needs a migration that updates catalog.module_definitions / sub_module_definitions.
     /// </summary>
     private static readonly Module[] ModuleData =
     [
-        new("brandguard", "BrandGuard", "Brand impersonation, rogue apps and code exposure.", CatalogStatus.ComingSoon,
+        new("brandguard", "Brand Defense", "Brand impersonation, rogue apps, code exposure and brand mentions.", CatalogStatus.ComingSoon,
         [
-            new("social-presence", "Social Presence"),
-            new("rogue-app-detection", "Rogue App Detection"),
+            new("social-presence", "Social Surveillance"),
+            new("rogue-app-detection", "Rogue Apps"),
             new("domain-impersonation", "Domain Impersonation"),
-            new("fake-website-detection", "Fake Website Detection"),
+            new("fake-website-detection", "Web Impersonation"),
             new("code-exposure", "Code Exposure"),
-            new("brand-visibility", "Brand Visibility"),
-            new("brandmention-radar", "BrandMention Radar"),
+            new("brandmention-radar", "Brand Mentions"),
+            new("brand-visibility", "Brand Visibility", CatalogStatus.Hidden),
         ]),
-        new("assetscope", "AssetScope", "Discovery of subdomains and domain registration data.", CatalogStatus.Active,
+        new("assetscope", "Asset Radar", "Subdomain discovery, domain registration, IP history and technology fingerprints.", CatalogStatus.Active,
         [
-            new("subdomain-mapper", "Subdomain Mapper"),
-            new("whois-watchguard", "WHOIS WatchGuard"),
+            new("subdomain-mapper", "Subdomain Discovery"),
+            new("whois-watchguard", "WHOIS Discovery"),
+            new("historic-ip", "IP History", Home: "infrasight"),
+            new("tech-stack", "Tech Fingerprint", Home: "infrasight"),
         ]),
-        new("mailshield", "Email Security", "Email spoofing protection, mail transport security and BIMI brand records.", CatalogStatus.Active,
+        new("mailshield", "Mail Defense", "Email spoofing protection, mail transport security and BIMI brand records.", CatalogStatus.Active,
         [
             new("email-spoofing", "Email Spoofing"),
             new("mail-security", "Mail Security"),
             new("bimi-records", "BIMI Records"),
         ]),
-        new("infrasight", "InfraSight", "Technology stack and hosting history.", CatalogStatus.Active,
+        new("surfacewatch", "Surface Intelligence", "Exposed services, dead domains, security headers, certificates, WAF and admin exposure.", CatalogStatus.Active,
         [
-            new("tech-stack", "Tech Stack"),
-            new("historic-ip", "IP Tracking"),
+            new("open-ports", "Port Exposure"),
+            new("subdomain-takeover", "Dead Domain"),
+            new("header-health", "Security Headers"),
+            new("certpulse", "SSL Certificates"),
+            new("waflyzer", "WAF Status"),
+            new("admin-portal", "Admin Exposure", Home: "vulnintel"),
         ]),
-        new("surfacewatch", "SurfaceWatch", "Exposed services, certificates and web security configuration.", CatalogStatus.Active,
-        [
-            new("open-ports", "Open Ports"),
-            new("subdomain-takeover", "Subdomain Takeover"),
-            new("header-health", "Header Health"),
-            new("certpulse", "CertPulse"),
-            new("waflyzer", "WAFlyzer"),
-        ]),
-        new("reputrac", "RepuTrac", "IP and domain reputation.", CatalogStatus.Active,
+        new("reputrac", "Threat Reputation", "IP and domain reputation.", CatalogStatus.Active,
         [
             new("ip-reputation", "IP Reputation"),
             new("domain-reputation", "Domain Reputation"),
         ]),
-        new("vulnintel", "VulnIntel", "Known vulnerabilities and exposed admin portals.", CatalogStatus.Active,
+        new("vulnintel", "Vulnerability Radar", "Known vulnerabilities and vulnerable JavaScript libraries.", CatalogStatus.Active,
         [
             new("vulnerabilities", "Vulnerabilities"),
-            new("library-scanner", "Library Scanner"),
-            new("admin-portal", "Admin Portal"),
+            new("library-scanner", "Vulnerable Libraries"),
         ]),
-        new("darkweb", "Dark Web", "Leaked cards, customer, employee and third-party data.", CatalogStatus.Hidden,
+        new("darkweb", "Dark Web & Leaks", "Leaked credentials, cards and employee data.", CatalogStatus.ComingSoon,
         [
-            new("card-leak", "Card Leak"),
-            new("customer-leaks", "Customer Leaks"),
+            new("customer-leaks", "Credential Leaks"),
+            new("card-leak", "Card Leaks"),
             new("employee-leaks", "Employee Leaks"),
-            new("third-party-leaks", "Third-Party Leaks"),
+            new("third-party-leaks", "Third-Party Leaks", CatalogStatus.Hidden),
         ]),
+        new("infrasight", "InfraSight", "Merged into Asset Radar (Tech Fingerprint and IP History).", CatalogStatus.Hidden, []),
         new("threatintel", "Threat Intelligence", "External threat intelligence feed.", CatalogStatus.Hidden,
         [
             new("threat-feed", "Threat Feed"),
@@ -113,10 +117,13 @@ internal static class CatalogSeed
             UpdatedAt = SeededAt,
         }).ToArray();
 
+    /// <summary>"module/sub-module" path that a sub-module's seed IDs (row and columns) are derived from.</summary>
+    private static string IdPath(Module module, Sub sub) => $"{sub.Home ?? module.Code}/{sub.Code}";
+
     public static object[] SubModules() =>
         ModuleData.SelectMany(m => m.SubModules.Select((s, index) => (object)new
         {
-            Id = SeedId.For($"submodule:{m.Code}:{s.Code}"),
+            Id = SeedId.For($"submodule:{IdPath(m, s).Replace('/', ':')}"),
             ModuleDefinitionId = SeedId.For($"module:{m.Code}"),
             s.Code,
             s.Name,
@@ -329,8 +336,9 @@ internal static class CatalogSeed
     /// <summary>Every column seed row; sub-modules without an entry get no columns (generic table).</summary>
     public static object[] Columns()
     {
+        // Keys are the sub-modules' ID paths (where they were first seeded), so moving a sub-module keeps its columns.
         var subModulePaths = ModuleData
-            .SelectMany(m => m.SubModules.Select(s => $"{m.Code}/{s.Code}"))
+            .SelectMany(m => m.SubModules.Select(s => IdPath(m, s)))
             .ToHashSet(StringComparer.Ordinal);
 
         var unknown = ColumnData.Keys.Where(k => !subModulePaths.Contains(k)).ToList();

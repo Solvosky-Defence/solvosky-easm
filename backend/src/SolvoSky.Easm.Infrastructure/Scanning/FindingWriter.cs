@@ -156,10 +156,12 @@ internal sealed class FindingWriter(EasmDbContext db, IClock clock)
 
     /// <summary>
     /// SHA-256 of module, sub-module, type, the asset's kind and name, and the key when there is one (lower-case hex,
-    /// 64 characters). Without a key the value is exactly the original one, so existing findings keep matching.
+    /// 64 characters). Without a key the value is exactly the original one, so existing findings keep matching. Moved
+    /// sub-modules use the module they were first fingerprinted with (<see cref="ScanModules.FingerprintModule"/>).
     /// </summary>
     internal static string Fingerprint(string moduleCode, string subModuleCode, string type, Asset asset, string? key = null)
     {
+        moduleCode = ScanModules.FingerprintModule(moduleCode, subModuleCode);
         var normalizedKey = Finding.NormalizeKey(key);
         var text = normalizedKey.Length == 0
             ? $"{moduleCode}|{subModuleCode}|{type}|{asset.Kind}|{asset.Value}"

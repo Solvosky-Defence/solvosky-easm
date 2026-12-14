@@ -81,9 +81,9 @@ const bySeverity = (subtitle: string) => ({
 })
 
 export const moduleViews: Record<string, ModuleViewSpec> = {
-  // ───────────────────────────── AssetScope ─────────────────────────────
+  // ─────────────────── Asset Radar (code "assetscope") ───────────────────
   'assetscope/subdomain-mapper': {
-    idPrefix: 'AS-SD',
+    idPrefix: 'AR-SD',
     kpis: [
       total('Total subdomains', 'Discovered for your domains'),
       criticalHigh('Vulnerable', 'High or critical exposure'),
@@ -117,7 +117,7 @@ export const moduleViews: Record<string, ModuleViewSpec> = {
     },
   },
   'assetscope/whois-watchguard': {
-    idPrefix: 'AS-WH',
+    idPrefix: 'AR-WD',
     kpis: [
       total('Monitored domains', 'Registration records tracked'),
       where('Expiring < 30 days', 'expiryBand', 'Critical (<30d)', 'critical', 'Renew now'),
@@ -158,10 +158,10 @@ export const moduleViews: Record<string, ModuleViewSpec> = {
     },
   },
 
-  // ───────────────────────────── SurfaceWatch ─────────────────────────────
+  // ─────────────── Surface Intelligence (code "surfacewatch") ───────────────
   // Open Ports: one row per IP address and open TCP port; the Domain column lists the host names on that IP.
   'surfacewatch/open-ports': {
-    idPrefix: 'SW-OP',
+    idPrefix: 'SI-PE',
     kpis: [
       total('Open ports', 'Exposed TCP services'),
       criticalHigh('Risky ports', 'Should not be public'),
@@ -196,7 +196,7 @@ export const moduleViews: Record<string, ModuleViewSpec> = {
     },
   },
   'surfacewatch/subdomain-takeover': {
-    idPrefix: 'SW-TK',
+    idPrefix: 'SI-DD',
     kpis: [
       criticalHigh('Vulnerable subdomains', 'Takeover possible'),
       where('Dangling CNAMEs', 'state', 'Dangling', 'high', 'Point to unclaimed resources'),
@@ -231,7 +231,7 @@ export const moduleViews: Record<string, ModuleViewSpec> = {
   },
   // Header Health: one row per site and missing or weak header; a site with nothing to fix has one "all set" row.
   'surfacewatch/header-health': {
-    idPrefix: 'SW-HH',
+    idPrefix: 'SI-SH',
     kpis: [
       distinct('Analyzed sites', 'site', 'Total scanned'),
       where('Missing headers', 'check', 'Missing', 'amber', 'Needs implementation'),
@@ -268,7 +268,7 @@ export const moduleViews: Record<string, ModuleViewSpec> = {
     },
   },
   'surfacewatch/certpulse': {
-    idPrefix: 'SW-CP',
+    idPrefix: 'SI-SC',
     kpis: [
       total('Active certs', 'TLS certificates found'),
       where('Valid', 'certState', 'Valid', 'emerald', 'More than 30 days left'),
@@ -306,7 +306,7 @@ export const moduleViews: Record<string, ModuleViewSpec> = {
     },
   },
   'surfacewatch/waflyzer': {
-    idPrefix: 'SW-WF',
+    idPrefix: 'SI-WS',
     kpis: [
       distinct('Total assets', 'asset', 'Web assets checked'),
       where('WAF detected', 'waf', 'Detected', 'emerald', 'Protected at the edge'),
@@ -340,11 +340,11 @@ export const moduleViews: Record<string, ModuleViewSpec> = {
     },
   },
 
-  // ─────────────────────── Email Security (code "mailshield") ───────────────────────
+  // ─────────────────────── Mail Defense (code "mailshield") ───────────────────────
   ...emailSecurityViews(),
-  // ───────────────────────────── InfraSight ─────────────────────────────
-  'infrasight/tech-stack': {
-    idPrefix: 'IS-TS',
+  // ──────── Asset Radar: Tech Fingerprint and IP History (formerly InfraSight) ────────
+  'assetscope/tech-stack': {
+    idPrefix: 'AR-TF',
     kpis: [
       distinct('Technologies detected', 'technology', 'Across all assets'),
       where('Outdated', 'versionState', 'Outdated', 'amber', 'Update recommended'),
@@ -383,8 +383,8 @@ export const moduleViews: Record<string, ModuleViewSpec> = {
     },
   },
   // IP Tracking (code historic-ip): one row per host with its current address; the row opens the IP history.
-  'infrasight/historic-ip': {
-    idPrefix: 'IS-HI',
+  'assetscope/historic-ip': {
+    idPrefix: 'AR-IH',
     kpis: [
       distinct('Domains tracked', 'host', 'Live hosts monitored'),
       distinct('Previous IPs', 'previousIp', 'Addresses used before'),
@@ -425,10 +425,10 @@ export const moduleViews: Record<string, ModuleViewSpec> = {
     },
   },
 
-  // ───────────────────────────── VulnIntel ─────────────────────────────
+  // ─────────────── Vulnerability Radar (code "vulnintel") ───────────────
   // Vulnerabilities: one row per CVE, software and server; the KPI cards and charts count open ones only.
   'vulnintel/vulnerabilities': {
-    idPrefix: 'VI-CV',
+    idPrefix: 'VR-VU',
     kpis: [
       critical('Critical severity', 'Update these first'),
       {
@@ -469,7 +469,7 @@ export const moduleViews: Record<string, ModuleViewSpec> = {
   },
   // Library Scanner: one row per JavaScript library version on a site with known holes, or a major version behind.
   'vulnintel/library-scanner': {
-    idPrefix: 'VI-LB',
+    idPrefix: 'VR-VL',
     kpis: [
       total('Risky libraries', 'Vulnerable or outdated library versions'),
       where('Vulnerable', 'risk', 'Vulnerable', 'critical', 'With known security holes'),
@@ -506,9 +506,9 @@ export const moduleViews: Record<string, ModuleViewSpec> = {
       ],
     },
   },
-  // Admin Portal: one row per admin page (tool and address) reachable from the internet; read-only checks.
-  'vulnintel/admin-portal': {
-    idPrefix: 'VI-AP',
+  // Admin Exposure (Surface Intelligence, formerly VulnIntel Admin Portal): one row per admin page reachable from the internet; read-only checks.
+  'surfacewatch/admin-portal': {
+    idPrefix: 'SI-AE',
     kpis: [
       total('Exposed portals', 'Admin pages reachable from the internet'),
       where(
@@ -551,11 +551,11 @@ export const moduleViews: Record<string, ModuleViewSpec> = {
     },
   },
 
-  // ───────────────────────────── RepuTrac ─────────────────────────────
+  // ─────────────── Threat Reputation (code "reputrac") ───────────────
   // IP Reputation: one row per public IP of the organisation; score 100 = clean. The details name a
   // source only where it detected something.
   'reputrac/ip-reputation': {
-    idPrefix: 'RT-IP',
+    idPrefix: 'TR-IP',
     kpis: [
       total('Monitored IPs', 'Public addresses checked'),
       where('Blacklisted', 'reputation', 'Listed', 'critical', 'On one or more blacklists'),
@@ -596,7 +596,7 @@ export const moduleViews: Record<string, ModuleViewSpec> = {
   // (clean ones are only counted); trust score 100 = trusted (domain blocklists plus the CertPulse certificate, WHOIS
   // domain age and Email Spoofing results).
   'reputrac/domain-reputation': {
-    idPrefix: 'RT-DM',
+    idPrefix: 'TR-DR',
     kpis: [
       total('Monitored domains', 'Your domains and listed subdomains'),
       criticalHigh('Low trust', 'Critical or high risk'),
@@ -634,9 +634,9 @@ export const moduleViews: Record<string, ModuleViewSpec> = {
     },
   },
 
-  // ───────────────────────────── BrandGuard ─────────────────────────────
+  // ─────────────── Brand Defense (code "brandguard") ───────────────
   'brandguard/social-presence': brandView(
-    'BG-SP',
+    'BD-SS',
     'Detected Profiles',
     'Impersonating or unofficial social media profiles',
     'Profile name',
@@ -649,7 +649,7 @@ export const moduleViews: Record<string, ModuleViewSpec> = {
     ],
   ),
   'brandguard/rogue-app-detection': brandView(
-    'BG-RA',
+    'BD-RA',
     'Suspicious Applications',
     'Cloned or fake apps found on app stores and mirrors',
     'Application',
@@ -663,7 +663,7 @@ export const moduleViews: Record<string, ModuleViewSpec> = {
     [col('indicators', 'Threat indicators', 'tags', true)],
   ),
   'brandguard/domain-impersonation': {
-    idPrefix: 'BG-DI',
+    idPrefix: 'BD-DI',
     kpis: [
       total('Detected domains'),
       criticalHigh('Active threats'),
@@ -693,7 +693,7 @@ export const moduleViews: Record<string, ModuleViewSpec> = {
     },
   },
   'brandguard/fake-website-detection': brandView(
-    'BG-FW',
+    'BD-WI',
     'Fraudulent Websites',
     'Phishing and fake websites using your brand',
     'Website',
@@ -706,7 +706,7 @@ export const moduleViews: Record<string, ModuleViewSpec> = {
     ],
   ),
   'brandguard/code-exposure': brandView(
-    'BG-CE',
+    'BD-CE',
     'Detected Repository Leaks',
     'Public code repositories exposing secrets or internal code',
     'Repository',
@@ -721,7 +721,7 @@ export const moduleViews: Record<string, ModuleViewSpec> = {
     false,
   ),
   'brandguard/brand-visibility': brandView(
-    'BG-BV',
+    'BD-BV',
     'Recent News Mentions',
     'News coverage of your organisation',
     'Headline',
@@ -736,7 +736,7 @@ export const moduleViews: Record<string, ModuleViewSpec> = {
     false,
   ),
   'brandguard/brandmention-radar': brandView(
-    'BG-BM',
+    'BD-BM',
     'Brand Mentions Log',
     'Mentions of your brand across forums, paste sites and channels',
     'Source URL',
@@ -781,7 +781,7 @@ export const moduleViews: Record<string, ModuleViewSpec> = {
     },
   },
 
-  // ───────────────────────────── Dark Web ─────────────────────────────
+  // ─────────────── Dark Web & Leaks (code "darkweb") ───────────────
   'darkweb/card-leak': {
     idPrefix: 'DW-CL',
     kpis: [
@@ -837,7 +837,7 @@ function emailSecurityViews(): Record<string, ModuleViewSpec> {
   })
   return {
     'mailshield/email-spoofing': {
-      idPrefix: 'ES-SP',
+      idPrefix: 'MD-ES',
       kpis: [
         total('Domains monitored', 'Verified domains checked'),
         where('Spoofable', 'summary', 'Spoofable', 'critical', 'No DMARC enforcement'),
@@ -873,7 +873,7 @@ function emailSecurityViews(): Record<string, ModuleViewSpec> {
       },
     },
     'mailshield/mail-security': {
-      idPrefix: 'ES-MS',
+      idPrefix: 'MD-MS',
       kpis: [
         total('Domains monitored', 'Verified domains checked'),
         where('TLS enforced', 'summary', 'TLS enforced', 'emerald', 'MTA-STS in enforce mode'),
@@ -915,7 +915,7 @@ function emailSecurityViews(): Record<string, ModuleViewSpec> {
       },
     },
     'mailshield/bimi-records': {
-      idPrefix: 'ES-BI',
+      idPrefix: 'MD-BI',
       kpis: [
         total('Domains monitored', 'Verified domains checked'),
         where(
@@ -1042,7 +1042,7 @@ function leakViews(): Record<string, ModuleViewSpec> {
       'Customer Leaks',
       'Masked customer identities found in dark web dumps and stealer logs',
       'Customer identifier',
-      'DW-CU',
+      'DW-CR',
     ),
     make(
       'employee-leaks',

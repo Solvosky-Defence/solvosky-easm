@@ -600,7 +600,7 @@ public sealed class AdminHandlerTests
             Today,
             new Allowances(1, 1, 10),
             new SubscriptionTerms(PlanTier.Starter, SubscriptionTerm.OneYear, Today, SubscriptionTerms.EndFor(Today, SubscriptionTerm.OneYear), 100),
-            ["assetscope", "mailshield", "infrasight"]);
+            ["assetscope", "mailshield"]);
         _store.Organizations.Add(organization);
         var address = Identifier.Submit(organization.Id, "ip-address", "8.8.8.8");
         var subdomain = Identifier.Submit(organization.Id, "subdomain", "shop.example.com");
@@ -609,12 +609,12 @@ public sealed class AdminHandlerTests
 
         await _onboarding.QueueFirstScansAsync(organization, [address], default);
 
-        // AssetScope and Email Security work on names only: an address alone starts InfraSight.
-        _queue.Requests.Select(r => r.ModuleCode).ShouldBe(["infrasight"]);
+        // Asset Radar scans addresses too (IP History, Tech Fingerprint); Mail Defense works on names only.
+        _queue.Requests.Select(r => r.ModuleCode).ShouldBe(["assetscope"]);
 
         _queue.Requests.Clear();
         await _onboarding.QueueFirstScansAsync(organization, [subdomain], default);
-        _queue.Requests.Select(r => r.ModuleCode).ShouldBe(["assetscope", "mailshield", "infrasight"], ignoreOrder: true);
+        _queue.Requests.Select(r => r.ModuleCode).ShouldBe(["assetscope", "mailshield"], ignoreOrder: true);
     }
 
     [Fact]
