@@ -30,7 +30,11 @@ internal static class HostScope
     public const int ResolveParallelism = 8;
 
     /// <param name="webOnly">Only hosts that answered on HTTP or HTTPS in the last AssetScope probe (web checks).</param>
-    public static async Task<IReadOnlyList<Asset>> HostsAsync(EasmDbContext db, ScanRunContext run, ScanTarget target, bool webOnly, int max, DateTimeOffset now, CancellationToken cancellationToken)
+    /// <param name="allAddresses">
+    /// Address checks (Open Ports, IP Reputation): every live host, also wildcard names and hosts that have a private
+    /// address next to public ones – only their public addresses are ever contacted (<see cref="ResolveAsync"/>).
+    /// </param>
+    public static async Task<IReadOnlyList<Asset>> HostsAsync(EasmDbContext db, ScanRunContext run, ScanTarget target, bool webOnly, int max, DateTimeOffset now, CancellationToken cancellationToken, bool allAddresses = false)
     {
         ArgumentNullException.ThrowIfNull(target);
         if (target.IsAddress)
@@ -41,7 +45,7 @@ internal static class HostScope
         var root = target.Domain;
         var assets = await db.Assets
             .Where(a => a.RootDomain == root && (a.Kind == AssetKind.Subdomain || a.Kind == AssetKind.Domain)
-                && a.State != AssetState.Inactive && !a.IsWildcard && !a.HasNonPublicAddress
+                && a.State != AssetState.Inactive && (allAddresses || (!a.IsWildcard && !a.HasNonPublicAddress))
                 && (!webOnly || a.Value == root || a.HttpStatus != null || a.HttpsStatus != null))
             .OrderByDescending(a => a.Value == root)
             .ThenBy(a => a.Value.Length)
@@ -76,7 +80,11 @@ internal static class HostScope
     /// Resolves the hosts on both resolvers (paced); unresolved or private-only hosts are left out. An IP address
     /// asset needs no DNS: its own address, if public.
     /// </summary>
-    public static async Task<IReadOnlyList<ScopeHost>> ResolveAsync(IReadOnlyList<Asset> hosts, DnsVerifier dns, CancellationToken cancellationToken)
+    /// <param name="keepKnown">
+    /// Address checks: when the resolvers disagree right now (a DNS hiccup, not "does not exist"), the public addresses
+    /// the Subdomain Mapper proved on both resolvers are used, so no address is skipped because of one bad answer.
+    /// </param>
+    public static async Task<IReadOnlyList<ScopeHost>> ResolveAsync(IReadOnlyList<Asset> hosts, DnsVerifier dns, CancellationToken cancellationToken, bool keepKnown = false)
     {
         ArgumentNullException.ThrowIfNull(hosts);
         ArgumentNullException.ThrowIfNull(dns);
@@ -100,7 +108,9 @@ internal static class HostScope
                 var resolution = await dns.ResolveAsync(host.Value, ct).ConfigureAwait(false);
                 var addresses = resolution.Kind == ResolutionKind.Resolved
                     ? resolution.Addresses.Where(IpRanges.IsPublic).ToList()
-                    : [];
+                    : keepKnown && resolution.Kind == ResolutionKind.Unconfirmed
+                        ? KnownPublic(host)
+                        : [];
                 if (addresses.Count > 0)
                 {
                     results[i] = new ScopeHost(host, addresses, resolution.CnameChain);
@@ -110,6 +120,15 @@ internal static class HostScope
         // Same order as the hosts (the identifier first, then the shortest names).
         return results.OfType<ScopeHost>().ToList();
     }
+
+    /// <summary>Public addresses stored on the host by the Subdomain Mapper (proven on both resolvers then).</summary>
+    internal static List<IPAddress> KnownPublic(Asset host) =>
+        host.Addresses
+            .Select(a => IPAddress.TryParse(a, out var address) ? address : null)
+            .OfType<IPAddress>()
+            .Where(IpRanges.IsPublic)
+            .Distinct()
+            .ToList();
 
     /// <summary>
     /// Writes the host's state to its change history (asset_observations) – only when it differs from the last

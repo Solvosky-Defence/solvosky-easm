@@ -38,6 +38,7 @@ const REASONS: Record<string, string> = {
   abandoned: 'Stopped responding (Worker restarted)',
   domain_timeout: 'A domain hit the time limit; partial results saved',
   subdomain_limit_reached: 'Subdomain limit per domain reached',
+  address_limit: 'Address limit per domain reached (raise AddressScanMaxHosts to check more)',
   dns_unconfirmed: 'Many names could not be confirmed by DNS',
   registry_dns_disagree: 'Registry and DNS disagree; previous data kept',
 }
