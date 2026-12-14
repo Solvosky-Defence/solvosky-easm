@@ -125,15 +125,35 @@ public sealed class UserInvitations(
     public static string Role(UserRole role) => role == UserRole.OrgAdmin ? "Org Admin" : role.ToString();
 }
 
-public sealed class CreateUserHandler(IAdminStore store, UserInvitations invitations)
+public sealed class CreateUserHandler(IAdminStore store, UserInvitations invitations, AdminContext context)
 {
-    public async Task<InvitationResult> HandleAsync(CreateUserRequest request, CancellationToken cancellationToken)
+    public Task<InvitationResult> HandleAsync(CreateUserRequest request, CancellationToken cancellationToken) =>
+        HandleAsync(request, maxNewUsersPerDay: null, cancellationToken);
+
+    /// <param name="request">The account to create.</param>
+    /// <param name="maxNewUsersPerDay">
+    /// Org Admin invitations only: at most this many new accounts per organisation in 24 hours, so suspending and
+    /// inviting again cannot send unlimited e-mails (security audit 2026-12-14, X-a58b2e37a2). Null for Super Admins.
+    /// </param>
+    /// <param name="cancellationToken">Cancels the request.</param>
+    public async Task<InvitationResult> HandleAsync(CreateUserRequest request, int? maxNewUsersPerDay, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
+        await using var seats = await store.BeginSeatChangeAsync(request.OrganizationId, cancellationToken);
         var organization = await OrganizationChecks.LoadAsync(store, request.OrganizationId, cancellationToken);
+        if (maxNewUsersPerDay is { } limit
+            && await store.CountUsersCreatedSinceAsync(organization.Id, context.Now.AddDays(-1), cancellationToken) >= limit)
+        {
+            throw new BusinessRuleException(
+                "invitation_limit_reached",
+                "Invitation limit reached",
+                $"At most {limit.ToString(System.Globalization.CultureInfo.InvariantCulture)} people can be invited per day. Try again tomorrow, or ask SolvoSky support.");
+        }
+
         var usage = await store.GetUsageAsync(organization.Id, cancellationToken);
         var result = await invitations.InviteAsync(organization, request.Name, request.Email, request.Role, usage, cancellationToken);
         await store.SaveChangesAsync(cancellationToken);
+        await seats.CommitAsync(cancellationToken);
         return result;
     }
 }
@@ -154,6 +174,7 @@ public sealed class UpdateUserHandler(IAdminStore store, AdminContext context)
     {
         ArgumentNullException.ThrowIfNull(request);
         var user = await UserChecks.LoadOrganizationUserAsync(store, id, cancellationToken);
+        await using var seats = await store.BeginSeatChangeAsync(user.OrganizationId!.Value, cancellationToken);
         var organization = await OrganizationChecks.LoadAsync(store, user.OrganizationId!.Value, cancellationToken);
 
         if (user.Role != request.Role && user.Status != UserStatus.Disabled)
@@ -171,6 +192,7 @@ public sealed class UpdateUserHandler(IAdminStore store, AdminContext context)
             "user",
             user.Id);
         await store.SaveChangesAsync(cancellationToken);
+        await seats.CommitAsync(cancellationToken);
     }
 }
 
@@ -185,6 +207,7 @@ public sealed class SetUserSuspendedHandler(IAdminStore store, AdminContext cont
             return;
         }
 
+        await using var seats = await store.BeginSeatChangeAsync(user.OrganizationId!.Value, cancellationToken);
         if (suspend)
         {
             user.Disable(context.Now);
@@ -198,6 +221,7 @@ public sealed class SetUserSuspendedHandler(IAdminStore store, AdminContext cont
 
         context.Audit(user.OrganizationId, suspend ? "user.suspended" : "user.reactivated", $"User {(suspend ? "suspended" : "reactivated")}: {user.Email}", "user", user.Id);
         await store.SaveChangesAsync(cancellationToken);
+        await seats.CommitAsync(cancellationToken);
     }
 }
 

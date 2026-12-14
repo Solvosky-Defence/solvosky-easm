@@ -14,6 +14,8 @@ namespace SolvoSky.Easm.Application.Authentication;
 // Self-service "Lost your authenticator?" (product decision 2026-12-01, replaces the administrator reset):
 // password accepted → one-time code to the account's e-mail → new authenticator set up at once.
 // Customer accounts only; Super Admins are recovered by the platform operator.
+// Security audit 2026-12-14: not within 7 days of an e-mail password reset (the mailbox alone must never replace both
+// factors), and only the step issued after the code may set up the new authenticator (never the password alone).
 
 /// <summary>Hash of an e-mailed one-time code, bound to the user so equal codes of different users differ.</summary>
 public static class EmailOtpCodes
@@ -57,7 +59,7 @@ public sealed partial class RequestLostAuthenticatorCodeHandler(
     public async Task<LostAuthenticatorChallenge> HandleAsync(string? stepToken, CancellationToken cancellationToken)
     {
         var (user, surface) = await signIn.ReadStepAsync(stepToken, [StepPurpose.MfaChallenge, StepPurpose.MfaRecovery], cancellationToken);
-        LostAuthenticatorRules.EnsureEligible(user, surface);
+        LostAuthenticatorRules.EnsureEligible(user, surface, signIn.Now);
 
         if (!outbox.Enabled)
         {
@@ -107,9 +109,9 @@ public sealed partial class VerifyLostAuthenticatorCodeHandler(
     {
         ArgumentNullException.ThrowIfNull(command);
         var (user, surface) = await signIn.ReadStepAsync(command.StepToken, StepPurpose.MfaRecovery, cancellationToken);
-        LostAuthenticatorRules.EnsureEligible(user, surface);
-
         var now = signIn.Now;
+        LostAuthenticatorRules.EnsureEligible(user, surface, now);
+
         var otp = await store.FindLatestEmailOtpAsync(user.Id, cancellationToken);
         if (otp is null || !otp.IsUsable(now))
         {
@@ -128,7 +130,7 @@ public sealed partial class VerifyLostAuthenticatorCodeHandler(
         }
 
         otp.MarkUsed(now);
-        user.ResetMfa(); // new security stamp: every session and older step token ends
+        user.ResetMfa(now); // new security stamp: every session and older step token ends
         await store.ReplaceRecoveryCodesAsync(user.Id, [], cancellationToken);
         if (outbox.Enabled)
         {
@@ -137,7 +139,7 @@ public sealed partial class VerifyLostAuthenticatorCodeHandler(
 
         store.AddAudit(AuditEntry.Record(
             now, user.Id, user.OrganizationId, "user.mfa-self-reset", $"Lost authenticator: reset by e-mail code for {user.Email} (sessions ended)", "user", user.Id));
-        var next = signIn.IssueStep(user, SignInNextStep.EnrolMfa, surface);
+        var next = signIn.IssueNewAuthenticatorStep(user, surface); // the only step that may set up the new one
         await store.SaveChangesAsync(cancellationToken);
 
         LogReset(logger, user.Id);
@@ -150,7 +152,7 @@ public sealed partial class VerifyLostAuthenticatorCodeHandler(
 
 internal static class LostAuthenticatorRules
 {
-    public static void EnsureEligible(User user, LoginSurface surface)
+    public static void EnsureEligible(User user, LoginSurface surface, DateTimeOffset now)
     {
         if (surface != LoginSurface.Customer || user.IsSuperAdmin)
         {
@@ -160,9 +162,17 @@ internal static class LostAuthenticatorRules
                 "Super Admin authenticators are reset by the platform operator.");
         }
 
-        if (user.Status != UserStatus.Active || !user.HasMfa)
+        if (user.Status != UserStatus.Active || !(user.HasMfa || user.AwaitsNewAuthenticator))
         {
             throw AuthenticationFailedException.StepExpired();
+        }
+
+        if (user.IsInMfaRecoveryCooldown(now))
+        {
+            throw new BusinessRuleException(
+                "recently_reset",
+                "Not available right now",
+                "For your safety, your authenticator cannot be reset by email within 7 days of a password reset. Sign in with one of your recovery codes, or contact SolvoSky support.");
         }
     }
 }

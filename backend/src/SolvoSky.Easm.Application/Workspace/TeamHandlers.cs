@@ -143,11 +143,15 @@ public sealed class ListTeamHandler(WorkspaceContext context, IAdminQueries quer
 
 public sealed class InviteAnalystHandler(WorkspaceContext context, CreateUserHandler createUser)
 {
+    /// <summary>New Analyst accounts an Org Admin may invite per organisation in 24 hours (shared e-mail quota).</summary>
+    public const int MaxInvitationsPerDay = 10;
+
     public Task<InvitationResult> HandleAsync(InviteAnalystRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
         return createUser.HandleAsync(
             new CreateUserRequest(context.RequireOrganizationId(), request.Name, request.Email, UserRole.Analyst),
+            MaxInvitationsPerDay,
             cancellationToken);
     }
 }

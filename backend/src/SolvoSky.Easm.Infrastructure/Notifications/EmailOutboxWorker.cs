@@ -102,7 +102,10 @@ public sealed partial class EmailOutboxWorker(
         {
             EmailKind.PasswordReset => user.Status == UserStatus.Active && !user.IsSuperAdmin,
             EmailKind.MfaReset => user.Status == UserStatus.Active,
-            EmailKind.MfaEmailCode => user.Status == UserStatus.Active && !user.IsSuperAdmin && user.HasMfa,
+            EmailKind.MfaEmailCode => user.Status == UserStatus.Active
+                && !user.IsSuperAdmin
+                && (user.HasMfa || user.AwaitsNewAuthenticator)
+                && !user.IsInMfaRecoveryCooldown(clock.UtcNow),
             _ => user.Status is UserStatus.PendingInvitation or UserStatus.SetupPending,
         };
         if (user is null || !stillWanted)

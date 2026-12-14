@@ -61,6 +61,26 @@ internal sealed class AdminStore(EasmDbContext db, AdminReferenceData referenceD
             identifiers);
     }
 
+    public async Task<ISeatChangeScope> BeginSeatChangeAsync(Guid organizationId, CancellationToken cancellationToken)
+    {
+        var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        try
+        {
+            // Row lock held until commit/rollback: a second seat change of the same organisation waits here, then reads
+            // the usage that includes the first one. Parameterised; nothing else is locked.
+            await db.Database.ExecuteSqlAsync($"SELECT 1 FROM tenancy.organizations WHERE id = {organizationId} FOR UPDATE", cancellationToken);
+            return new SeatChangeScope(transaction);
+        }
+        catch
+        {
+            await transaction.DisposeAsync();
+            throw;
+        }
+    }
+
+    public Task<int> CountUsersCreatedSinceAsync(Guid organizationId, DateTimeOffset since, CancellationToken cancellationToken) =>
+        db.Users.CountAsync(u => u.OrganizationId == organizationId && u.CreatedAt >= since, cancellationToken);
+
     public Task<User?> FindUserAsync(Guid id, CancellationToken cancellationToken) =>
         db.Users.SingleOrDefaultAsync(u => u.Id == id, cancellationToken);
 

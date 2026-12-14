@@ -72,6 +72,12 @@ public sealed class User : Entity
 
     public DateTimeOffset? PasswordChangedAt { get; private set; }
 
+    /// <summary>
+    /// Last "Forgot password" reset by e-mail. For <see cref="MfaRecoveryCooldown"/> afterwards the authenticator cannot
+    /// also be reset by e-mail, so control of the mailbox alone never replaces both sign-in factors.
+    /// </summary>
+    public DateTimeOffset? PasswordResetAt { get; private set; }
+
     /// <summary>Random value changed on every security-relevant change; sessions carrying an old stamp are invalid.</summary>
     public string SecurityStamp { get; private set; } = string.Empty;
 
@@ -88,6 +94,12 @@ public sealed class User : Entity
     public string? MfaSecretProtected { get; private set; }
 
     public DateTimeOffset? MfaEnabledAt { get; private set; }
+
+    /// <summary>
+    /// Set when the authenticator was removed by "Lost your authenticator?" and the new one is not confirmed yet. Only
+    /// the step issued after the e-mailed code may set up the new authenticator – never a plain password sign-in.
+    /// </summary>
+    public DateTimeOffset? MfaResetAt { get; private set; }
 
     /// <summary>Last accepted TOTP time step – a code for this or an earlier step is rejected (replay protection).</summary>
     public long? LastTotpTimeStep { get; private set; }
@@ -314,9 +326,16 @@ public sealed class User : Entity
         }
 
         SetPassword(passwordHash, now);
+        PasswordResetAt = now;
         FailedSignInCount = 0;
         SignInBlockedUntil = null;
     }
+
+    /// <summary>How long after an e-mail password reset the authenticator cannot also be reset by e-mail.</summary>
+    public static readonly TimeSpan MfaRecoveryCooldown = TimeSpan.FromDays(7);
+
+    /// <summary>True while a recent e-mail password reset blocks the e-mail reset of the authenticator.</summary>
+    public bool IsInMfaRecoveryCooldown(DateTimeOffset now) => PasswordResetAt is { } resetAt && now < resetAt.Add(MfaRecoveryCooldown);
 
     /// <summary>Replaces the hash after a successful sign-in when hashing parameters were upgraded (same password).</summary>
     public void UpgradePasswordHash(string passwordHash)
@@ -327,6 +346,9 @@ public sealed class User : Entity
 
     /// <summary>The authenticator app is set up and confirmed.</summary>
     public bool HasMfa => MfaEnabledAt is not null && MfaSecretProtected is not null;
+
+    /// <summary>The authenticator was reset by e-mail and the new one is not confirmed yet (see <see cref="MfaResetAt"/>).</summary>
+    public bool AwaitsNewAuthenticator => Status == UserStatus.Active && MfaResetAt is not null && MfaEnabledAt is null;
 
     /// <summary>
     /// May set up an authenticator: during activation after the own password was chosen, or as an Active user without
@@ -374,6 +396,7 @@ public sealed class User : Entity
         }
 
         MfaEnabledAt = now;
+        MfaResetAt = null;
         LastTotpTimeStep = acceptedTimeStep;
         Status = UserStatus.Active;
         RotateSecurityStamp();
@@ -392,6 +415,7 @@ public sealed class User : Entity
 
         MfaSecretProtected = null;
         MfaEnabledAt = null;
+        MfaResetAt = null;
         LastTotpTimeStep = null;
         Status = UserStatus.Active;
         RotateSecurityStamp();
@@ -399,19 +423,21 @@ public sealed class User : Entity
 
     /// <summary>
     /// Lost authenticator (FR-AUTH-09, threat T23): the TOTP secret is removed after the user proved control of their
-    /// e-mail with a one-time code. Every session ends, and the
-    /// next sign-in with the password must set up a new authenticator before anything else. Only for active accounts
-    /// that have one; the caller deletes the old recovery codes.
+    /// e-mail with a one-time code. Every session ends. The new authenticator can only be set up with the step issued
+    /// after that code (<see cref="AwaitsNewAuthenticator"/>); a later password sign-in must prove the e-mail again.
+    /// For active accounts that have an authenticator, or whose earlier reset was not finished; the caller deletes
+    /// the old recovery codes.
     /// </summary>
-    public void ResetMfa()
+    public void ResetMfa(DateTimeOffset now)
     {
-        if (Status != UserStatus.Active || !HasMfa)
+        if (Status != UserStatus.Active || !(HasMfa || AwaitsNewAuthenticator))
         {
             throw new InvalidOperationException("Only active accounts with an authenticator can have it reset.");
         }
 
         MfaSecretProtected = null;
         MfaEnabledAt = null;
+        MfaResetAt = now;
         LastTotpTimeStep = null;
         RotateSecurityStamp();
     }

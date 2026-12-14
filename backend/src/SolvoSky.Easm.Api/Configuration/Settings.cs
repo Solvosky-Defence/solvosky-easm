@@ -104,7 +104,7 @@ public sealed class RateLimitingSettings
     /// <summary>Safety net for every request, per client IP.</summary>
     public FixedWindowSettings Global { get; set; } = new() { PermitLimit = 600, WindowSeconds = 60 };
 
-    /// <summary>Sign-in, refresh, password reset – per client IP.</summary>
+    /// <summary>Sign-in, MFA, password reset – per client IP (refresh and sign-out use <see cref="Api"/>).</summary>
     public FixedWindowSettings Auth { get; set; } = new() { PermitLimit = 5, WindowSeconds = 60 };
 
     /// <summary>Normal authenticated API calls – per user (or IP when anonymous).</summary>
@@ -116,8 +116,11 @@ public sealed class RateLimitingSettings
     /// <summary>Scan start – per user (Super Admin).</summary>
     public FixedWindowSettings Scan { get; set; } = new() { PermitLimit = 30, WindowSeconds = 3600 };
 
+    /// <summary>Readiness check (/health/ready, database + Redis) – per client IP. Liveness is not limited.</summary>
+    public FixedWindowSettings Health { get; set; } = new() { PermitLimit = 30, WindowSeconds = 60 };
+
     public static bool IsValid(RateLimitingSettings s) =>
-        s.Global.IsValid() && s.Auth.IsValid() && s.Api.IsValid() && s.Export.IsValid() && s.Scan.IsValid();
+        s.Global.IsValid() && s.Auth.IsValid() && s.Api.IsValid() && s.Export.IsValid() && s.Scan.IsValid() && s.Health.IsValid();
 }
 
 public sealed class FixedWindowSettings
