@@ -318,7 +318,7 @@ export function IdentifiersTable({
           value={removing.value}
           onRemove={(mode) =>
             remove.mutate(
-              { id: removing.id, withResults: mode === 'everything' },
+              { id: removing.id, withResults: mode === 'withData' },
               { onError: (e) => setActionError(apiMessage(e)) },
             )
           }

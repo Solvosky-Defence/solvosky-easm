@@ -356,9 +356,14 @@ public sealed class SetOrganizationSuspendedHandler(IAdminStore store, AdminCont
 }
 
 /// <summary>Hides the organisation (soft delete) and disables all its users. History and audit entries are kept.</summary>
+/// <summary>
+/// Deletes an organisation: it is hidden and suspended and all its users are disabled. <c>withResults</c> = false: its
+/// scan results and history are kept. <c>withResults</c> = true: every scan result of it is deleted for good as well
+/// (assets, findings and their history). Both are audited; the audit log itself is always kept.
+/// </summary>
 public sealed class DeleteOrganizationHandler(IAdminStore store, AdminContext context)
 {
-    public async Task HandleAsync(Guid id, CancellationToken cancellationToken)
+    public async Task HandleAsync(Guid id, bool withResults, CancellationToken cancellationToken)
     {
         var organization = await OrganizationChecks.LoadAsync(store, id, cancellationToken);
         var users = await store.GetOrganizationUsersAsync(id, cancellationToken);
@@ -368,8 +373,18 @@ public sealed class DeleteOrganizationHandler(IAdminStore store, AdminContext co
         }
 
         organization.Suspend(context.Now);
+        if (withResults)
+        {
+            await store.RemoveWithResultsAsync(
+                organization,
+                findings => context.Audit(id, "organization.deleted-with-data",
+                    $"Organization and its data deleted: {organization.Name} ({users.Count} users disabled, {findings} finding{(findings == 1 ? string.Empty : "s")} deleted)", "organization", id),
+                cancellationToken);
+            return;
+        }
+
         store.Remove(organization);
-        context.Audit(id, "organization.deleted", $"Organization deleted: {organization.Name} ({users.Count} users disabled)", "organization", id);
+        context.Audit(id, "organization.deleted", $"Organization deleted (data kept): {organization.Name} ({users.Count} users disabled)", "organization", id);
         await store.SaveChangesAsync(cancellationToken);
     }
 }

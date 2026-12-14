@@ -93,6 +93,13 @@ public interface IAdminStore
     /// </summary>
     Task<int> RemoveWithResultsAsync(Identifier identifier, Action<int> beforeSave, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Removes the organisation AND every scan result of it (assets, findings, their history, change history, WHOIS
+    /// records) in one transaction, together with the other tracked changes (disabled users).
+    /// <paramref name="beforeSave"/> gets the number of findings deleted (for the audit entry).
+    /// </summary>
+    Task<int> RemoveWithResultsAsync(Organization organization, Action<int> beforeSave, CancellationToken cancellationToken);
+
     Task SaveChangesAsync(CancellationToken cancellationToken);
 }
 

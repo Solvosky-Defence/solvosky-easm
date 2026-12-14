@@ -163,7 +163,7 @@ public sealed class AdminHandlerTests
     public async Task UnknownOrganisation_IsNotFound()
     {
         await Should.ThrowAsync<NotFoundException>(() => new SetScanningHandler(_store, _context).HandleAsync(Guid.NewGuid(), false, default));
-        await Should.ThrowAsync<NotFoundException>(() => new DeleteOrganizationHandler(_store, _context).HandleAsync(Guid.NewGuid(), default));
+        await Should.ThrowAsync<NotFoundException>(() => new DeleteOrganizationHandler(_store, _context).HandleAsync(Guid.NewGuid(), withResults: false, default));
     }
 
     [Fact]
@@ -173,12 +173,30 @@ public sealed class AdminHandlerTests
         var user = User.InviteOrganizationUser(EmailAddress.Create("a@example.com"), "A", UserRole.OrgAdmin, organization.Id);
         _store.Users.Add(user);
 
-        await new DeleteOrganizationHandler(_store, _context).HandleAsync(organization.Id, default);
+        await new DeleteOrganizationHandler(_store, _context).HandleAsync(organization.Id, withResults: false, default);
 
         _store.Removed.ShouldContain(organization);
+        _store.Purged.ShouldBeEmpty(); // its scan results are kept
         organization.Status.ShouldBe(OrganizationStatus.Suspended);
         user.Status.ShouldBe(UserStatus.Disabled);
         _store.Audit.Single().Action.ShouldBe("organization.deleted");
+    }
+
+    [Fact]
+    public async Task DeleteOrganizationWithData_DeletesItsResults_DisablesUsers_AndIsRecorded()
+    {
+        var organization = AddOrganization();
+        var user = User.InviteOrganizationUser(EmailAddress.Create("b@example.com"), "B", UserRole.Analyst, organization.Id);
+        _store.Users.Add(user);
+
+        await new DeleteOrganizationHandler(_store, _context).HandleAsync(organization.Id, withResults: true, default);
+
+        _store.Purged.ShouldBe(new object[] { organization });
+        _store.Removed.ShouldContain(organization);
+        user.Status.ShouldBe(UserStatus.Disabled);
+        var audit = _store.Audit.Single();
+        audit.Action.ShouldBe("organization.deleted-with-data");
+        audit.Summary.ShouldEndWith("(1 users disabled, 3 findings deleted)");
     }
 
     [Fact]
@@ -490,7 +508,7 @@ public sealed class AdminHandlerTests
 
         await new RemoveIdentifierHandler(_store, _context).HandleAsync(identifier.Id, withResults: true, default);
 
-        _store.Purged.ShouldBe(new[] { identifier });
+        _store.Purged.ShouldBe(new object[] { identifier });
         _store.Removed.ShouldContain(identifier);
         var audit = _store.Audit.Single();
         audit.Action.ShouldBe("identifier.removed-with-data");
@@ -753,12 +771,18 @@ public sealed class AdminHandlerTests
         public void Remove(Identifier identifier) => Removed.Add(identifier);
 
         /// <summary>Identifiers removed with their data (the real store deletes the results in the database).</summary>
-        public List<Identifier> Purged { get; } = [];
+        public List<object> Purged { get; } = [];
 
-        public Task<int> RemoveWithResultsAsync(Identifier identifier, Action<int> beforeSave, CancellationToken cancellationToken)
+        public Task<int> RemoveWithResultsAsync(Identifier identifier, Action<int> beforeSave, CancellationToken cancellationToken) =>
+            Purge(identifier, beforeSave);
+
+        public Task<int> RemoveWithResultsAsync(Organization organization, Action<int> beforeSave, CancellationToken cancellationToken) =>
+            Purge(organization, beforeSave);
+
+        private Task<int> Purge(object removed, Action<int> beforeSave)
         {
-            Purged.Add(identifier);
-            Removed.Add(identifier);
+            Purged.Add(removed);
+            Removed.Add(removed);
             beforeSave(3);
             Saves++;
             return Task.FromResult(3);

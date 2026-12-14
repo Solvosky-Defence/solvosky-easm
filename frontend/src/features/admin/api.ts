@@ -490,8 +490,11 @@ export const useUpdateOrganization = () =>
     }) => put(`${base}/organizations/${id}`, body),
   )
 
+/** Deletes an organisation; withResults = true also deletes every scan result of it for good. */
 export const useDeleteOrganization = () =>
-  useAdminMutation((id: string) => del(`${base}/organizations/${id}`))
+  useAdminMutation(({ id, withResults }: { id: string; withResults: boolean }) =>
+    del(`${base}/organizations/${encodeURIComponent(id)}${withResults ? '?withResults=true' : ''}`),
+  )
 
 export const useSetOrganizationSuspended = () =>
   useAdminMutation(({ id, suspend }: { id: string; suspend: boolean }) =>
