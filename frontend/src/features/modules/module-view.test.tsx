@@ -48,8 +48,9 @@ describe('moduleView', () => {
     expect(moduleViews['surfacewatch/open-ports']!.table.takedown).toBeFalsy()
   })
 
-  it('keeps the Admin Portal path look and gives Library Scanner its cards and charts', () => {
-    const portal = moduleView('vulnintel', 'admin-portal', [
+  it('keeps the Admin Exposure path look and gives Vulnerable Libraries its cards and charts', () => {
+    // Admin Exposure moved from VulnIntel to Surface Intelligence.
+    const portal = moduleView('surfacewatch', 'admin-portal', [
       { key: 'path', header: 'Path', kind: 'mono', isOptional: false, isSortable: true },
     ])
     expect(portal.table.columns.find((c) => c.key === 'path')!.kind).toBe('portalPath')
