@@ -1,4 +1,4 @@
-import { Download, Pause, Play, Plus, RefreshCw } from 'lucide-react'
+import { Download, History, Pause, Play, Plus, RefreshCw, SlidersHorizontal } from 'lucide-react'
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import { AdminTable } from '../../features/admin/AdminTable'
@@ -41,6 +41,7 @@ import {
 } from '../../features/admin/tables'
 import {
   AdminHeading,
+  IconButton,
   OrgCell,
   PlanPill,
   RowButton,
@@ -172,11 +173,29 @@ export function SubscriptionsPage() {
         const paused = o.subscriptionStatus === 'Paused'
         return (
           <div className="flex flex-wrap gap-1.5">
-            <RowButton tone="primary" onClick={() => setDialog({ id: o.id, renewal: true })}>
-              <RefreshCw className="size-3" aria-hidden="true" /> Renew
-            </RowButton>
-            <RowButton onClick={() => setDialog({ id: o.id, renewal: false })}>Manage</RowButton>
-            <RowButton
+            <IconButton
+              aria-label={`Renew ${o.name}`}
+              title="Renew"
+              className="border-primary bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground"
+              onClick={() => setDialog({ id: o.id, renewal: true })}
+            >
+              <RefreshCw className="size-3.5" aria-hidden="true" />
+            </IconButton>
+            <IconButton
+              aria-label={`Manage ${o.name}`}
+              title="Manage plan and modules"
+              onClick={() => setDialog({ id: o.id, renewal: false })}
+            >
+              <SlidersHorizontal className="size-3.5" aria-hidden="true" />
+            </IconButton>
+            <IconButton
+              aria-label={`${paused ? 'Resume' : 'Pause'} ${o.name}`}
+              title={paused ? 'Resume' : 'Pause'}
+              className={
+                paused
+                  ? 'hover:border-emerald/40 hover:bg-emerald/10 hover:text-emerald'
+                  : 'hover:border-amber/40 hover:bg-amber/10 hover:text-amber'
+              }
               onClick={() =>
                 pause.mutate(
                   { id: o.id, pause: !paused },
@@ -185,15 +204,18 @@ export function SubscriptionsPage() {
               }
             >
               {paused ? (
-                <Play className="size-3" aria-hidden="true" />
+                <Play className="size-3.5" aria-hidden="true" />
               ) : (
-                <Pause className="size-3" aria-hidden="true" />
+                <Pause className="size-3.5" aria-hidden="true" />
               )}
-              {paused ? 'Resume' : 'Pause'}
-            </RowButton>
-            <RowButton onClick={() => navigate(`/admin/organizations/${o.id}?tab=history`)}>
-              History
-            </RowButton>
+            </IconButton>
+            <IconButton
+              aria-label={`History of ${o.name}`}
+              title="History"
+              onClick={() => navigate(`/admin/organizations/${o.id}?tab=history`)}
+            >
+              <History className="size-3.5" aria-hidden="true" />
+            </IconButton>
           </div>
         )
       },
