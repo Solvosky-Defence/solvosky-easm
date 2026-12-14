@@ -257,7 +257,7 @@ public sealed class InfraSightTests
     {
         const string Evidence = """{"summary":"PHP 8.0 is end-of-life","columns":{"technology":{"text":"PHP 8.0","tone":"bad","items":["PHP 8.0","Nginx"]}},"facets":{"category":"CMS","technology":["PHP","Nginx"],"bad key!":"x"}}""";
         var row = new FindingRawRow(
-            Guid.NewGuid(), "IS-TS-2612-0001", "infrasight", "tech-stack", FindingSeverity.High, FindingStatus.Open,
+            Guid.NewGuid(), "AR-TF-2612-0001", "assetscope", "tech-stack", FindingSeverity.High, FindingStatus.Open,
             "example.com", null, DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch, 0, "example.com", AssetState.Active, [], null, null, null, null)
         { Evidence = Evidence };
         var data = new Dictionary<string, object?>(StringComparer.Ordinal);

@@ -11,9 +11,11 @@ public sealed class AdminPortalTests
     private static readonly PageResult NotFound = Page(404, "<title>Not found</title>");
 
     [Fact]
-    public void AdminPortal_IsTheSecondVulnIntelSubModule()
+    public void AdminPortal_IsASurfaceIntelligenceSubModule()
     {
-        ScanModules.ReferencePrefix(ScanModules.AdminPortal).ShouldBe("VI-AP");
+        ScanModules.SubModulesOf(ScanModules.SurfaceWatch).ShouldContain(ScanModules.AdminPortal);
+        ScanModules.SubModulesOf(ScanModules.VulnIntel).ShouldNotContain(ScanModules.AdminPortal);
+        ScanModules.ReferencePrefix(ScanModules.AdminPortal).ShouldBe("SI-AE");
         AdminPortals.Paths.ShouldContain("/phpmyadmin/");
         AdminPortals.Paths.Distinct().Count().ShouldBe(AdminPortals.Paths.Count);
         AdminPortals.All.ShouldAllBe(c => c.Path.StartsWith('/'));

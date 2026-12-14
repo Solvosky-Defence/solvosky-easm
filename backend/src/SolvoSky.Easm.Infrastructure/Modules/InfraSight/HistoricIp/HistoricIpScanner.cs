@@ -48,7 +48,7 @@ internal sealed partial class HistoricIpScanner(
     private int geoLookups;
     private int originChecks;
 
-    public string ModuleCode => ScanModules.InfraSight;
+    public string ModuleCode => ScanModules.AssetScope; // shown as Asset Radar › IP History (formerly InfraSight)
 
     public string SubModuleCode => ScanModules.HistoricIp;
 

@@ -41,7 +41,7 @@ internal sealed partial class TechStackScanner(
     /// <summary>Scan step note "sites_not_checked_{count}" (the CPanel shows it in plain words).</summary>
     public const string NotCheckedCode = "sites_not_checked_";
 
-    public string ModuleCode => ScanModules.InfraSight;
+    public string ModuleCode => ScanModules.AssetScope; // shown as Asset Radar › Tech Fingerprint (formerly InfraSight)
 
     public string SubModuleCode => ScanModules.TechStack;
 

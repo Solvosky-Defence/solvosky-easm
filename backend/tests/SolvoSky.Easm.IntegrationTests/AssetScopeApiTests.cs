@@ -332,9 +332,9 @@ public sealed class AssetScopeApiTests(PostgresApiFactory factory) : IClassFixtu
         }
 
         var month = DateTimeOffset.UtcNow.ToOffset(TimeSpan.FromHours(5.5)).ToString("yyMM", System.Globalization.CultureInfo.InvariantCulture);
-        (await NewFindingAsync(a, "one")).ShouldBe($"AS-SD-{month}-0001");
-        (await NewFindingAsync(a, "two")).ShouldBe($"AS-SD-{month}-0002");
-        (await NewFindingAsync(b, "one")).ShouldBe($"AS-SD-{month}-0001"); // B starts at 1: nothing about A shows
+        (await NewFindingAsync(a, "one")).ShouldBe($"AR-SD-{month}-0001");
+        (await NewFindingAsync(a, "two")).ShouldBe($"AR-SD-{month}-0002");
+        (await NewFindingAsync(b, "one")).ShouldBe($"AR-SD-{month}-0001"); // B starts at 1: nothing about A shows
     }
 
     [Fact]

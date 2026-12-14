@@ -63,14 +63,28 @@ public sealed class DatabaseTests(PostgresApiFactory factory) : IClassFixture<Po
         var modules = json.RootElement.EnumerateArray().ToList();
 
         var codes = modules.Select(m => m.GetProperty("code").GetString()).ToList();
-        codes.ShouldNotContain("darkweb");
+        // InfraSight was merged into Asset Radar (Hidden); Dark Web & Leaks is shown last as Coming soon.
+        codes.ShouldNotContain("infrasight");
         codes.ShouldNotContain("threatintel");
         codes.ShouldNotContain("supplychain");
-        codes.Take(5).ShouldBe(["brandguard", "assetscope", "mailshield", "infrasight", "surfacewatch"]);
+        codes.ShouldBe(["brandguard", "assetscope", "mailshield", "surfacewatch", "reputrac", "vulnintel", "darkweb"]);
+
+        string Name(string code) => modules.Single(m => m.GetProperty("code").GetString() == code).GetProperty("name").GetString()!;
+        Name("assetscope").ShouldBe("Asset Radar");
+        Name("surfacewatch").ShouldBe("Surface Intelligence");
+        Name("darkweb").ShouldBe("Dark Web & Leaks");
 
         var surfaceWatch = modules.Single(m => m.GetProperty("code").GetString() == "surfacewatch");
         surfaceWatch.GetProperty("status").GetString().ShouldBe(nameof(CatalogStatus.Active));
-        surfaceWatch.GetProperty("subModules").GetArrayLength().ShouldBe(5);
+        surfaceWatch.GetProperty("subModules").GetArrayLength().ShouldBe(6);
+
+        // Moved sub-modules: Tech Fingerprint and IP History under Asset Radar, Admin Exposure under Surface Intelligence.
+        static List<string?> Subs(JsonElement module) =>
+            module.GetProperty("subModules").EnumerateArray().Select(s => s.GetProperty("code").GetString()).ToList();
+        Subs(modules.Single(m => m.GetProperty("code").GetString() == "assetscope"))
+            .ShouldBe(["subdomain-mapper", "whois-watchguard", "historic-ip", "tech-stack"]);
+        Subs(surfaceWatch).Last().ShouldBe("admin-portal");
+        Subs(modules.Single(m => m.GetProperty("code").GetString() == "vulnintel")).ShouldBe(["vulnerabilities", "library-scanner"]);
     }
 
     [Fact]

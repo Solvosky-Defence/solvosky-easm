@@ -339,7 +339,7 @@ export function ScanningSettingsTab() {
       <Section title="What scans check">
         <SwitchRow
           label="Port scan"
-          help="SurfaceWatch Open Ports connects to a fixed list of ports on customers’ own servers. Off: earlier results stay."
+          help="Surface Intelligence Port Exposure connects to a fixed list of ports on customers’ own servers. Off: earlier results stay."
           checked={draft.portScan}
           onChange={(portScan) => set({ portScan })}
           serverDefault={isDefault('portScan')}

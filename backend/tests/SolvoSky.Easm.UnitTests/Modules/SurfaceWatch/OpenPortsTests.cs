@@ -100,7 +100,7 @@ public sealed class OpenPortsTests
     public void Open_ports_is_a_surfacewatch_sub_module_that_accepts_ip_identifiers()
     {
         ScanModules.SubModulesOf(ScanModules.SurfaceWatch).ShouldContain(ScanModules.OpenPorts);
-        ScanModules.ReferencePrefix(ScanModules.OpenPorts).ShouldBe("SW-OP");
+        ScanModules.ReferencePrefix(ScanModules.OpenPorts).ShouldBe("SI-PE");
         ScanModules.IdentifierTypes[ScanModules.SurfaceWatch].ShouldContain(ScanModules.IpAddressType);
     }
 

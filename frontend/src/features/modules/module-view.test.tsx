@@ -55,7 +55,7 @@ describe('moduleView', () => {
     expect(portal.table.columns.find((c) => c.key === 'path')!.kind).toBe('portalPath')
 
     const libraries = moduleViews['vulnintel/library-scanner']!
-    expect(libraries.idPrefix).toBe('VI-LB')
+    expect(libraries.idPrefix).toBe('VR-VL')
     expect(libraries.table.columns.map((c) => c.key)).toEqual(
       expect.arrayContaining(['domain', 'library', 'version']),
     )
@@ -72,10 +72,10 @@ describe('moduleView', () => {
       'mailshield/email-spoofing',
       'mailshield/mail-security',
       'mailshield/bimi-records',
-      'infrasight/tech-stack',
-      'infrasight/historic-ip',
+      'assetscope/tech-stack',
+      'assetscope/historic-ip',
       'vulnintel/library-scanner',
-      'vulnintel/admin-portal',
+      'surfacewatch/admin-portal',
       'reputrac/domain-reputation',
     ]) {
       expect(header(key, 'domain'), key).toBe('Asset')
@@ -84,9 +84,9 @@ describe('moduleView', () => {
 
     const keys = (key: string) => moduleViews[key]!.table.columns.map((c) => c.key)
     expect(keys('mailshield/mail-security')).not.toContain('issue')
-    expect(keys('infrasight/tech-stack')).not.toContain('versionState')
+    expect(keys('assetscope/tech-stack')).not.toContain('versionState')
     expect(keys('surfacewatch/header-health')).not.toContain('impact')
-    const techDomain = moduleViews['infrasight/tech-stack']!.table.columns.find(
+    const techDomain = moduleViews['assetscope/tech-stack']!.table.columns.find(
       (c) => c.key === 'domain',
     )!
     expect(techDomain.subKey).toBeUndefined()
@@ -101,7 +101,7 @@ describe('moduleView', () => {
       { key: 'state', header: 'State', kind: 'muted', isOptional: true, isSortable: true },
     ])
     expect(subdomains.table.columns.find((c) => c.key === 'state')!.kind).toBe('liveState')
-    const location = moduleViews['infrasight/historic-ip']!.table.columns.find(
+    const location = moduleViews['assetscope/historic-ip']!.table.columns.find(
       (c) => c.key === 'location',
     )!
     expect(location.subKey).toBe('previousLocation')
