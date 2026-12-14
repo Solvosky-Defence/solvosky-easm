@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronsLeft, ChevronsRight } from 'lucide-react'
+import { ChevronDown, ChevronsLeft } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { createContext, useContext, useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
@@ -53,17 +53,17 @@ export function SidebarShell({
     }
   }, [collapsed])
 
-  const ToggleIcon = collapsed ? ChevronsRight : ChevronsLeft
-  const toggle = (
+  // Open: the « button collapses the menu. Collapsed: the logo itself opens it again (no extra button at the bottom).
+  const collapseButton = (
     <button
       type="button"
-      onClick={() => setCollapsed((value) => !value)}
+      onClick={() => setCollapsed(true)}
       className="grid size-9 shrink-0 place-items-center rounded-full border border-sidebar-border text-muted-foreground transition duration-150 hover:border-primary/40 hover:bg-sidebar-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
-      aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-      title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-      aria-expanded={!collapsed}
+      aria-label="Collapse sidebar"
+      title="Collapse sidebar"
+      aria-expanded
     >
-      <ToggleIcon className="size-4" aria-hidden="true" />
+      <ChevronsLeft className="size-4" aria-hidden="true" />
     </button>
   )
 
@@ -72,7 +72,7 @@ export function SidebarShell({
       <aside
         className={cn(
           'flex h-full shrink-0 flex-col overflow-hidden rounded-3xl border border-sidebar-border bg-sidebar shadow-[0_18px_40px_-28px_rgb(0_0_0/0.45)] transition-[width] duration-200',
-          collapsed ? 'w-[72px]' : 'w-[272px]',
+          collapsed ? 'w-[72px]' : 'w-[288px]',
         )}
       >
         <div
@@ -81,11 +81,26 @@ export function SidebarShell({
             collapsed ? 'justify-center px-2' : 'justify-between pl-5 pr-4',
           )}
         >
-          <span className="flex min-w-0 items-center gap-2.5">
-            <LogoMark className="shrink-0" />
-            {!collapsed && <LogoWordmark tagline={tagline} />}
-          </span>
-          {!collapsed && toggle}
+          {collapsed ? (
+            <button
+              type="button"
+              onClick={() => setCollapsed(false)}
+              className="grid place-items-center rounded-xl p-1 transition duration-150 hover:bg-sidebar-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+              aria-label="Expand sidebar"
+              title="Expand sidebar"
+              aria-expanded={false}
+            >
+              <LogoMark className="shrink-0" />
+            </button>
+          ) : (
+            <>
+              <span className="flex min-w-0 items-center gap-2.5">
+                <LogoMark className="shrink-0" />
+                <LogoWordmark tagline={tagline} />
+              </span>
+              {collapseButton}
+            </>
+          )}
         </div>
 
         <nav
@@ -95,14 +110,10 @@ export function SidebarShell({
           {children}
         </nav>
 
-        {collapsed ? (
-          <div className="flex justify-center border-t border-sidebar-border p-3">{toggle}</div>
-        ) : (
-          footer && (
-            <div className="border-t border-sidebar-border px-5 py-3 text-[10.5px] text-muted-foreground/70">
-              {footer}
-            </div>
-          )
+        {!collapsed && footer && (
+          <div className="border-t border-sidebar-border px-5 py-3 text-[10.5px] text-muted-foreground/70">
+            {footer}
+          </div>
         )}
       </aside>
     </SidebarContext.Provider>
@@ -134,6 +145,12 @@ function SmallBadge({ children }: { children: ReactNode }) {
     </span>
   )
 }
+
+/**
+ * Menu names are always shown in full: a long module or sub-module name wraps onto a second line instead of being
+ * cut off with "…" (names come from the catalogue and can be long, e.g. "Vulnerability Radar").
+ */
+const navLabel = 'min-w-0 break-words leading-snug'
 
 const itemBase =
   'group/nav grid items-center gap-3 rounded-xl px-2.5 py-1.5 text-[14.5px] font-medium outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-primary/40'
@@ -192,7 +209,7 @@ export function NavItemLink({ item }: { item: NavItem }) {
         {({ isActive }) => (
           <>
             <IconTile icon={Icon} accent={item.accent ?? 'primary'} active={isActive} />
-            {!collapsed && <span className="truncate">{item.label}</span>}
+            {!collapsed && <span className={navLabel}>{item.label}</span>}
             {!collapsed && (item.badge ? <SmallBadge>{item.badge}</SmallBadge> : <span />)}
           </>
         )}
@@ -254,7 +271,7 @@ export function NavGroup({
         <IconTile icon={Icon} accent={accent} active={active} />
         {!collapsed && (
           <>
-            <span className={cn('truncate', active && 'font-semibold')}>{label}</span>
+            <span className={cn(navLabel, active && 'font-semibold')}>{label}</span>
             {badge ? <SmallBadge>{badge}</SmallBadge> : <span />}
             <ChevronDown
               className={cn(
@@ -313,7 +330,7 @@ export function SubNavLink({
                 aria-hidden="true"
               />
             )}
-            <span className="truncate">{label}</span>
+            <span className={cn(navLabel, 'min-w-0 flex-1')}>{label}</span>
             {badge && (
               <span className="ml-auto">
                 <SmallBadge>{badge}</SmallBadge>
