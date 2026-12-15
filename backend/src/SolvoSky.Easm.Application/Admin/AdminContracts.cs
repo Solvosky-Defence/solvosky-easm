@@ -122,7 +122,15 @@ public interface IAdminQueries
 
     Task<OrganizationDetailDto?> GetOrganizationAsync(Guid id, DateOnly today, CancellationToken cancellationToken);
 
-    Task<IReadOnlyList<SubscriptionEventDto>> GetSubscriptionHistoryAsync(Guid organizationId, CancellationToken cancellationToken);
+    /// <summary>
+    /// Subscription history, newest first, with "what changed" and "changed by". <paramref name="from"/> and
+    /// <paramref name="to"/> limit the entries returned; the changes are always worked out from the full history.
+    /// </summary>
+    Task<IReadOnlyList<SubscriptionEventDto>> GetSubscriptionHistoryAsync(
+        Guid organizationId,
+        DateTimeOffset? from,
+        DateTimeOffset? to,
+        CancellationToken cancellationToken);
 
     Task<IReadOnlyList<ModuleSettingDto>> GetModuleSettingsAsync(Guid organizationId, CancellationToken cancellationToken);
 
@@ -135,6 +143,9 @@ public interface IAdminQueries
     Task<PagedResult<TakedownDto>> ListTakedownsAsync(TakedownListQuery query, CancellationToken cancellationToken);
 
     Task<PagedResult<ActivityDto>> ListActivityAsync(ActivityListQuery query, CancellationToken cancellationToken);
+
+    /// <summary>The same filters and sort as <see cref="ListActivityAsync"/>, at most <paramref name="max"/> rows (exports).</summary>
+    Task<IReadOnlyList<ActivityDto>> ExportActivityAsync(ActivityListQuery query, int max, CancellationToken cancellationToken);
 }
 
 // ── DTOs ──────────────────────────────────────────────────────────────────────────────────────────────
@@ -194,7 +205,9 @@ public sealed record SubscriptionEventDto(
     DateOnly EndsOn,
     decimal Amount,
     SubscriptionStatus Status,
-    AllowancesDto Allowances);
+    AllowancesDto Allowances,
+    string? ChangedBy,
+    IReadOnlyList<string> Changes);
 
 public sealed record ModuleSettingDto(string ModuleCode, ScanMode Mode, DateTimeOffset? LastRequestedAt);
 

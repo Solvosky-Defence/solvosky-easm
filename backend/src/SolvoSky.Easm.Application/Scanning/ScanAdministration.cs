@@ -94,6 +94,12 @@ public interface IScanAdministration
 
     Task<ScanDetailDto?> GetAsync(Guid scanId, CancellationToken cancellationToken);
 
+    /// <summary>The same filters and sort as <see cref="ListAsync"/>, at most <paramref name="max"/> rows (exports).</summary>
+    Task<IReadOnlyList<ScanListItemDto>> ExportAsync(ScanListQuery query, int max, CancellationToken cancellationToken);
+
+    /// <summary>Light rows of one organisation's scans for the history summary, newest first, at most <paramref name="max"/>.</summary>
+    Task<IReadOnlyList<ScanSummaryRow>> ListForSummaryAsync(Guid organizationId, int max, CancellationToken cancellationToken);
+
     Task<(int Queued, int Running, DateTimeOffset? OldestWaitingSince)> CountActiveAsync(CancellationToken cancellationToken);
 
     /// <summary>Writes the kill switch and, when switching off, asks every running scan to stop. Saves at once.</summary>

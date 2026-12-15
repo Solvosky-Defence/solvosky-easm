@@ -7,6 +7,7 @@ import type { ListParams, ScanListItem, ScanStatus, ScanTrigger } from './api'
 import { apiMessage, formatDateTime } from './format'
 import { SkeletonRows, SkeletonStatusRow } from '../../components/ui/Skeleton'
 import { ConfirmModal, Modal, RowButton, Stacked, StatusBadge } from './ui'
+import { TableHistoryControls } from './history/TableHistoryControls'
 import { useModuleOptions } from './use-module-options'
 import { useTableState } from './use-table-state'
 
@@ -273,7 +274,12 @@ export function ScansTable({
         ]}
         title={title}
         subtitle={subtitle}
-        headerActions={headerActions}
+        headerActions={
+          <>
+            <TableHistoryControls table={table} exportUrl="/admin/scans/export" />
+            {headerActions}
+          </>
+        }
         minWidth={1000}
         emptyTitle="No scans yet"
         emptyDescription="Scans appear here when a domain is verified, a module is set to Auto or someone uses Scan now."

@@ -3,6 +3,7 @@ using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
 
 using SolvoSky.Easm.Application.Admin;
+using SolvoSky.Easm.Application.Admin.History;
 using SolvoSky.Easm.Application.Common.Paging;
 using SolvoSky.Easm.Application.Scanning;
 using SolvoSky.Easm.Domain.Audit;
@@ -148,18 +149,38 @@ internal sealed class AdminQueries(EasmDbContext db, AdminReferenceData referenc
             organization.CreatedAt);
     }
 
-    public async Task<IReadOnlyList<SubscriptionEventDto>> GetSubscriptionHistoryAsync(Guid organizationId, CancellationToken cancellationToken)
+    /// <summary>Subscription history entries read per organisation (years of changes fit easily).</summary>
+    private const int MaxSubscriptionEvents = 5_000;
+
+    public async Task<IReadOnlyList<SubscriptionEventDto>> GetSubscriptionHistoryAsync(
+        Guid organizationId,
+        DateTimeOffset? from,
+        DateTimeOffset? to,
+        CancellationToken cancellationToken)
     {
+        // Oldest first, so each entry is compared with the one before it ("what changed"), then filtered and reversed.
         var events = await db.SubscriptionEvents
             .IgnoreQueryFilters()
             .AsNoTracking()
             .Where(e => e.OrganizationId == organizationId)
             .OrderByDescending(e => e.OccurredAt)
-            .Take(500)
+            .ThenByDescending(e => e.Id)
+            .Take(MaxSubscriptionEvents)
             .ToListAsync(cancellationToken);
+        events.Reverse();
 
-        return events
-            .Select(e => new SubscriptionEventDto(
+        var actorIds = events.Where(e => e.CreatedBy is not null).Select(e => e.CreatedBy!.Value).Distinct().ToList();
+        var actors = await db.Users.IgnoreQueryFilters().AsNoTracking()
+            .Where(u => actorIds.Contains(u.Id))
+            .ToDictionaryAsync(u => u.Id, u => u.DisplayName, cancellationToken);
+        var moduleNames = await db.ModuleDefinitions.AsNoTracking().ToDictionaryAsync(m => m.Code, m => m.Name, cancellationToken);
+        string ModuleName(string code) => moduleNames.TryGetValue(code, out var name) ? name : code;
+
+        var result = new List<SubscriptionEventDto>(events.Count);
+        SubscriptionEventDto? previous = null;
+        foreach (var e in events)
+        {
+            var entry = new SubscriptionEventDto(
                 e.Id,
                 e.OccurredAt,
                 e.Action,
@@ -170,7 +191,17 @@ internal sealed class AdminQueries(EasmDbContext db, AdminReferenceData referenc
                 e.EndsOn,
                 e.Amount,
                 e.Status,
-                new AllowancesDto(e.OrgAdminAllowance, e.AnalystAllowance, e.IdentifierAllowance)))
+                new AllowancesDto(e.OrgAdminAllowance, e.AnalystAllowance, e.IdentifierAllowance),
+                e.CreatedBy is { } actor && actors.TryGetValue(actor, out var actorName) ? actorName : null,
+                []);
+            entry = entry with { Changes = SubscriptionChanges.Describe(previous, entry, ModuleName) };
+            result.Add(entry);
+            previous = entry;
+        }
+
+        return result
+            .Where(e => (from is null || e.OccurredAt >= from) && (to is null || e.OccurredAt <= to))
+            .Reverse()
             .ToList();
     }
 
@@ -295,6 +326,20 @@ internal sealed class AdminQueries(EasmDbContext db, AdminReferenceData referenc
     public async Task<PagedResult<ActivityDto>> ListActivityAsync(ActivityListQuery query, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(query);
+        var source = FilterActivity(query);
+
+        var sort = SortSpec.Parse(query.Sort, ActivityListQuery.SortFields, "-occurredAt");
+        var request = query.ToPageRequest();
+        var total = await source.LongCountAsync(cancellationToken);
+        List<ActivityDto> items = total <= request.Skip
+            ? []
+            : await ActivityRows(source.ApplySort(sort, ActivitySort).Skip(request.Skip).Take(request.PageSize)).ToListAsync(cancellationToken);
+
+        return new PagedResult<ActivityDto>(items, request.Page, request.PageSize, total);
+    }
+
+    private IQueryable<AuditEntry> FilterActivity(ActivityListQuery query)
+    {
         var source = db.AuditEntries.IgnoreQueryFilters().AsNoTracking();
 
         if (query.OrganizationId is { } organizationId)
@@ -322,14 +367,15 @@ internal sealed class AdminQueries(EasmDbContext db, AdminReferenceData referenc
             source = source.Where(a => EF.Functions.ILike(a.Summary, pattern, Like.EscapeCharacter));
         }
 
-        var sort = SortSpec.Parse(query.Sort, ActivityListQuery.SortFields, "-occurredAt");
-        var request = query.ToPageRequest();
-        var total = await source.LongCountAsync(cancellationToken);
-        List<ActivityDto> items = total <= request.Skip
-            ? []
-            : await ActivityRows(source.ApplySort(sort, ActivitySort).Skip(request.Skip).Take(request.PageSize)).ToListAsync(cancellationToken);
+        return source;
+    }
 
-        return new PagedResult<ActivityDto>(items, request.Page, request.PageSize, total);
+    public async Task<IReadOnlyList<ActivityDto>> ExportActivityAsync(ActivityListQuery query, int max, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+        var sort = SortSpec.Parse(query.Sort, ActivityListQuery.SortFields, "-occurredAt");
+        return await ActivityRows(FilterActivity(query).ApplySort(sort, ActivitySort).Take(Math.Clamp(max, 1, 50_000)))
+            .ToListAsync(cancellationToken);
     }
 
     // ── Shared pieces ──────────────────────────────────────────────────────────────────────────────────

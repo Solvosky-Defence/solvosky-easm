@@ -32,6 +32,37 @@ internal sealed class ScanAdministration(EasmDbContext db) : IScanAdministration
     public async Task<PagedResult<ScanListItemDto>> ListAsync(ScanListQuery query, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(query);
+        var source = Filter(query);
+        var sort = SortSpec.Parse(query.Sort, ScanListQuery.SortFields, "-createdAt");
+        var page = query.ToPageRequest();
+        var total = await source.LongCountAsync(cancellationToken).ConfigureAwait(false);
+        List<ScanListItemDto> items = total <= page.Skip
+            ? []
+            : await Rows(source.ApplySort(sort, Sort).Skip(page.Skip).Take(page.PageSize)).ToListAsync(cancellationToken).ConfigureAwait(false);
+
+        return new PagedResult<ScanListItemDto>(items, page.Page, page.PageSize, total);
+    }
+
+    public async Task<IReadOnlyList<ScanListItemDto>> ExportAsync(ScanListQuery query, int max, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+        var sort = SortSpec.Parse(query.Sort, ScanListQuery.SortFields, "-createdAt");
+        return await Rows(Filter(query).ApplySort(sort, Sort).Take(Math.Clamp(max, 1, 50_000)))
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+    }
+
+    public async Task<IReadOnlyList<ScanSummaryRow>> ListForSummaryAsync(Guid organizationId, int max, CancellationToken cancellationToken) =>
+        await db.ScanJobs.IgnoreQueryFilters().AsNoTracking()
+            .Where(s => s.OrganizationId == organizationId)
+            .OrderByDescending(s => s.CreatedAt)
+            .Take(Math.Clamp(max, 1, 100_000))
+            .Select(s => new ScanSummaryRow(s.ModuleCode, s.Status, s.CreatedAt, s.StartedAt, s.FinishedAt, s.FindingsOpened, s.FindingsResolved))
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+    private IQueryable<ScanJob> Filter(ScanListQuery query)
+    {
         var source = db.ScanJobs.IgnoreQueryFilters().AsNoTracking();
 
         if (query.OrganizationId is { } organizationId)
@@ -71,14 +102,7 @@ internal sealed class ScanAdministration(EasmDbContext db) : IScanAdministration
             source = source.Where(s => organizations.Contains(s.OrganizationId) || EF.Functions.ILike(s.ModuleCode, pattern, Like.EscapeCharacter));
         }
 
-        var sort = SortSpec.Parse(query.Sort, ScanListQuery.SortFields, "-createdAt");
-        var page = query.ToPageRequest();
-        var total = await source.LongCountAsync(cancellationToken).ConfigureAwait(false);
-        List<ScanListItemDto> items = total <= page.Skip
-            ? []
-            : await Rows(source.ApplySort(sort, Sort).Skip(page.Skip).Take(page.PageSize)).ToListAsync(cancellationToken).ConfigureAwait(false);
-
-        return new PagedResult<ScanListItemDto>(items, page.Page, page.PageSize, total);
+        return source;
     }
 
     public async Task<ScanDetailDto?> GetAsync(Guid scanId, CancellationToken cancellationToken)

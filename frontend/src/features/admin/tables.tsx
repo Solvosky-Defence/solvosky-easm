@@ -21,6 +21,7 @@ import { InvitationDialog, ReviewIdentifierDialog, UserForm } from './forms'
 import { ConfirmModal, IconButton, RowButton, Stacked, StatusBadge } from './ui'
 import { useOrganizationFilter } from './org-filter'
 import { RemoveIdentifierDialog } from './RemoveIdentifierDialog'
+import { TableHistoryControls } from './history/TableHistoryControls'
 import { useTableState } from './use-table-state'
 
 // Server-side tables used both on their own CPanel page and inside an organization's tabs.
@@ -410,6 +411,7 @@ export function ActivityTable({
           : []
       }
       title={title}
+      headerActions={<TableHistoryControls table={table} exportUrl="/admin/activity/export" />}
       minWidth={760}
       emptyTitle="No activity yet"
       emptyDescription="Every change made in the CPanel is recorded here."
