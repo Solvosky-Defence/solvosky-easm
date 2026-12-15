@@ -117,6 +117,70 @@ public sealed partial class LostAuthenticatorTests(PostgresApiFactory factory) :
     }
 
     [Fact]
+    public async Task AfterTheEmailCode_ThePasswordAlone_CannotSetUpTheNewAuthenticator()
+    {
+        // Security audit 2026-12-14 (X-1344b64247 / X-262f44a3f7): someone with only the password must not slip in
+        // between the owner's e-mail proof and the owner's new authenticator.
+        var email = await ActiveOrgAdminAsync();
+        await using var app = StrictWithEmail();
+        await EnrolMfaAsync(app, email);
+        using var owner = Client(app);
+        var ownerEnrolStep = await ResetByEmailCodeAsync(app, owner, email);
+
+        using var attacker = Client(app);
+        var attackerStep = await PasswordStepAsync(attacker, email, expectedNext: "Mfa"); // not "EnrolMfa"
+        using var setup = await attacker.PostAsJsonAsync("/api/v1/auth/activation/mfa/setup", new { stepToken = attackerStep });
+        setup.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+        using var code = await attacker.PostAsJsonAsync("/api/v1/auth/mfa/verify", new { stepToken = attackerStep, code = "123456" });
+        code.StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity);
+        (await JsonAsync(code)).GetProperty("code").GetString().ShouldBe("new_authenticator_pending");
+
+        // The owner's step from the e-mailed code still works and finishes the set-up.
+        using var ownerSetup = await owner.PostAsJsonAsync("/api/v1/auth/activation/mfa/setup", new { stepToken = ownerEnrolStep });
+        ownerSetup.StatusCode.ShouldBe(HttpStatusCode.OK, await ownerSetup.Content.ReadAsStringAsync());
+        var secret = SecretFromUri((await JsonAsync(ownerSetup)).GetProperty("otpAuthUri").GetString()!);
+        using var confirm = await owner.PostAsJsonAsync("/api/v1/auth/activation/mfa/confirm", new { stepToken = ownerEnrolStep, code = Totp.ComputeCode(secret, Totp.TimeStep(DateTimeOffset.UtcNow)) });
+        confirm.StatusCode.ShouldBe(HttpStatusCode.OK, await confirm.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
+    public async Task AnOwnerWhoAbandonedTheSetUp_ProvesTheEmailAgain_AndFinishes()
+    {
+        var email = await ActiveOrgAdminAsync();
+        await using var app = StrictWithEmail();
+        await EnrolMfaAsync(app, email);
+        using var client = Client(app);
+        await ResetByEmailCodeAsync(app, client, email); // set-up step dropped (tab closed)
+
+        var newStep = await ResetByEmailCodeAsync(app, client, email); // next sign-in: code step, then e-mail again
+        using var setup = await client.PostAsJsonAsync("/api/v1/auth/activation/mfa/setup", new { stepToken = newStep });
+        setup.StatusCode.ShouldBe(HttpStatusCode.OK, await setup.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
+    public async Task AfterAnEmailPasswordReset_TheAuthenticatorCannotAlsoBeResetByEmail()
+    {
+        // Security audit 2026-12-14 (X-beb7c0c5a7): the mailbox alone must not replace both sign-in factors.
+        var email = await ActiveOrgAdminAsync();
+        await using var app = StrictWithEmail();
+        await EnrolMfaAsync(app, email);
+        await factory.WithDbAsync(async db =>
+        {
+            var user = await db.Users.IgnoreQueryFilters().SingleAsync(u => u.Email == email);
+            user.ResetPassword(user.PasswordHash!, DateTimeOffset.UtcNow); // as "Forgot password" does, same password kept
+            return await db.SaveChangesAsync();
+        });
+
+        using var client = Client(app);
+        var mfaStep = await PasswordStepAsync(client, email, expectedNext: "Mfa");
+        using var lost = await client.PostAsJsonAsync("/api/v1/auth/mfa/lost", new { stepToken = mfaStep });
+        lost.StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity);
+        (await JsonAsync(lost)).GetProperty("code").GetString().ShouldBe("recently_reset");
+        await ProcessAsync(app);
+        _sender.For(email).ShouldNotContain(e => e.Subject == "Your SolvoSky Defender verification code");
+    }
+
+    [Fact]
     public async Task WithoutAPasswordStep_NoCodeIsSent()
     {
         await using var app = StrictWithEmail();
@@ -162,6 +226,22 @@ public sealed partial class LostAuthenticatorTests(PostgresApiFactory factory) :
         using var confirm = await client.PostAsJsonAsync("/api/v1/auth/activation/mfa/confirm", new { stepToken, code = Totp.ComputeCode(secret, Totp.TimeStep(DateTimeOffset.UtcNow)) });
         confirm.StatusCode.ShouldBe(HttpStatusCode.OK, await confirm.Content.ReadAsStringAsync());
         return (secret, (await JsonAsync(confirm)).GetProperty("accessToken").GetString()!);
+    }
+
+    /// <summary>Password → "Lost your authenticator?" → e-mailed code; returns the step that sets up the new authenticator.</summary>
+    private async Task<string> ResetByEmailCodeAsync(WebApplicationFactory<Program> app, HttpClient client, string email)
+    {
+        var mfaStep = await PasswordStepAsync(client, email, expectedNext: "Mfa");
+        using var lost = await client.PostAsJsonAsync("/api/v1/auth/mfa/lost", new { stepToken = mfaStep });
+        lost.StatusCode.ShouldBe(HttpStatusCode.OK, await lost.Content.ReadAsStringAsync());
+        var recoveryStep = (await JsonAsync(lost)).GetProperty("stepToken").GetString()!;
+        await ProcessAsync(app);
+        var code = CodeIn(_sender.For(email).Last(e => e.Subject == "Your SolvoSky Defender verification code"));
+        using var verify = await client.PostAsJsonAsync("/api/v1/auth/mfa/lost/verify", new { stepToken = recoveryStep, code });
+        verify.StatusCode.ShouldBe(HttpStatusCode.OK, await verify.Content.ReadAsStringAsync());
+        var next = await JsonAsync(verify);
+        next.GetProperty("next").GetString().ShouldBe(nameof(SignInNextStep.EnrolMfa));
+        return next.GetProperty("stepToken").GetString()!;
     }
 
     private static async Task ProcessAsync(WebApplicationFactory<Program> app)

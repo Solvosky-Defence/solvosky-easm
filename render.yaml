@@ -46,7 +46,12 @@ services:
       # <project>.vercel.app (host name only)
       - key: Turnstile__AllowedHostnames__0
         sync: false
-      # Users reach the API through the frontend proxy (shared addresses), so allow a few more sign-ins per minute.
+      # Real visitor address behind the Vercel proxy (rate limits per user, not per shared Vercel address): the same
+      # long random value as ORIGIN_SECRET in the Vercel project (frontend/vercel.json). Without it every user behind
+      # one Vercel address shares the sign-in limit. Generate: openssl rand -hex 32
+      - key: FrontendProxy__SharedSecret
+        sync: false
+      # A little headroom for offices where many users share one public address.
       - key: RateLimiting__Auth__PermitLimit
         value: "20"
       # Render blocks outbound port 25 on every plan: the Mail Security STARTTLS test cannot run here.
