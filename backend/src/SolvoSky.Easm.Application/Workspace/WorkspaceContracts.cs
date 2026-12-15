@@ -61,6 +61,9 @@ public sealed record MeResponse(
     IReadOnlyList<string> Modules,
     IReadOnlyList<string> Permissions);
 
+/// <param name="Subdomains">Live subdomains found under a domain or subdomain identifier (null for other types).</param>
+/// <param name="Addresses">Public IP addresses found (1 for an IP address identifier; null for other types).</param>
+/// <param name="OpenAlerts">Open alerts on assets found under the identifier, by severity.</param>
 public sealed record WatchListItemDto(
     Guid Id,
     string Type,
@@ -68,7 +71,11 @@ public sealed record WatchListItemDto(
     string Value,
     VerificationStatus Status,
     DateTimeOffset SubmittedAt,
-    DateTimeOffset? ReviewedAt);
+    DateTimeOffset? ReviewedAt,
+    DateTimeOffset? LastScannedAt = null,
+    int? Subdomains = null,
+    int? Addresses = null,
+    WatchList.WatchListAlertCounts? OpenAlerts = null);
 
 // ── Queries ────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -78,6 +85,9 @@ public sealed class WatchListQuery : PagedQuery
 
     public string? Type { get; init; }
 
+    /// <summary>Watch List tab (see <see cref="WatchList.WatchListGroups"/>), e.g. <c>app-urls</c>.</summary>
+    public string? Group { get; init; }
+
     public VerificationStatus? Status { get; init; }
 }
 
@@ -86,6 +96,7 @@ public sealed class WatchListQueryValidator : PagedQueryValidator<WatchListQuery
     public WatchListQueryValidator()
     {
         RuleFor(x => x.Type).SafeText(50);
+        RuleFor(x => x.Group).Must(g => g is null || WatchList.WatchListGroups.IsKnown(g)).WithMessage("Unknown Watch List tab.");
         RuleFor(x => x.Status).IsInEnum();
     }
 }
