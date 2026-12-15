@@ -99,6 +99,51 @@ public sealed class AdminApiTests(PostgresApiFactory factory) : IClassFixture<Po
     }
 
     [Fact]
+    public async Task History_ShowsWhatChangedAndWho_ExportsCsvAndPdf_AndSummarisesScans()
+    {
+        await using var app = NoMfa();
+        using var admin = Client(app, await SuperAdminTokenAsync(app));
+        var (id, _) = await CreateOrganizationAsync(admin, NewOrganization($"History Co {Guid.NewGuid():N}"));
+        (await admin.PostAsync($"/api/v1/admin/organizations/{id}/subscription/pause", null)).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+
+        // What changed, in plain words, and who changed it.
+        var history = await JsonAsync(await admin.GetAsync($"/api/v1/admin/organizations/{id}/subscription-history"));
+        history[0].GetProperty("action").GetString().ShouldBe("Paused");
+        history[0].GetProperty("changes")[0].GetString().ShouldBe("Status Active → Paused");
+        history[0].GetProperty("changedBy").GetString().ShouldNotBeNullOrWhiteSpace();
+        history[1].GetProperty("changes")[0].GetString()!.ShouldStartWith("Subscription created: Professional, 1 year");
+
+        // Date filters (India days) and "subscription on a date".
+        var tomorrow = Uri.EscapeDataString($"{Today.AddDays(1):yyyy-MM-dd}T00:00:00+05:30");
+        (await JsonAsync(await admin.GetAsync($"/api/v1/admin/organizations/{id}/subscription-history?from={tomorrow}"))).GetArrayLength().ShouldBe(0);
+        var onToday = await JsonAsync(await admin.GetAsync($"/api/v1/admin/organizations/{id}/subscription-on?date={Today:yyyy-MM-dd}"));
+        onToday.GetProperty("status").GetString().ShouldBe("Paused");
+        (await admin.GetAsync($"/api/v1/admin/organizations/{id}/subscription-on?date={Today.AddDays(-3):yyyy-MM-dd}")).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+
+        // CSV and PDF exports, never cached, and audited.
+        using var csv = await admin.GetAsync($"/api/v1/admin/organizations/{id}/subscription-history/export?format=csv");
+        csv.StatusCode.ShouldBe(HttpStatusCode.OK);
+        csv.Content.Headers.ContentType!.MediaType.ShouldBe("text/csv");
+        csv.Headers.CacheControl!.NoStore.ShouldBeTrue();
+        (await csv.Content.ReadAsStringAsync()).ShouldContain("Status Active → Paused");
+
+        using var pdf = await admin.GetAsync($"/api/v1/admin/organizations/{id}/subscription-history/export?format=pdf");
+        pdf.Content.Headers.ContentType!.MediaType.ShouldBe("application/pdf");
+        System.Text.Encoding.ASCII.GetString((await pdf.Content.ReadAsByteArrayAsync())[..5]).ShouldBe("%PDF-");
+
+        using var scans = await admin.GetAsync($"/api/v1/admin/scans/export?format=pdf&organizationId={id}");
+        scans.StatusCode.ShouldBe(HttpStatusCode.OK);
+        using var activity = await admin.GetAsync($"/api/v1/admin/activity/export?format=csv&organizationId={id}");
+        (await activity.Content.ReadAsStringAsync()).ShouldContain("Subscription history exported (PDF");
+        (await admin.GetAsync($"/api/v1/admin/activity/export?format=xml")).IsSuccessStatusCode.ShouldBeFalse();
+
+        // Scan history summary: counts only.
+        var summary = await JsonAsync(await admin.GetAsync($"/api/v1/admin/organizations/{id}/scan-summary"));
+        summary.GetProperty("total").GetInt32().ShouldBe(summary.GetProperty("modules").EnumerateArray().Sum(m => m.GetProperty("scans").GetInt32()));
+        (await admin.GetAsync($"/api/v1/admin/organizations/{Guid.NewGuid()}/scan-summary")).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+    }
+
+    [Fact]
     public async Task AdminEndpoints_RejectAnonymousAndCustomerUsers()
     {
         await using var app = NoMfa();

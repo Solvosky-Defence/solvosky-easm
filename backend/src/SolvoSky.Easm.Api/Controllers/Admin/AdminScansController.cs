@@ -2,10 +2,13 @@ using Asp.Versioning;
 
 using Microsoft.AspNetCore.Mvc;
 
+using SolvoSky.Easm.Api.Common;
 using SolvoSky.Easm.Api.Security;
 using SolvoSky.Easm.Application.Admin;
+using SolvoSky.Easm.Application.Admin.History;
 using SolvoSky.Easm.Application.Common.Exceptions;
 using SolvoSky.Easm.Application.Common.Paging;
+using SolvoSky.Easm.Application.Common.Reports;
 using SolvoSky.Easm.Application.Scanning;
 using SolvoSky.Easm.Application.Workspace;
 
@@ -21,6 +24,17 @@ public sealed class AdminScansController(IScanAdministration scans) : AdminContr
     [ProducesResponseType<PagedResult<ScanListItemDto>>(StatusCodes.Status200OK)]
     public Task<PagedResult<ScanListItemDto>> List([FromQuery] ScanListQuery query, CancellationToken cancellationToken) =>
         scans.ListAsync(query, cancellationToken);
+
+    [HttpGet("export")]
+    [ExportRateLimit]
+    [EndpointSummary("Scan history as CSV or PDF with the list filters (format=csv|pdf)")]
+    [Produces("text/csv", "application/pdf")]
+    public async Task<IActionResult> Export(
+        [FromQuery] ScanListQuery query,
+        [FromQuery] ReportFormat format,
+        [FromServices] ExportScansHandler handler,
+        CancellationToken cancellationToken) =>
+        Download(await handler.HandleAsync(query, format, cancellationToken));
 
     [HttpGet("{id:guid}")]
     [EndpointSummary("Progress and steps of one scan")]

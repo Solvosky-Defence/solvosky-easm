@@ -238,16 +238,7 @@ public sealed class ExportFindingsHandler(FindingAccess access, IFindingQueries 
     }
 
     /// <summary>CSV cell: quoted, inner quotes doubled, formula starters neutralised.</summary>
-    public static string Cell(string? value)
-    {
-        var text = value ?? string.Empty;
-        if (text.Length > 0 && text[0] is '=' or '+' or '-' or '@' or '\t' or '\r')
-        {
-            text = "'" + text;
-        }
-
-        return "\"" + text.Replace("\"", "\"\"", StringComparison.Ordinal) + "\"";
-    }
+    public static string Cell(string? value) => Common.Reports.ReportCsv.Cell(value);
 
     private static void AppendRow(StringBuilder csv, IEnumerable<string?> cells) =>
         csv.Append(string.Join(',', cells.Select(Cell))).Append("\r\n");

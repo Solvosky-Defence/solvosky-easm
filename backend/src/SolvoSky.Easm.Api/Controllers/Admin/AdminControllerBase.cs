@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 
 using SolvoSky.Easm.Api.Security;
 using SolvoSky.Easm.Application.Admin;
+using SolvoSky.Easm.Application.Findings;
 
 namespace SolvoSky.Easm.Api.Controllers.Admin;
 
@@ -15,4 +16,12 @@ public abstract class AdminControllerBase : ApiControllerBase
 {
     /// <summary>Module codes in routes: lower-case letters, digits and hyphens.</summary>
     protected const string ModuleCodeRoute = "{moduleCode:regex(^[[a-z0-9-]]{{1,50}}$)}";
+
+    /// <summary>A history export as a download; never cached (it can contain customer business data).</summary>
+    protected IActionResult Download(ExportFile file)
+    {
+        ArgumentNullException.ThrowIfNull(file);
+        Response.Headers.CacheControl = "no-store";
+        return File(file.Content, file.ContentType, file.FileName);
+    }
 }

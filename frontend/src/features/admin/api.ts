@@ -75,6 +75,10 @@ export interface SubscriptionEvent {
   amount: number
   status: SubscriptionStatus
   allowances: Allowances
+  /** Super Admin who made the change; null for system changes. */
+  changedBy?: string | null
+  /** What changed compared with the entry before, in plain words. */
+  changes: string[]
 }
 
 export interface ModuleSetting {
@@ -302,7 +306,8 @@ export const adminKeys = {
   overview: () => [...adminKeys.all, 'overview'] as const,
   organizations: (params: ListParams) => [...adminKeys.all, 'organizations', params] as const,
   organization: (id: string) => [...adminKeys.all, 'organization', id] as const,
-  history: (id: string) => [...adminKeys.all, 'organization', id, 'history'] as const,
+  history: (id: string, params: ListParams = {}) =>
+    [...adminKeys.all, 'organization', id, 'history', params] as const,
   moduleSettings: (id: string) => [...adminKeys.all, 'organization', id, 'modules'] as const,
   users: (params: ListParams) => [...adminKeys.all, 'users', params] as const,
   identifiers: (params: ListParams) => [...adminKeys.all, 'identifiers', params] as const,
@@ -339,15 +344,13 @@ export const useOrganization = (id: string | undefined) =>
     enabled: !!id,
   })
 
-export const useSubscriptionHistory = (id: string) =>
+/** Subscription history (newest first); `params` may hold the `from` / `to` date range. */
+export const useSubscriptionHistory = (id: string, params: ListParams = {}) =>
   useQuery({
-    queryKey: adminKeys.history(id),
+    queryKey: adminKeys.history(id, params),
     queryFn: ({ signal }) =>
-      get<SubscriptionEvent[]>(
-        `${base}/organizations/${id}/subscription-history`,
-        undefined,
-        signal,
-      ),
+      get<SubscriptionEvent[]>(`${base}/organizations/${id}/subscription-history`, params, signal),
+    placeholderData: keepPreviousData,
   })
 
 export const useModuleSettings = (id: string) =>
