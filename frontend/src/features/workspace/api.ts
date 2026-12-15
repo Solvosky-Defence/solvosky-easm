@@ -38,6 +38,13 @@ export interface WatchListItem {
   status: WatchListStatus
   submittedAt: string
   reviewedAt?: string
+  lastScannedAt?: string
+  /** Live subdomains found (domain and subdomain identifiers; null for other types). */
+  subdomains?: number | null
+  /** Public IP addresses found (1 for an IP address identifier; null for other types). */
+  addresses?: number | null
+  /** Open alerts on assets found under the identifier. */
+  openAlerts?: { critical: number; high: number; medium: number; low: number; total: number } | null
 }
 
 export const workspaceKeys = {

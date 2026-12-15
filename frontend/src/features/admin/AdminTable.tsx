@@ -1,5 +1,5 @@
 import { ChevronLeft, ChevronRight, Eye, Filter, Search } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { Fragment, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import { EmptyState, ErrorState } from '../../components/feedback/States'
 import { SkeletonRows, SkeletonStatusRow } from '../../components/ui/Skeleton'
@@ -59,6 +59,9 @@ export function AdminTable<T>({
   emptyDescription,
   toolbar = true,
   minWidth = 960,
+  expandedRow,
+  tabs,
+  toolbarInPanel = false,
 }: {
   rows: T[] | undefined
   columns: AdminColumn<T>[]
@@ -80,6 +83,12 @@ export function AdminTable<T>({
   emptyDescription?: string
   toolbar?: boolean
   minWidth?: number
+  /** Inline details under a row (e.g. the row the user opened); return null for rows that are closed. */
+  expandedRow?: (row: T) => ReactNode | null
+  /** Tabs shown inside the panel, under its title. */
+  tabs?: ReactNode
+  /** Shows search, columns and filters inside the panel, on the same row as the tabs, instead of above it. */
+  toolbarInPanel?: boolean
 }) {
   const server = table !== undefined
   const [localQuery, setLocalQuery] = useState('')
@@ -148,90 +157,94 @@ export function AdminTable<T>({
   const firstLoad = isLoading && !hasData
   const filtering = query.trim().length > 0 || activeFilters > 0
 
+  const toolbarControls = (
+    <>
+      <label className={cn('relative w-full max-w-[290px]', toolbarInPanel && 'sm:w-64')}>
+        <span className="sr-only">{searchPlaceholder ?? 'Search'}</span>
+        <Search
+          className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+          aria-hidden="true"
+        />
+        <input
+          type="search"
+          value={query}
+          maxLength={100}
+          placeholder={searchPlaceholder ?? 'Search…'}
+          onChange={(e) => setQuery(e.target.value)}
+          className="h-10 w-full rounded-full border border-input bg-surface pl-10 pr-4 text-[13px] shadow-xs transition-[border-color,box-shadow] duration-150 placeholder:text-muted-foreground hover:border-primary/40 focus:border-primary focus:outline-none focus:ring-4 focus:ring-primary/10"
+        />
+      </label>
+
+      <IconPopover label="Visible columns" icon={<Eye className="size-4" aria-hidden="true" />}>
+        <p className="px-2 pb-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+          Columns
+        </p>
+        {columns
+          .filter((c) => c.hideable !== false)
+          .map((c) => (
+            <label
+              key={c.key}
+              className="flex items-center gap-2 rounded-md px-2 py-1.5 text-[12.5px] hover:bg-accent"
+            >
+              <input
+                type="checkbox"
+                className="accent-primary"
+                checked={!hidden.has(c.key)}
+                onChange={() =>
+                  setHidden((h) => {
+                    const next = new Set(h)
+                    if (next.has(c.key)) next.delete(c.key)
+                    else next.add(c.key)
+                    return next
+                  })
+                }
+              />
+              {c.header}
+            </label>
+          ))}
+      </IconPopover>
+
+      {filters.length > 0 && (
+        <IconPopover
+          label="Filters"
+          badge={activeFilters || undefined}
+          icon={<Filter className="size-4" aria-hidden="true" />}
+        >
+          <div className="space-y-2 p-1">
+            {filters.map((f) => (
+              <label key={f.key} className="block space-y-1 text-[12px] font-medium">
+                {f.label}
+                <select
+                  value={active[f.key] ?? ''}
+                  onChange={(e) => setFilter(f.key, e.target.value)}
+                  className="h-9 w-full rounded-lg border border-input bg-surface px-2 text-[13px]"
+                >
+                  <option value="">All</option>
+                  {f.options.map((o) => (
+                    <option key={optionValue(o)} value={optionValue(o)}>
+                      {optionLabel(o)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ))}
+            <button
+              type="button"
+              className="w-full rounded-lg border border-border py-1.5 text-[12px] font-semibold hover:border-primary/40 hover:text-primary"
+              onClick={clearFilters}
+            >
+              Clear filters
+            </button>
+          </div>
+        </IconPopover>
+      )}
+    </>
+  )
+
   return (
     <div>
-      {toolbar && (
-        <div className="mb-3 flex flex-wrap items-center justify-end gap-2">
-          <label className="relative w-full max-w-[290px]">
-            <span className="sr-only">{searchPlaceholder ?? 'Search'}</span>
-            <Search
-              className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
-              aria-hidden="true"
-            />
-            <input
-              type="search"
-              value={query}
-              maxLength={100}
-              placeholder={searchPlaceholder ?? 'Search…'}
-              onChange={(e) => setQuery(e.target.value)}
-              className="h-10 w-full rounded-full border border-input bg-surface pl-10 pr-4 text-[13px] shadow-xs transition-[border-color,box-shadow] duration-150 placeholder:text-muted-foreground hover:border-primary/40 focus:border-primary focus:outline-none focus:ring-4 focus:ring-primary/10"
-            />
-          </label>
-
-          <IconPopover label="Visible columns" icon={<Eye className="size-4" aria-hidden="true" />}>
-            <p className="px-2 pb-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-              Columns
-            </p>
-            {columns
-              .filter((c) => c.hideable !== false)
-              .map((c) => (
-                <label
-                  key={c.key}
-                  className="flex items-center gap-2 rounded-md px-2 py-1.5 text-[12.5px] hover:bg-accent"
-                >
-                  <input
-                    type="checkbox"
-                    className="accent-primary"
-                    checked={!hidden.has(c.key)}
-                    onChange={() =>
-                      setHidden((h) => {
-                        const next = new Set(h)
-                        if (next.has(c.key)) next.delete(c.key)
-                        else next.add(c.key)
-                        return next
-                      })
-                    }
-                  />
-                  {c.header}
-                </label>
-              ))}
-          </IconPopover>
-
-          {filters.length > 0 && (
-            <IconPopover
-              label="Filters"
-              badge={activeFilters || undefined}
-              icon={<Filter className="size-4" aria-hidden="true" />}
-            >
-              <div className="space-y-2 p-1">
-                {filters.map((f) => (
-                  <label key={f.key} className="block space-y-1 text-[12px] font-medium">
-                    {f.label}
-                    <select
-                      value={active[f.key] ?? ''}
-                      onChange={(e) => setFilter(f.key, e.target.value)}
-                      className="h-9 w-full rounded-lg border border-input bg-surface px-2 text-[13px]"
-                    >
-                      <option value="">All</option>
-                      {f.options.map((o) => (
-                        <option key={optionValue(o)} value={optionValue(o)}>
-                          {optionLabel(o)}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                ))}
-                <button
-                  type="button"
-                  className="w-full rounded-lg border border-border py-1.5 text-[12px] font-semibold hover:border-primary/40 hover:text-primary"
-                  onClick={clearFilters}
-                >
-                  Clear filters
-                </button>
-              </div>
-            </IconPopover>
-          )}
-        </div>
+      {toolbar && !toolbarInPanel && (
+        <div className="mb-3 flex flex-wrap items-center justify-end gap-2">{toolbarControls}</div>
       )}
 
       <section className="panel overflow-hidden">
@@ -246,6 +259,19 @@ export function AdminTable<T>({
             )}
           </header>
         )}
+
+        {toolbarInPanel
+          ? (tabs || toolbar) && (
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-border px-4 py-2.5">
+                <div className="min-w-0 flex-1">{tabs}</div>
+                {toolbar && (
+                  <div className="ml-auto flex w-full items-center justify-end gap-2 sm:w-auto">
+                    {toolbarControls}
+                  </div>
+                )}
+              </div>
+            )
+          : tabs}
 
         {error && !hasData ? (
           <ErrorState error={error} onRetry={onRetry} />
@@ -287,23 +313,32 @@ export function AdminTable<T>({
                       />
                     </>
                   )}
-                  {pageRows.map((row, i) => (
-                    <tr
-                      key={rowKey(row)}
-                      className="border-b border-border/60 last:border-b-0 hover:bg-primary/[0.035]"
-                    >
-                      {serial && (
-                        <td className="px-4 py-3.5 tabular-nums text-muted-foreground">
-                          {start + i + 1}
-                        </td>
-                      )}
-                      {visible.map((c) => (
-                        <td key={c.key} className={cn('px-4 py-3.5 align-middle', c.className)}>
-                          {c.render(row, start + i)}
-                        </td>
-                      ))}
-                    </tr>
-                  ))}
+                  {pageRows.map((row, i) => {
+                    const details = expandedRow?.(row) ?? null
+                    return (
+                      <Fragment key={rowKey(row)}>
+                        <tr className="border-b border-border/60 last:border-b-0 hover:bg-primary/[0.035]">
+                          {serial && (
+                            <td className="px-4 py-3.5 tabular-nums text-muted-foreground">
+                              {start + i + 1}
+                            </td>
+                          )}
+                          {visible.map((c) => (
+                            <td key={c.key} className={cn('px-4 py-3.5 align-middle', c.className)}>
+                              {c.render(row, start + i)}
+                            </td>
+                          ))}
+                        </tr>
+                        {details !== null && (
+                          <tr className="border-b border-border/60 bg-surface-2/40">
+                            <td colSpan={visible.length + (serial ? 1 : 0)} className="px-4 py-4">
+                              {details}
+                            </td>
+                          </tr>
+                        )}
+                      </Fragment>
+                    )
+                  })}
                 </tbody>
               </table>
             </div>
