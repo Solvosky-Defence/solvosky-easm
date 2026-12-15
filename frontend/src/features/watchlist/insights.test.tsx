@@ -15,6 +15,7 @@ const summary: WatchListSummary = {
   inactiveSubdomains: 1,
   addresses: 5,
   groups: {},
+  subdomainsListed: 12,
   openAlerts: { critical: 0, high: 0, medium: 3, low: 1, total: 4 },
   discovery: [
     { date: '2026-12-14', subdomains: 2 },
