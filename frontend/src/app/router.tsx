@@ -66,6 +66,11 @@ export const router = createBrowserRouter([
           import('../pages/workspace/ModulePage').then((m) => ({ Component: m.ModulePage })),
       },
       {
+        path: 'ops/watch-list',
+        lazy: () =>
+          import('../pages/workspace/WatchListPage').then((m) => ({ Component: m.WatchListPage })),
+      },
+      {
         path: 'ops/users',
         lazy: () => import('../pages/workspace/TeamPage').then((m) => ({ Component: m.TeamPage })),
       },

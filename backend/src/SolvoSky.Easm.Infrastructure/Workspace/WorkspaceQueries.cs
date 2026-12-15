@@ -8,9 +8,9 @@ using SolvoSky.Easm.Application.Scanning;
 using SolvoSky.Easm.Application.Workspace;
 using SolvoSky.Easm.Domain.Identity;
 using SolvoSky.Easm.Domain.Scope;
-using SolvoSky.Easm.Infrastructure.Admin;
 using SolvoSky.Easm.Infrastructure.Persistence;
 using SolvoSky.Easm.Infrastructure.Persistence.Querying;
+using SolvoSky.Easm.Infrastructure.WatchList;
 
 namespace SolvoSky.Easm.Infrastructure.Workspace;
 
@@ -97,46 +97,26 @@ internal sealed class WorkspaceQueries(EasmDbContext db) : IWorkspaceQueries
     public async Task<PagedResult<WatchListItemDto>> ListWatchListAsync(WatchListQuery query, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(query);
-        IQueryable<Identifier> source = db.Identifiers.AsNoTracking();
-
-        if (!string.IsNullOrWhiteSpace(query.Type))
-        {
-            var type = query.Type.Trim();
-            source = source.Where(i => i.TypeCode == type);
-        }
-
-        if (query.Status is { } status)
-        {
-            source = source.Where(i => i.Status == status);
-        }
-
-        if (!string.IsNullOrWhiteSpace(query.Search))
-        {
-            var pattern = Like.Contains(query.Search);
-            source = source.Where(i => EF.Functions.ILike(i.Value, pattern, Like.EscapeCharacter));
-        }
+        var source = WatchListIdentifiers.Filter(db.Identifiers.AsNoTracking(), query.Type, query.Group, query.Status, query.Search);
 
         var sort = SortSpec.Parse(query.Sort, WatchListQuery.SortFields, "type,value");
         var page = query.ToPageRequest();
         var total = await source.LongCountAsync(cancellationToken);
-        List<WatchListItemDto> items = total <= page.Skip
-            ? []
-            : await source.ApplySort(sort, WatchListSort).Skip(page.Skip).Take(page.PageSize).Select(Row()).ToListAsync(cancellationToken);
+        if (total <= page.Skip)
+        {
+            return new PagedResult<WatchListItemDto>([], page.Page, page.PageSize, total);
+        }
+
+        var rows = await source.ApplySort(sort, WatchListSort).Skip(page.Skip).Take(page.PageSize).Select(WatchListIdentifiers.Row(db)).ToListAsync(cancellationToken);
+        var items = await WatchListCounting.ApplyAsync(db, rows, cancellationToken);
         return new PagedResult<WatchListItemDto>(items, page.Page, page.PageSize, total);
     }
 
-    public Task<WatchListItemDto?> GetWatchListItemAsync(Guid id, CancellationToken cancellationToken) =>
-        db.Identifiers.AsNoTracking().Where(i => i.Id == id).Select(Row()).SingleOrDefaultAsync(cancellationToken);
-
-    private Expression<Func<Identifier, WatchListItemDto>> Row() =>
-        i => new WatchListItemDto(
-            i.Id,
-            i.TypeCode,
-            db.IdentifierTypes.Where(t => t.Code == i.TypeCode).Select(t => t.Name).FirstOrDefault() ?? i.TypeCode,
-            i.Value,
-            i.Status,
-            i.CreatedAt,
-            i.ReviewedAt);
+    public async Task<WatchListItemDto?> GetWatchListItemAsync(Guid id, CancellationToken cancellationToken)
+    {
+        var row = await db.Identifiers.AsNoTracking().Where(i => i.Id == id).Select(WatchListIdentifiers.Row(db)).SingleOrDefaultAsync(cancellationToken);
+        return row is null ? null : (await WatchListCounting.ApplyAsync(db, [row], cancellationToken))[0];
+    }
 
     private static readonly Dictionary<string, Expression<Func<Identifier, object?>>> WatchListSort = new(StringComparer.OrdinalIgnoreCase)
     {

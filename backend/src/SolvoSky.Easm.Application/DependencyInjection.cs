@@ -11,6 +11,7 @@ using SolvoSky.Easm.Application.Dashboard;
 using SolvoSky.Easm.Application.Findings;
 using SolvoSky.Easm.Application.Identity;
 using SolvoSky.Easm.Application.Scanning;
+using SolvoSky.Easm.Application.WatchList;
 using SolvoSky.Easm.Application.Workspace;
 
 namespace SolvoSky.Easm.Application;
@@ -120,6 +121,11 @@ public static class DependencyInjection
         services.AddScoped<GetWorkspaceModuleHandler>();
         services.AddScoped<ListWatchListHandler>();
         services.AddScoped<GetWatchListItemHandler>();
+        services.AddScoped<GetWatchListSummaryHandler>();
+        services.AddScoped<ListWatchListSubdomainsHandler>();
+        services.AddScoped<ListWatchListFoundSubdomainsHandler>();
+        services.AddScoped<ListWatchListAddressesHandler>();
+        services.AddScoped<ExportWatchListHandler>();
 
         // Team management for Org Admins (reuses the CPanel user use cases registered by AddAdminPanel).
         services.AddScoped<TeamGuard>();
