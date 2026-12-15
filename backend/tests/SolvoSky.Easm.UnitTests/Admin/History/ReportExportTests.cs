@@ -60,6 +60,9 @@ public sealed class ReportExportTests
     {
         ReportText.IstDateTime(Now).ShouldBe("15 Dec 2026, 1:30 AM IST");
         ReportText.Period(null, null).ShouldBe("All dates");
+        ReportText.Number(6_777_770m).ShouldBe("67,77,770"); // Indian grouping, as in the CPanel
+        ReportText.Rows(1).ShouldBe("1 row");
+        ReportText.Rows(1200).ShouldBe("1,200 rows");
         ReportText.Period(new DateTimeOffset(2026, 6, 1, 0, 0, 0, TimeSpan.FromHours(5.5)), null).ShouldBe("From 1 Jun 2026");
     }
 

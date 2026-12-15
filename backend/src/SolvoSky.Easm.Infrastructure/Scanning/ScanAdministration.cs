@@ -85,14 +85,17 @@ internal sealed class ScanAdministration(EasmDbContext db) : IScanAdministration
             source = source.Where(s => s.Trigger == trigger);
         }
 
+        // PostgreSQL timestamptz parameters must be UTC (Npgsql refuses other offsets); the CPanel sends India time.
         if (query.From is { } from)
         {
-            source = source.Where(s => s.CreatedAt >= from);
+            var fromUtc = from.ToUniversalTime();
+            source = source.Where(s => s.CreatedAt >= fromUtc);
         }
 
         if (query.To is { } to)
         {
-            source = source.Where(s => s.CreatedAt <= to);
+            var toUtc = to.ToUniversalTime();
+            source = source.Where(s => s.CreatedAt <= toUtc);
         }
 
         if (!string.IsNullOrWhiteSpace(query.Search))

@@ -351,14 +351,17 @@ internal sealed class AdminQueries(EasmDbContext db, AdminReferenceData referenc
             source = source.Where(a => a.OrganizationId == null);
         }
 
+        // PostgreSQL timestamptz parameters must be UTC (Npgsql refuses other offsets); the CPanel sends India time.
         if (query.From is { } from)
         {
-            source = source.Where(a => a.OccurredAt >= from);
+            var fromUtc = from.ToUniversalTime();
+            source = source.Where(a => a.OccurredAt >= fromUtc);
         }
 
         if (query.To is { } to)
         {
-            source = source.Where(a => a.OccurredAt <= to);
+            var toUtc = to.ToUniversalTime();
+            source = source.Where(a => a.OccurredAt <= toUtc);
         }
 
         if (!string.IsNullOrWhiteSpace(query.Search))

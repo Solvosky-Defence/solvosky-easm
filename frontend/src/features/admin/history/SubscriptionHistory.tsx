@@ -34,6 +34,7 @@ export function SubscriptionHistory({ organizationId }: { organizationId: string
       key: 'changes',
       header: 'What changed',
       hideable: false,
+      className: 'min-w-72',
       render: (h) => (
         <ul className="space-y-0.5 text-[12px]">
           {h.changes.map((change) => (
