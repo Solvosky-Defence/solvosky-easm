@@ -9,6 +9,7 @@ using SolvoSky.Easm.Application.Admin;
 using SolvoSky.Easm.Application.Authentication;
 using SolvoSky.Easm.Application.Catalog;
 using SolvoSky.Easm.Application.Common.Caching;
+using SolvoSky.Easm.Application.Common.Reports;
 using SolvoSky.Easm.Application.Common.Security;
 using SolvoSky.Easm.Application.Common.Time;
 using SolvoSky.Easm.Application.Dashboard;
@@ -31,6 +32,7 @@ using SolvoSky.Easm.Infrastructure.Modules.SurfaceWatch;
 using SolvoSky.Easm.Infrastructure.Modules.VulnIntel;
 using SolvoSky.Easm.Infrastructure.Notifications;
 using SolvoSky.Easm.Infrastructure.Persistence;
+using SolvoSky.Easm.Infrastructure.Reports;
 using SolvoSky.Easm.Infrastructure.Scanning;
 using SolvoSky.Easm.Infrastructure.Scanning.Dns;
 using SolvoSky.Easm.Infrastructure.Scanning.Geo;
@@ -147,6 +149,7 @@ public static class DependencyInjection
         services.AddScoped<IPlatformSettings, PlatformSettingsReader>();
         services.AddSingleton<IPasswordHasher, IdentityPasswordHasher>();
         services.AddSingleton<IClientSignInThrottle, DistributedSignInThrottle>();
+        services.AddSingleton<IPdfReportRenderer, QuestPdfReportRenderer>();
         services.AddSingleton<ICommonPasswordList, EmbeddedCommonPasswordList>();
 
         // Secure default: the breach check is on unless explicitly switched off (automated tests only).

@@ -3,8 +3,10 @@ using FluentValidation;
 using Microsoft.Extensions.DependencyInjection;
 
 using SolvoSky.Easm.Application.Admin;
+using SolvoSky.Easm.Application.Admin.History;
 using SolvoSky.Easm.Application.Authentication;
 using SolvoSky.Easm.Application.Catalog;
+using SolvoSky.Easm.Application.Common.Reports;
 using SolvoSky.Easm.Application.Dashboard;
 using SolvoSky.Easm.Application.Findings;
 using SolvoSky.Easm.Application.Identity;
@@ -76,6 +78,16 @@ public static class DependencyInjection
         services.AddScoped<CancelScanHandler>();
         services.AddScoped<GetScanningStatusHandler>();
         services.AddScoped<SetScanningEnabledHandler>();
+
+        // History (subscriptions, scans, activity) with CSV/PDF exports – business history only, never alert data.
+        services.AddScoped<ModuleNames>();
+        services.AddScoped<ReportExporter>();
+        services.AddScoped<GetSubscriptionHistoryHandler>();
+        services.AddScoped<GetSubscriptionOnDateHandler>();
+        services.AddScoped<GetScanSummaryHandler>();
+        services.AddScoped<ExportSubscriptionHistoryHandler>();
+        services.AddScoped<ExportScansHandler>();
+        services.AddScoped<ExportActivityHandler>();
 
         services.AddScoped<CreateUserHandler>();
         services.AddScoped<UpdateUserHandler>();

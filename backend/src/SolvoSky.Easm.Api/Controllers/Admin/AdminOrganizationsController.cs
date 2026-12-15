@@ -5,8 +5,10 @@ using Microsoft.AspNetCore.Mvc;
 using SolvoSky.Easm.Api.Common;
 using SolvoSky.Easm.Api.Security;
 using SolvoSky.Easm.Application.Admin;
+using SolvoSky.Easm.Application.Admin.History;
 using SolvoSky.Easm.Application.Common.Exceptions;
 using SolvoSky.Easm.Application.Common.Paging;
+using SolvoSky.Easm.Application.Common.Reports;
 using SolvoSky.Easm.Application.Scanning;
 using SolvoSky.Easm.Application.Workspace;
 
@@ -71,10 +73,43 @@ public sealed class AdminOrganizationsController(IAdminQueries queries, AdminCon
     // ── Subscription ───────────────────────────────────────────────────────────────────────────────────
 
     [HttpGet("{id:guid}/subscription-history")]
-    [EndpointSummary("Append-only subscription history (newest first)")]
+    [EndpointSummary("Append-only subscription history (newest first) with what changed and who changed it; optional dates")]
     [ProducesResponseType<IReadOnlyList<SubscriptionEventDto>>(StatusCodes.Status200OK)]
-    public Task<IReadOnlyList<SubscriptionEventDto>> History(Guid id, CancellationToken cancellationToken) =>
-        queries.GetSubscriptionHistoryAsync(id, cancellationToken);
+    public Task<IReadOnlyList<SubscriptionEventDto>> History(
+        Guid id,
+        [FromQuery] SubscriptionHistoryQuery query,
+        [FromServices] GetSubscriptionHistoryHandler handler,
+        CancellationToken cancellationToken) =>
+        handler.HandleAsync(id, query, cancellationToken);
+
+    [HttpGet("{id:guid}/subscription-history/export")]
+    [ExportRateLimit]
+    [EndpointSummary("Subscription history as CSV or PDF (format=csv|pdf, optional dates)")]
+    [Produces("text/csv", "application/pdf")]
+    public async Task<IActionResult> ExportHistory(
+        Guid id,
+        [FromQuery] SubscriptionHistoryQuery query,
+        [FromQuery] ReportFormat format,
+        [FromServices] ExportSubscriptionHistoryHandler handler,
+        CancellationToken cancellationToken) =>
+        Download(await handler.HandleAsync(id, query, format, cancellationToken));
+
+    [HttpGet("{id:guid}/subscription-on")]
+    [EndpointSummary("The subscription as it was at the end of a day (India time), e.g. ?date=2026-06-10")]
+    [ProducesResponseType<SubscriptionEventDto>(StatusCodes.Status200OK)]
+    public Task<SubscriptionEventDto> SubscriptionOn(
+        Guid id,
+        [FromQuery] DateOnly date,
+        [FromServices] GetSubscriptionOnDateHandler handler,
+        CancellationToken cancellationToken) =>
+        handler.HandleAsync(id, date, cancellationToken);
+
+    [HttpGet("{id:guid}/scan-summary")]
+    [RequirePermission(Permissions.ScansStart)]
+    [EndpointSummary("Scan history summary: totals by result, this month and one line per module (counts only)")]
+    [ProducesResponseType<ScanSummaryDto>(StatusCodes.Status200OK)]
+    public Task<ScanSummaryDto> ScanSummary(Guid id, [FromServices] GetScanSummaryHandler handler, CancellationToken cancellationToken) =>
+        handler.HandleAsync(id, cancellationToken);
 
     [HttpPut("{id:guid}/subscription")]
     [EndpointSummary("Manage subscription: plan, modules, period, amount, status")]

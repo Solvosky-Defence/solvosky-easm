@@ -9,7 +9,6 @@ import { StatCard } from '../../components/ui/StatCard'
 import { AdminTable } from '../../features/admin/AdminTable'
 import type { AdminColumn } from '../../features/admin/AdminTable'
 import {
-  ACTION_LABELS,
   TERM_LABELS,
   useModuleSettings,
   useOrganization,
@@ -18,14 +17,8 @@ import {
   useSetScanning,
   useSetSubscriptionPaused,
   useStartScan,
-  useSubscriptionHistory,
 } from '../../features/admin/api'
-import type {
-  Invitation,
-  OrganizationDetail,
-  ScanMode,
-  SubscriptionEvent,
-} from '../../features/admin/api'
+import type { Invitation, OrganizationDetail, ScanMode } from '../../features/admin/api'
 import {
   apiMessage,
   formatDate,
@@ -40,6 +33,8 @@ import {
   SubscriptionForm,
   UserForm,
 } from '../../features/admin/forms'
+import { ScanSummaryPanel } from '../../features/admin/history/ScanSummaryPanel'
+import { SubscriptionHistory } from '../../features/admin/history/SubscriptionHistory'
 import { ScansTable } from '../../features/admin/scans'
 import {
   ActionError,
@@ -53,7 +48,6 @@ import {
   Help,
   PlanPill,
   RowButton,
-  Stacked,
   StatusBadge,
   TabBar,
   fieldClass,
@@ -224,6 +218,7 @@ export function OrganizationDetailPage() {
       {tab === 'modules' && (
         <div className="space-y-4">
           <ModulesPanel org={org} onError={setActionError} />
+          <ScanSummaryPanel organizationId={org.id} />
           <ScansTable
             fixed={{ organizationId: org.id }}
             showOrg={false}
@@ -235,7 +230,7 @@ export function OrganizationDetailPage() {
       {tab === 'activity' && (
         <ActivityTable fixed={{ organizationId: org.id }} showOrg={false} title="Activity" />
       )}
-      {tab === 'history' && <HistoryTable organizationId={org.id} />}
+      {tab === 'history' && <SubscriptionHistory organizationId={org.id} />}
 
       {dialog === 'edit' && <EditOrganizationForm org={org} onClose={() => setDialog(null)} />}
       {dialog === 'user' && (
@@ -511,54 +506,6 @@ function ModulesPanel({
       }
       emptyTitle="No modules enabled"
       emptyDescription="Choose modules under Edit organization or Manage plan & modules."
-    />
-  )
-}
-
-function HistoryTable({ organizationId }: { organizationId: string }) {
-  const history = useSubscriptionHistory(organizationId)
-  const { nameOf } = useModuleOptions()
-  const columns: AdminColumn<SubscriptionEvent>[] = [
-    {
-      key: 'at',
-      header: 'Date / event',
-      hideable: false,
-      render: (h) => <Stacked main={formatDateTime(h.occurredAt)} sub={ACTION_LABELS[h.action]} />,
-    },
-    {
-      key: 'plan',
-      header: 'Plan / modules',
-      render: (h) => (
-        <Stacked main={h.plan} sub={h.modules.map(nameOf).join(', ') || 'No modules'} />
-      ),
-    },
-    {
-      key: 'period',
-      header: 'Start → end',
-      render: (h) => `${formatDate(h.startsOn)} → ${formatDate(h.endsOn)}`,
-    },
-    { key: 'amount', header: 'Amount', render: (h) => formatMoney(h.amount) },
-    {
-      key: 'allowances',
-      header: 'Allowances',
-      render: (h) =>
-        `${h.allowances.orgAdmins} admin · ${h.allowances.analysts} analyst · ${h.allowances.identifiers} identifiers`,
-    },
-    { key: 'status', header: 'Status', render: (h) => <StatusBadge status={h.status} /> },
-  ]
-  return (
-    <AdminTable
-      rows={history.data}
-      isLoading={history.isLoading}
-      error={history.error}
-      onRetry={() => void history.refetch()}
-      columns={columns}
-      rowKey={(h) => h.id}
-      toolbar={false}
-      minWidth={1000}
-      title="Subscription history"
-      subtitle="Every creation, renewal, change, pause and allowance change – append-only."
-      emptyTitle="No history yet"
     />
   )
 }
