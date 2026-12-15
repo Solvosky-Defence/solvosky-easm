@@ -67,7 +67,7 @@ public sealed class ExportSubscriptionHistoryHandler(
                 h.ChangedBy ?? "System",
             ]).ToList());
 
-        context.Audit(organization.Id, "history.exported", $"Subscription history exported ({ExportChecks.Label(format)}, {table.Rows.Count} rows)", "organization", organization.Id);
+        context.Audit(organization.Id, "history.exported", $"Subscription history exported ({ExportChecks.Label(format)}, {ReportText.Rows(table.Rows.Count)})", "organization", organization.Id);
         await store.SaveChangesAsync(cancellationToken);
         return exporter.Create(table, format, $"subscription-history-{ReportExporter.Slug(organization.Name)}");
     }
@@ -124,7 +124,7 @@ public sealed class ExportScansHandler(
                 Reason(s),
             ]).ToList());
 
-        context.Audit(organization?.Id, "history.exported", $"Scan history exported ({ExportChecks.Label(format)}, {table.Rows.Count} rows)", "organization", organization?.Id);
+        context.Audit(organization?.Id, "history.exported", $"Scan history exported ({ExportChecks.Label(format)}, {ReportText.Rows(table.Rows.Count)})", "organization", organization?.Id);
         await store.SaveChangesAsync(cancellationToken);
         var stem = organization is null ? "scan-history" : $"scan-history-{ReportExporter.Slug(organization.Name)}";
         return exporter.Create(table, format, stem);
@@ -174,7 +174,7 @@ public sealed class ExportActivityHandler(
                 a.ActorName ?? "System",
             ]).ToList());
 
-        context.Audit(organization?.Id, "history.exported", $"Activity exported ({ExportChecks.Label(format)}, {table.Rows.Count} rows)", "organization", organization?.Id);
+        context.Audit(organization?.Id, "history.exported", $"Activity exported ({ExportChecks.Label(format)}, {ReportText.Rows(table.Rows.Count)})", "organization", organization?.Id);
         await store.SaveChangesAsync(cancellationToken);
         var stem = organization is null ? "activity" : $"activity-{ReportExporter.Slug(organization.Name)}";
         return exporter.Create(table, format, stem);

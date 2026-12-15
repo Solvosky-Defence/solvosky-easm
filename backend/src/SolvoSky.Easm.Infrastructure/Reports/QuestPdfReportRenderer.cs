@@ -40,7 +40,7 @@ internal sealed class QuestPdfReportRenderer : IPdfReportRenderer
                     header.Item().Text(Clean(detail)).FontSize(9).FontColor(Colors.Grey.Darken2);
                 }
 
-                header.Item().Text($"Generated {ReportText.IstDateTime(generatedAt)} · {ReportText.Number(table.Rows.Count)} rows")
+                header.Item().Text($"Generated {ReportText.IstDateTime(generatedAt)} · {ReportText.Rows(table.Rows.Count)}")
                     .FontSize(8)
                     .FontColor(Colors.Grey.Darken1);
             });
