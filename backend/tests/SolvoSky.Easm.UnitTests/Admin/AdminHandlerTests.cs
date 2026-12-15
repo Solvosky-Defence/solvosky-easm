@@ -9,6 +9,7 @@ using SolvoSky.Easm.Application.Common.Time;
 using SolvoSky.Easm.Application.Identity;
 using SolvoSky.Easm.Application.Notifications;
 using SolvoSky.Easm.Application.Scanning;
+using SolvoSky.Easm.Application.Workspace;
 using SolvoSky.Easm.Domain.Audit;
 using SolvoSky.Easm.Domain.Identity;
 using SolvoSky.Easm.Domain.Notifications;
@@ -317,7 +318,7 @@ public sealed class AdminHandlerTests
     public async Task CreateUser_ChecksEmailUniquenessAndSeats()
     {
         var organization = AddOrganization(allowances: new Allowances(1, 1, 3));
-        var handler = new CreateUserHandler(_store, _invitations);
+        var handler = new CreateUserHandler(_store, _invitations, _context);
 
         var invitation = await handler.HandleAsync(new CreateUserRequest(organization.Id, "Analyst One", "one@example.com", UserRole.Analyst), default);
         invitation.TemporaryPassword.ShouldNotBeNull().Length.ShouldBe(TemporaryPassword.Length);
@@ -334,7 +335,7 @@ public sealed class AdminHandlerTests
     public async Task SuspendedUsers_FreeTheirSeat_AndReactivationChecksItAgain()
     {
         var organization = AddOrganization(allowances: new Allowances(1, 1, 3));
-        var create = new CreateUserHandler(_store, _invitations);
+        var create = new CreateUserHandler(_store, _invitations, _context);
         var first = await create.HandleAsync(new CreateUserRequest(organization.Id, "First", "first@example.com", UserRole.Analyst), default);
         var suspend = new SetUserSuspendedHandler(_store, _context);
 
@@ -345,10 +346,46 @@ public sealed class AdminHandlerTests
     }
 
     [Fact]
+    public async Task SeatChanges_HoldTheOrganisationLock_AndCommitOnlyWhenSaved()
+    {
+        // Security audit 2026-12-14 (X-2c7c4f6a25): the seat check and the new account are one locked unit.
+        var organization = AddOrganization(allowances: new Allowances(1, 1, 3));
+        var create = new CreateUserHandler(_store, _invitations, _context);
+
+        await create.HandleAsync(new CreateUserRequest(organization.Id, "One", "one@example.com", UserRole.Analyst), default);
+        _store.SeatLocks.ShouldBe([organization.Id]);
+        _store.SeatCommits.ShouldBe(1);
+
+        await Should.ThrowAsync<BusinessRuleException>(() =>
+            create.HandleAsync(new CreateUserRequest(organization.Id, "Two", "two@example.com", UserRole.Analyst), default));
+        _store.SeatLocks.Count.ShouldBe(2);
+        _store.SeatCommits.ShouldBe(1); // refused: nothing committed
+        _store.OpenSeatScopes.ShouldBe(0); // every lock released
+    }
+
+    [Fact]
+    public async Task OrgAdminInvitations_AreLimitedPerDay_SuperAdminsAreNot()
+    {
+        // Security audit 2026-12-14 (X-a58b2e37a2): invite → suspend → invite cannot send unlimited e-mails.
+        var organization = AddOrganization(allowances: new Allowances(1, 50, 3));
+        var create = new CreateUserHandler(_store, _invitations, _context);
+        _store.UsersCreatedToday = InviteAnalystHandler.MaxInvitationsPerDay;
+
+        (await Should.ThrowAsync<BusinessRuleException>(() => create.HandleAsync(
+                new CreateUserRequest(organization.Id, "Next", "next@example.com", UserRole.Analyst),
+                InviteAnalystHandler.MaxInvitationsPerDay,
+                default)))
+            .Code.ShouldBe("invitation_limit_reached");
+
+        // The CPanel (Super Admin) is not limited.
+        await create.HandleAsync(new CreateUserRequest(organization.Id, "Next", "next@example.com", UserRole.Analyst), default);
+    }
+
+    [Fact]
     public async Task ResendInvitation_ReplacesTheTemporaryPassword_OnlyBeforeActivation()
     {
         var organization = AddOrganization();
-        var first = await new CreateUserHandler(_store, _invitations).HandleAsync(new CreateUserRequest(organization.Id, "First", "first@example.com", UserRole.OrgAdmin), default);
+        var first = await new CreateUserHandler(_store, _invitations, _context).HandleAsync(new CreateUserRequest(organization.Id, "First", "first@example.com", UserRole.OrgAdmin), default);
         var handler = new ResendInvitationHandler(_store, _invitations, _context, _outbox);
 
         var second = await handler.HandleAsync(first.UserId, default);
@@ -368,7 +405,7 @@ public sealed class AdminHandlerTests
         _outbox.Enabled = true;
         var organization = AddOrganization();
 
-        var invitation = await new CreateUserHandler(_store, _invitations)
+        var invitation = await new CreateUserHandler(_store, _invitations, _context)
             .HandleAsync(new CreateUserRequest(organization.Id, "Mail User", "mail@example.com", UserRole.Analyst), default);
 
         invitation.EmailQueued.ShouldBeTrue();
@@ -384,7 +421,7 @@ public sealed class AdminHandlerTests
     public async Task EmailOn_ResendRevokesTheOldPassword_CancelsOpenMails_AndIsRateLimited()
     {
         var organization = AddOrganization();
-        var first = await new CreateUserHandler(_store, _invitations)
+        var first = await new CreateUserHandler(_store, _invitations, _context)
             .HandleAsync(new CreateUserRequest(organization.Id, "First", "first@example.com", UserRole.OrgAdmin), default);
         _store.Users.Single().InvitationPasswordHash.ShouldNotBeNull(); // issued while e-mail was off
 
@@ -406,7 +443,7 @@ public sealed class AdminHandlerTests
     public async Task UpdateUser_ChecksSeatsWhenTheRoleChanges_AndNeverTouchesSuperAdmins()
     {
         var organization = AddOrganization(allowances: new Allowances(1, 1, 3));
-        var create = new CreateUserHandler(_store, _invitations);
+        var create = new CreateUserHandler(_store, _invitations, _context);
         await create.HandleAsync(new CreateUserRequest(organization.Id, "Admin", "admin@example.com", UserRole.OrgAdmin), default);
         var analyst = await create.HandleAsync(new CreateUserRequest(organization.Id, "Analyst", "analyst@example.com", UserRole.Analyst), default);
         var handler = new UpdateUserHandler(_store, _context);
@@ -665,6 +702,21 @@ public sealed class AdminHandlerTests
         public Task<bool> GetBoolAsync(string key, bool defaultValue, CancellationToken cancellationToken) => Task.FromResult(defaultValue);
     }
 
+    private sealed class FakeSeatScope(FakeAdminStore store) : ISeatChangeScope
+    {
+        public Task CommitAsync(CancellationToken cancellationToken)
+        {
+            store.SeatCommits++;
+            return Task.CompletedTask;
+        }
+
+        public ValueTask DisposeAsync()
+        {
+            store.OpenSeatScopes--;
+            return ValueTask.CompletedTask;
+        }
+    }
+
     /// <summary>In-memory IAdminStore with the same semantics as the EF implementation (soft delete = removed from lists).</summary>
     private sealed class FakeAdminStore : IAdminStore
     {
@@ -711,6 +763,24 @@ public sealed class AdminHandlerTests
             };
             return Task.FromResult(string.Create(CultureInfo.InvariantCulture, $"{prefix}-{year}-{++_sequence:000}"));
         }
+
+        public List<Guid> SeatLocks { get; } = [];
+
+        public int SeatCommits { get; set; }
+
+        public int OpenSeatScopes { get; set; }
+
+        public int UsersCreatedToday { get; set; }
+
+        public Task<ISeatChangeScope> BeginSeatChangeAsync(Guid organizationId, CancellationToken cancellationToken)
+        {
+            SeatLocks.Add(organizationId);
+            OpenSeatScopes++;
+            return Task.FromResult<ISeatChangeScope>(new FakeSeatScope(this));
+        }
+
+        public Task<int> CountUsersCreatedSinceAsync(Guid organizationId, DateTimeOffset since, CancellationToken cancellationToken) =>
+            Task.FromResult(UsersCreatedToday);
 
         public Task<OrganizationUsage> GetUsageAsync(Guid organizationId, CancellationToken cancellationToken)
         {

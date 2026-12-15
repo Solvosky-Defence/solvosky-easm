@@ -25,7 +25,7 @@ public sealed class UserMfaResetTests
         var user = ActiveUserWithMfa();
         var stamp = user.SecurityStamp;
 
-        user.ResetMfa();
+        user.ResetMfa(Now);
 
         user.HasMfa.ShouldBeFalse();
         user.MfaSecretProtected.ShouldBeNull();
@@ -33,22 +33,73 @@ public sealed class UserMfaResetTests
         user.SecurityStamp.ShouldNotBe(stamp); // every session and step token ends
         user.Status.ShouldBe(UserStatus.Active);
         user.PasswordHash.ShouldBe("password-hash"); // the password stays
-        user.CanEnrolMfa.ShouldBeTrue(); // next sign-in: set up a new authenticator
+        user.CanEnrolMfa.ShouldBeTrue();
+        user.AwaitsNewAuthenticator.ShouldBeTrue(); // only the step after the e-mailed code may set up the new one
+        user.MfaResetAt.ShouldBe(Now);
+    }
+
+    [Fact]
+    public void ConfirmingTheNewAuthenticator_EndsTheWaitingState()
+    {
+        var user = ActiveUserWithMfa();
+        user.ResetMfa(Now);
+
+        user.BeginMfaEnrolment("new-secret");
+        user.AwaitsNewAuthenticator.ShouldBeTrue(); // set up, not confirmed yet
+        user.CompleteActivation(99, Now);
+
+        user.AwaitsNewAuthenticator.ShouldBeFalse();
+        user.MfaResetAt.ShouldBeNull();
+        user.HasMfa.ShouldBeTrue();
+    }
+
+    [Fact]
+    public void AnUnfinishedReset_CanBeRepeated_SoTheOwnerIsNeverStuck()
+    {
+        var user = ActiveUserWithMfa();
+        user.ResetMfa(Now);
+        var stamp = user.SecurityStamp;
+
+        user.ResetMfa(Now.AddHours(1)); // the owner proved the e-mail again after abandoning the set-up
+
+        user.SecurityStamp.ShouldNotBe(stamp); // the earlier set-up step ends
+        user.MfaResetAt.ShouldBe(Now.AddHours(1));
+    }
+
+    [Fact]
+    public void AnEmailPasswordReset_BlocksTheEmailAuthenticatorReset_ForSevenDays()
+    {
+        var user = ActiveUserWithMfa();
+        user.IsInMfaRecoveryCooldown(Now).ShouldBeFalse();
+
+        user.ResetPassword("new-hash", Now);
+
+        user.PasswordResetAt.ShouldBe(Now);
+        user.IsInMfaRecoveryCooldown(Now.AddDays(6)).ShouldBeTrue();
+        user.IsInMfaRecoveryCooldown(Now.AddDays(7)).ShouldBeFalse();
+        User.MfaRecoveryCooldown.ShouldBe(TimeSpan.FromDays(7));
+    }
+
+    [Fact]
+    public void AChangedPassword_IsNotAReset_AndDoesNotBlockRecovery()
+    {
+        var user = ActiveUserWithMfa(); // chose a password during activation
+
+        user.SetPassword("changed-hash", Now);
+
+        user.PasswordResetAt.ShouldBeNull();
+        user.IsInMfaRecoveryCooldown(Now).ShouldBeFalse();
     }
 
     [Fact]
     public void Reset_OnlyForActiveAccountsWithAnAuthenticator()
     {
         var invited = User.InviteSuperAdmin(EmailAddress.Create("new@example.com"), "New");
-        Should.Throw<InvalidOperationException>(invited.ResetMfa);
-
-        var user = ActiveUserWithMfa();
-        user.ResetMfa();
-        Should.Throw<InvalidOperationException>(user.ResetMfa); // nothing left to reset
+        Should.Throw<InvalidOperationException>(() => invited.ResetMfa(Now));
 
         var disabled = ActiveUserWithMfa();
         disabled.Disable(Now);
-        Should.Throw<InvalidOperationException>(disabled.ResetMfa);
+        Should.Throw<InvalidOperationException>(() => disabled.ResetMfa(Now));
     }
 }
 
