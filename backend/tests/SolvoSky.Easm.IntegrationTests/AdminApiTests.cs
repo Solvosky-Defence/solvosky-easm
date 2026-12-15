@@ -116,6 +116,11 @@ public sealed class AdminApiTests(PostgresApiFactory factory) : IClassFixture<Po
         // Date filters (India days) and "subscription on a date".
         var tomorrow = Uri.EscapeDataString($"{Today.AddDays(1):yyyy-MM-dd}T00:00:00+05:30");
         (await JsonAsync(await admin.GetAsync($"/api/v1/admin/organizations/{id}/subscription-history?from={tomorrow}"))).GetArrayLength().ShouldBe(0);
+        var today = Uri.EscapeDataString($"{Today:yyyy-MM-dd}T00:00:00+05:30");
+        var activityToday = await JsonAsync(await admin.GetAsync($"/api/v1/admin/activity?organizationId={id}&from={today}"));
+        activityToday.GetProperty("totalCount").GetInt32().ShouldBeGreaterThan(0); // India-time dates work (sent as +05:30)
+        var scansLater = await JsonAsync(await admin.GetAsync($"/api/v1/admin/scans?organizationId={id}&from={tomorrow}"));
+        scansLater.GetProperty("totalCount").GetInt32().ShouldBe(0);
         var onToday = await JsonAsync(await admin.GetAsync($"/api/v1/admin/organizations/{id}/subscription-on?date={Today:yyyy-MM-dd}"));
         onToday.GetProperty("status").GetString().ShouldBe("Paused");
         (await admin.GetAsync($"/api/v1/admin/organizations/{id}/subscription-on?date={Today.AddDays(-3):yyyy-MM-dd}")).StatusCode.ShouldBe(HttpStatusCode.NotFound);
