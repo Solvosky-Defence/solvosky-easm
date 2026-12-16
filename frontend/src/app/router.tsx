@@ -56,9 +56,7 @@ export const router = createBrowserRouter([
       {
         path: 'findings',
         lazy: () =>
-          import('../pages/workspace/PlaceholderPages').then((m) => ({
-            Component: m.FindingsPage,
-          })),
+          import('../pages/workspace/FindingsPage').then((m) => ({ Component: m.FindingsPage })),
       },
       {
         path: 'm/:moduleKey/:subKey?',

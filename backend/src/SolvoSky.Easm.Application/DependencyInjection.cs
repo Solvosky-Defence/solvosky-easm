@@ -9,6 +9,7 @@ using SolvoSky.Easm.Application.Catalog;
 using SolvoSky.Easm.Application.Common.Reports;
 using SolvoSky.Easm.Application.Dashboard;
 using SolvoSky.Easm.Application.Findings;
+using SolvoSky.Easm.Application.Findings.Queue;
 using SolvoSky.Easm.Application.Identity;
 using SolvoSky.Easm.Application.Scanning;
 using SolvoSky.Easm.Application.WatchList;
@@ -143,6 +144,8 @@ public static class DependencyInjection
         // Team management for Org Admins (reuses the CPanel user use cases registered by AddAdminPanel).
         services.AddScoped<TeamGuard>();
         services.AddScoped<ListTeamHandler>();
+        services.AddScoped<GetTeamSummaryHandler>();
+        services.AddScoped<ListTeamActivityHandler>();
         services.AddScoped<InviteAnalystHandler>();
         services.AddScoped<RenameTeamMemberHandler>();
         services.AddScoped<ResendTeamInvitationHandler>();
@@ -150,6 +153,12 @@ public static class DependencyInjection
 
         // Findings (module tables, summary, detail, triage, comments, export).
         services.AddScoped<FindingAccess>();
+        services.AddScoped<FindingQueueAccess>();
+        services.AddScoped<ListFindingQueueHandler>();
+        services.AddScoped<GetFindingQueueSummaryHandler>();
+        services.AddScoped<ListFindingAssigneesHandler>();
+        services.AddScoped<ExportFindingQueueHandler>();
+        services.AddScoped<AssignFindingHandler>();
         services.AddScoped<ListFindingsHandler>();
         services.AddScoped<GetFindingSummaryHandler>();
         services.AddScoped<GetFilterOptionsHandler>();

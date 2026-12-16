@@ -2,14 +2,18 @@ using Asp.Versioning;
 
 using Microsoft.AspNetCore.Mvc;
 
+using SolvoSky.Easm.Api.Common;
 using SolvoSky.Easm.Api.Security;
+using SolvoSky.Easm.Application.Common.Paging;
 using SolvoSky.Easm.Application.Findings;
+using SolvoSky.Easm.Application.Findings.Queue;
 using SolvoSky.Easm.Application.Workspace;
 
 namespace SolvoSky.Easm.Api.Controllers;
 
 /// <summary>
-/// One finding of any module, by id: evidence, history, status and comments, plus my organisation's recent scans.
+/// The Findings page (one queue over every module in the subscription: list, summary, export, assignment) and one
+/// finding of any module by id: evidence, history, status and comments, plus my organisation's recent scans.
 /// Module tables (list, summary, export) are in each module's own controller (Controllers/Modules/…).
 /// The organisation comes from the token; the finding's module must be in the subscription (403 module_disabled);
 /// another organisation's finding is 404.
@@ -18,6 +22,59 @@ namespace SolvoSky.Easm.Api.Controllers;
 [Route("api/v{version:apiVersion}")]
 public sealed class FindingsController : ApiControllerBase
 {
+    [HttpGet("findings")]
+    [RequirePermission(Permissions.FindingsView)]
+    [EndpointSummary("Findings of every subscribed module: search, filters (module, severity, status, assignee, last seen), sort, paging")]
+    [ProducesResponseType<PagedResult<FindingQueueItemDto>>(StatusCodes.Status200OK)]
+    public async Task<ActionResult<PagedResult<FindingQueueItemDto>>> List(
+        [FromQuery] FindingQueueQuery query,
+        [FromServices] ListFindingQueueHandler handler,
+        CancellationToken cancellationToken) =>
+        Ok(await handler.HandleAsync(query, cancellationToken));
+
+    [HttpGet("findings/summary")]
+    [RequirePermission(Permissions.FindingsView)]
+    [EndpointSummary("Open findings per severity and module, assigned to me and unassigned")]
+    [ProducesResponseType<FindingQueueSummaryDto>(StatusCodes.Status200OK)]
+    public async Task<ActionResult<FindingQueueSummaryDto>> Summary([FromServices] GetFindingQueueSummaryHandler handler, CancellationToken cancellationToken) =>
+        Ok(await handler.HandleAsync(cancellationToken));
+
+    [HttpGet("findings/assignees")]
+    [RequirePermission(Permissions.FindingsView)]
+    [EndpointSummary("People a finding can be assigned to: active Org Admins and Analysts of my organisation")]
+    [ProducesResponseType<IReadOnlyList<FindingAssigneeDto>>(StatusCodes.Status200OK)]
+    public async Task<ActionResult<IReadOnlyList<FindingAssigneeDto>>> Assignees([FromServices] ListFindingAssigneesHandler handler, CancellationToken cancellationToken) =>
+        Ok(await handler.HandleAsync(cancellationToken));
+
+    [HttpGet("findings/export")]
+    [RequirePermission(Permissions.ReportsGenerate)]
+    [ExportRateLimit]
+    [EndpointSummary("CSV or PDF of the findings with the current filters (formula-injection safe, up to 10,000 rows)")]
+    [Produces("text/csv", "application/pdf")]
+    public async Task<IActionResult> Export(
+        [FromQuery] FindingQueueQuery query,
+        [FromServices] ExportFindingQueueHandler handler,
+        CancellationToken cancellationToken)
+    {
+        var file = await handler.HandleAsync(query, cancellationToken);
+        Response.Headers.CacheControl = "no-store";
+        return File(file.Content, file.ContentType, file.FileName);
+    }
+
+    [HttpPut("findings/{id:guid}/assignee")]
+    [RequirePermission(Permissions.FindingsAssign)]
+    [EndpointSummary("Assign the finding to an Org Admin or Analyst of my organisation, or to nobody (null)")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<IActionResult> Assign(
+        Guid id,
+        [FromBody] AssignFindingRequest request,
+        [FromServices] AssignFindingHandler handler,
+        CancellationToken cancellationToken)
+    {
+        await handler.HandleAsync(id, request, cancellationToken);
+        return NoContent();
+    }
+
     [HttpGet("findings/{id:guid}")]
     [RequirePermission(Permissions.FindingsView)]
     [EndpointSummary("One finding with its evidence (DNS records, HTTP probe or WHOIS record)")]

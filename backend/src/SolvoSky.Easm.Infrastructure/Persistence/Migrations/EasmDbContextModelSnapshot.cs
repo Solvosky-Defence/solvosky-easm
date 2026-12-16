@@ -6359,6 +6359,14 @@ namespace SolvoSky.Easm.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("asset_id");
 
+                    b.Property<DateTimeOffset?>("AssignedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("assigned_at");
+
+                    b.Property<Guid?>("AssigneeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("assignee_id");
+
                     b.Property<DateTimeOffset?>("AutoResolvedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("auto_resolved_at");
@@ -6476,6 +6484,9 @@ namespace SolvoSky.Easm.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("AssetId")
                         .HasDatabaseName("ix_findings_asset");
+
+                    b.HasIndex("OrganizationId", "AssigneeId")
+                        .HasDatabaseName("ix_findings_assignee");
 
                     b.HasIndex("OrganizationId", "Fingerprint")
                         .IsUnique()
@@ -7653,6 +7664,12 @@ namespace SolvoSky.Easm.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_findings_organizations_organization_id");
+
+                    b.HasOne("SolvoSky.Easm.Domain.Identity.User", null)
+                        .WithMany()
+                        .HasForeignKey("AssigneeId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_findings_users_assignee_id");
                 });
 
             modelBuilder.Entity("SolvoSky.Easm.Domain.Results.FindingCounter", b =>

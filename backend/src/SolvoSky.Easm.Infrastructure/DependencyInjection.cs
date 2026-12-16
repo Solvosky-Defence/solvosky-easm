@@ -14,6 +14,7 @@ using SolvoSky.Easm.Application.Common.Security;
 using SolvoSky.Easm.Application.Common.Time;
 using SolvoSky.Easm.Application.Dashboard;
 using SolvoSky.Easm.Application.Findings;
+using SolvoSky.Easm.Application.Findings.Queue;
 using SolvoSky.Easm.Application.Identity;
 using SolvoSky.Easm.Application.Notifications;
 using SolvoSky.Easm.Application.Scanning;
@@ -74,6 +75,7 @@ public static class DependencyInjection
         services.AddScoped<IScanQueue, ScanQueue>();
         services.AddScoped<IScanAdministration, ScanAdministration>();
         services.AddScoped<IFindingQueries, FindingQueries>();
+        services.AddScoped<IFindingQueueQueries, FindingQueueQueries>();
         services.AddScoped<IDashboardQueries, DashboardQueries>();
         services.AddScoped<IFindingStore, FindingStore>();
 
@@ -123,6 +125,7 @@ public static class DependencyInjection
         services.AddScoped<AdminReferenceData>();
         services.AddScoped<IAdminStore, AdminStore>();
         services.AddScoped<IAdminQueries, AdminQueries>();
+        services.AddScoped<ITeamInsightQueries, TeamInsightQueries>();
         services.AddScoped<IPermissionReader, PermissionReader>();
         services.AddScoped<IWorkspaceQueries, WorkspaceQueries>();
         services.AddScoped<IWatchListQueries, WatchListQueries>();
