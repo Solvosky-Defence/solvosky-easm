@@ -28,10 +28,10 @@ internal static class WatchListAlertRows
 
         return await db.Findings.AsNoTracking()
             .Where(f => f.Status == FindingStatus.Open)
-            .Join(db.Assets.AsNoTracking(), f => f.AssetId, a => a.Id, (f, a) => new { f.Id, f.Severity, a.IdentifierId, a.RootDomain, a.Kind, a.Value })
+            .Join(db.Assets.AsNoTracking(), f => f.AssetId, a => a.Id, (f, a) => new { f.Id, f.Severity, f.FirstSeenAt, a.IdentifierId, a.RootDomain, a.Kind, a.Value })
             .Where(x => ids.Contains(x.IdentifierId) || roots.Contains(x.RootDomain) || (x.Kind == AssetKind.IpAddress && ips.Contains(x.Value)))
             .Take(MaxRows)
-            .Select(x => new WatchListAlertRow(x.Id, x.Severity, x.IdentifierId, x.RootDomain, x.Kind, x.Value))
+            .Select(x => new WatchListAlertRow(x.Id, x.Severity, x.IdentifierId, x.RootDomain, x.Kind, x.Value, x.FirstSeenAt))
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
     }

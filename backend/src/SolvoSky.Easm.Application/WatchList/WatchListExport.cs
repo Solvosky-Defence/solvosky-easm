@@ -24,14 +24,14 @@ public sealed class ExportWatchListHandler(WorkspaceContext context, IWatchListQ
         };
 
         var view = query.View.ToString().ToLowerInvariant();
-        return exporter.Create(table, query.Format, $"watch-list-{view}-{ReportExporter.Slug(organization)}");
+        return exporter.Create(table, query.Format, $"assetscope-{view}-{ReportExporter.Slug(organization)}");
     }
 
     private async Task<ReportTable> IdentifiersAsync(string organization, WatchListExportQuery query, CancellationToken cancellationToken)
     {
         var items = await queries.ExportIdentifiersAsync(query, ReportExporter.MaxRows, cancellationToken);
         return new ReportTable(
-            "Watch List – identifiers",
+            "AssetScope – identifiers",
             Details(organization, query.Search),
             ["Type", "Identifier", "Status", "Subdomains found", "IPs found", "Added on (IST)", "Last scanned (IST)"],
             items.Select(i => (IReadOnlyList<string>)
@@ -71,7 +71,7 @@ public sealed class ExportWatchListHandler(WorkspaceContext context, IWatchListQ
             .ToList();
 
         return new ReportTable(
-            "Watch List – subdomains found",
+            "AssetScope – subdomains found",
             Details(organization, search),
             ["Subdomain", "Identifier", "State", "IP addresses", "First seen (IST)", "Last seen (IST)"],
             rows);
@@ -85,7 +85,7 @@ public sealed class ExportWatchListHandler(WorkspaceContext context, IWatchListQ
         var locations = await queries.GetLocationsAsync(shown.Select(g => g.Ip).ToList(), cancellationToken);
 
         return new ReportTable(
-            "Watch List – IP addresses found",
+            "AssetScope – IP addresses found",
             Details(organization, query.Search),
             ["IP address", "Version", "Hosts", "Host names", "ASN", "Network", "Location", "Last seen (IST)"],
             shown.Select(g =>
