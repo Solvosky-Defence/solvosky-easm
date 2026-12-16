@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { buildPdf, fitPicture, pdfText } from './pdf'
-import { exportFileName } from './export-map'
+import { exportFileName, svgDataUrl } from './export-map'
 
 const text = (bytes: Uint8Array) => new TextDecoder('latin1').decode(bytes)
 
@@ -39,5 +39,12 @@ describe('map export', () => {
     expect(exportFileName('!!!', 'pdf', new Date('2026-12-16T08:00:00Z'))).toBe(
       'spidermap-organization-2026-12-16.pdf',
     )
+  })
+
+  it('loads the map picture from a data: address, which the security policy allows', () => {
+    const url = svgDataUrl('<svg xmlns="http://www.w3.org/2000/svg"><text>A & B #1</text></svg>')
+    expect(url.startsWith('data:image/svg+xml;charset=utf-8,')).toBe(true)
+    expect(url).not.toContain('#') // encoded, or the address would be cut at the hash
+    expect(decodeURIComponent(url.split(',')[1]!)).toContain('<text>A & B #1</text>')
   })
 })
