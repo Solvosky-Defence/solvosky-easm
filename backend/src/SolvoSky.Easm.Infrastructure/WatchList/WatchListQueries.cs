@@ -23,7 +23,7 @@ internal sealed class WatchListQueries(EasmDbContext db) : IWatchListQueries
     public Task<WatchListTarget?> GetTargetAsync(Guid id, CancellationToken cancellationToken) =>
         db.Identifiers.AsNoTracking()
             .Where(i => i.Id == id)
-            .Select(i => new WatchListTarget(i.Id, i.TypeCode, i.Value, i.Status, i.LastScannedAt))
+            .Select(i => new WatchListTarget(i.Id, i.TypeCode, i.Value, i.Status, i.LastScannedAt, i.CreatedAt, i.ReviewedAt))
             .SingleOrDefaultAsync(cancellationToken);
 
     public Task<string?> GetOrganizationNameAsync(Guid organizationId, CancellationToken cancellationToken) =>
@@ -37,7 +37,7 @@ internal sealed class WatchListQueries(EasmDbContext db) : IWatchListQueries
             .OrderBy(i => i.TypeCode)
             .ThenBy(i => i.Value)
             .Take(max)
-            .Select(i => new WatchListTarget(i.Id, i.TypeCode, i.Value, i.Status, i.LastScannedAt))
+            .Select(i => new WatchListTarget(i.Id, i.TypeCode, i.Value, i.Status, i.LastScannedAt, i.CreatedAt, i.ReviewedAt))
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
 

@@ -18,6 +18,7 @@ using SolvoSky.Easm.Application.Identity;
 using SolvoSky.Easm.Application.Notifications;
 using SolvoSky.Easm.Application.Scanning;
 using SolvoSky.Easm.Application.WatchList;
+using SolvoSky.Easm.Application.WatchList.Profile;
 using SolvoSky.Easm.Application.Workspace;
 using SolvoSky.Easm.Infrastructure.Admin;
 using SolvoSky.Easm.Infrastructure.Caching;
@@ -125,6 +126,7 @@ public static class DependencyInjection
         services.AddScoped<IPermissionReader, PermissionReader>();
         services.AddScoped<IWorkspaceQueries, WorkspaceQueries>();
         services.AddScoped<IWatchListQueries, WatchListQueries>();
+        services.AddScoped<IWatchListProfileQueries, WatchListProfileQueries>();
 
         // Key ring in the database so every API instance and the Worker share it (SEC-DATA-04), encrypted at rest with
         // the certificate from the secret store when one is configured (DataProtection:KeyCertificate).

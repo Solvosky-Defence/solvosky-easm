@@ -757,3 +757,151 @@
     border-color: color-mix(in oklab, var(--muted-foreground) 45%, transparent);
   }
 }
+
+/* AssetScope attack surface map: links flow slowly from the hub to each card. */
+@keyframes surface-flow {
+  to {
+    stroke-dashoffset: -24;
+  }
+}
+
+.surface-flow {
+  animation: surface-flow 1.8s linear infinite;
+}
+
+/* AssetScope map entrance, replayed each time an identifier is opened. */
+@keyframes map-hub-in {
+  0% {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(1.08);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes map-ring-in {
+  from {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+  to {
+    opacity: 0.7;
+    transform: scale(1);
+  }
+}
+
+@keyframes map-links-in {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes map-card-in {
+  from {
+    opacity: 0;
+    transform: translateX(-18px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.map-hub-in {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: map-hub-in 0.55s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.map-ring-in {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: map-ring-in 0.6s ease-out both;
+}
+
+.map-links-in {
+  animation: map-links-in 0.9s 0.15s cubic-bezier(0.3, 0.7, 0.2, 1) both;
+}
+
+.map-card-in {
+  animation: map-card-in 0.45s ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .surface-flow,
+  .map-hub-in,
+  .map-ring-in,
+  .map-links-in,
+  .map-card-in {
+    animation: none;
+  }
+}
+
+/* AssetScope cards: a soft glow in the card's colour and a light shine across it on hover. */
+.kpi-card {
+  transition:
+    transform 0.25s ease,
+    box-shadow 0.25s ease,
+    border-color 0.25s ease;
+}
+
+.kpi-card:hover {
+  transform: translateY(-3px);
+  border-color: color-mix(in oklab, var(--kpi) 45%, var(--border));
+  box-shadow: 0 18px 40px -18px color-mix(in oklab, var(--kpi) 55%, transparent);
+}
+
+.kpi-glow {
+  position: absolute;
+  inset: -40% -20% auto auto;
+  width: 70%;
+  height: 120%;
+  pointer-events: none;
+  background: radial-gradient(
+    closest-side,
+    color-mix(in oklab, var(--kpi) 22%, transparent),
+    transparent
+  );
+  opacity: 0.55;
+  transition: opacity 0.3s ease;
+}
+
+.kpi-card:hover .kpi-glow {
+  opacity: 1;
+}
+
+.kpi-shine {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    115deg,
+    transparent 35%,
+    color-mix(in oklab, var(--foreground) 9%, transparent) 50%,
+    transparent 65%
+  );
+  transform: translateX(-120%);
+}
+
+.kpi-card:hover .kpi-shine {
+  transform: translateX(120%);
+  transition: transform 0.9s ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kpi-card,
+  .kpi-card:hover,
+  .kpi-card:hover .kpi-shine {
+    transform: none;
+    transition: none;
+  }
+}

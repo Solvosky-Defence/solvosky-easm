@@ -31,7 +31,7 @@ const overviewItems: NavItem[] = [
 const operationsItems: (NavItem & { permission?: string })[] = [
   {
     to: '/app/ops/watch-list',
-    label: 'Watch List',
+    label: 'AssetScope',
     icon: ListChecks,
     accent: 'cyan',
     permission: PERMISSIONS.watchListView,

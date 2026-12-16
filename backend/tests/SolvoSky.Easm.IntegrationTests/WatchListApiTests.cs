@@ -74,6 +74,19 @@ public sealed class WatchListApiTests(PostgresApiFactory factory) : IClassFixtur
         groups.GetProperty("bin").GetInt32().ShouldBe(0);
         (await orgAdmin.GetAsync("/api/v1/watchlist?group=passwords")).StatusCode.ShouldBe(HttpStatusCode.BadRequest);
 
+        // Trends behind the cards: today's running totals match the summary.
+        var trends = await JsonAsync(await analyst.GetAsync("/api/v1/watchlist/trends?days=7"));
+        trends.GetProperty("days").GetArrayLength().ShouldBe(7);
+        trends.GetProperty("subdomains")[6].GetInt32().ShouldBe(1);
+        trends.GetProperty("addresses")[6].GetInt32().ShouldBe(1);
+        (await analyst.GetAsync("/api/v1/watchlist/trends?days=365")).StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+
+        // Attack-surface map: the domain with the subdomain and the public IP found under it.
+        var graph = await JsonAsync(await analyst.GetAsync("/api/v1/watchlist/graph"));
+        var mapped = graph.GetProperty("identifiers").EnumerateArray().Single(i => i.GetProperty("type").GetString() == "domain");
+        mapped.GetProperty("children").EnumerateArray().Select(c => c.GetProperty("name").GetString())
+            .ShouldBe(new[] { $"www.{tenant.Domain}", "9.9.9.9" });
+
         // "Subdomains" tab: every subdomain found, with the main domain under it.
         var found = await JsonAsync(await analyst.GetAsync("/api/v1/watchlist/subdomains"));
         var foundRow = found.GetProperty("items").EnumerateArray().ShouldHaveSingleItem();
@@ -93,6 +106,26 @@ public sealed class WatchListApiTests(PostgresApiFactory factory) : IClassFixtur
         address.GetProperty("ip").GetString().ShouldBe("9.9.9.9");
         address.GetProperty("hostCount").GetInt32().ShouldBe(2);
 
+        // Asset detail page: overview, alerts and history.
+        var profile = await JsonAsync(await analyst.GetAsync($"/api/v1/watchlist/{id}/profile"));
+        profile.GetProperty("identifier").GetProperty("value").GetString().ShouldBe(tenant.Domain);
+        profile.GetProperty("dns").GetProperty("a").EnumerateArray().Select(a => a.GetString()).ShouldBe(new[] { "9.9.9.9" });
+        profile.GetProperty("scanHealth").GetProperty("scansLast30Days").GetInt32().ShouldBeGreaterThanOrEqualTo(0);
+        var assetTrends = await JsonAsync(await analyst.GetAsync($"/api/v1/watchlist/{id}/trends?days=7"));
+        assetTrends.GetProperty("subdomains")[6].GetInt32().ShouldBe(1);
+        var assetGraph = await JsonAsync(await analyst.GetAsync($"/api/v1/watchlist/{id}/graph"));
+        assetGraph.GetProperty("childrenTotal").GetInt32().ShouldBe(2); // www and its IP
+        var findings = await JsonAsync(await analyst.GetAsync($"/api/v1/watchlist/{id}/findings"));
+        findings.GetProperty("totalCount").GetInt64().ShouldBe(0);
+        var history = await JsonAsync(await analyst.GetAsync($"/api/v1/watchlist/{id}/history"));
+        history.EnumerateArray().Select(e => e.GetProperty("kind").GetString()).ShouldContain("added");
+        history.EnumerateArray().Select(e => e.GetProperty("kind").GetString()).ShouldContain("discovered");
+        (await orgAdmin.GetAsync($"/api/v1/watchlist/{id}/findings?sort=title")).StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await orgAdmin.GetAsync($"/api/v1/watchlist/{id}/findings?checks=surfacewatch/open-ports")).StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await orgAdmin.GetAsync($"/api/v1/watchlist/{id}/findings?checks=bad")).StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        var linked = await JsonAsync(await orgAdmin.GetAsync($"/api/v1/watchlist/{id}/linked-domains"));
+        linked.GetProperty("totalCount").GetInt64().ShouldBe(0); // a domain has no linked domains
+
         (await orgAdmin.GetAsync($"/api/v1/watchlist/{id}/subdomains?state=Nope")).StatusCode.ShouldBe(HttpStatusCode.BadRequest);
         (await orgAdmin.GetAsync($"/api/v1/watchlist/{id}/addresses?sort=passwordHash")).StatusCode.ShouldBe(HttpStatusCode.BadRequest);
         (await orgAdmin.GetAsync($"/api/v1/watchlist/{id}/subdomains?pageSize=101")).StatusCode.ShouldBe(HttpStatusCode.BadRequest);
@@ -110,7 +143,7 @@ public sealed class WatchListApiTests(PostgresApiFactory factory) : IClassFixtur
         using var csv = await orgAdmin.GetAsync("/api/v1/watchlist/export?view=subdomains&format=csv");
         csv.StatusCode.ShouldBe(HttpStatusCode.OK);
         csv.Content.Headers.ContentType!.MediaType.ShouldBe("text/csv");
-        csv.Content.Headers.ContentDisposition!.FileName!.ShouldContain("watch-list-subdomains-");
+        csv.Content.Headers.ContentDisposition!.FileName!.ShouldContain("assetscope-subdomains-");
         csv.Headers.CacheControl!.NoStore.ShouldBeTrue();
         (await csv.Content.ReadAsStringAsync()).ShouldContain($"www.{tenant.Domain}");
 
@@ -140,6 +173,11 @@ public sealed class WatchListApiTests(PostgresApiFactory factory) : IClassFixtur
 
         (await adminA.GetAsync($"/api/v1/watchlist/{idOfB}/subdomains")).StatusCode.ShouldBe(HttpStatusCode.NotFound);
         (await adminA.GetAsync($"/api/v1/watchlist/{idOfB}/addresses")).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        (await adminA.GetAsync($"/api/v1/watchlist/{idOfB}/profile")).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        (await adminA.GetAsync($"/api/v1/watchlist/{idOfB}/findings")).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        (await adminA.GetAsync($"/api/v1/watchlist/{idOfB}/history")).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        (await adminA.GetAsync($"/api/v1/watchlist/{idOfB}/trends")).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        (await adminA.GetAsync($"/api/v1/watchlist/{idOfB}/graph")).StatusCode.ShouldBe(HttpStatusCode.NotFound);
 
         var summaryA = await JsonAsync(await adminA.GetAsync("/api/v1/watchlist/summary"));
         summaryA.GetProperty("subdomains").GetInt32().ShouldBe(0);
