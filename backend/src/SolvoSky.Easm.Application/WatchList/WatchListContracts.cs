@@ -39,7 +39,14 @@ public interface IWatchListQueries
 
 // ── Rows and DTOs ──────────────────────────────────────────────────────────────────────────────────────
 
-public sealed record WatchListTarget(Guid Id, string Type, string Value, VerificationStatus Status, DateTimeOffset? LastScannedAt = null);
+public sealed record WatchListTarget(
+    Guid Id,
+    string Type,
+    string Value,
+    VerificationStatus Status,
+    DateTimeOffset? LastScannedAt = null,
+    DateTimeOffset? AddedAt = null,
+    DateTimeOffset? VerifiedAt = null);
 
 /// <summary>A domain or subdomain asset as the Watch List needs it (addresses as stored, not yet filtered).</summary>
 public sealed record WatchListHostRow(

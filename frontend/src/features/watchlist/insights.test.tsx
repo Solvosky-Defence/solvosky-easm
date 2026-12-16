@@ -2,7 +2,6 @@ import { cleanup, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 import { AlertChips, topSeverity } from './AlertChips'
 import type { WatchListSummary } from './api'
-import { exposureTiles } from './ExposureStrip'
 import { insightData } from './InsightPanels'
 
 const summary: WatchListSummary = {
@@ -28,22 +27,23 @@ const summary: WatchListSummary = {
 afterEach(cleanup)
 
 describe('watch list insights', () => {
-  it('turns the summary into chart data', () => {
-    const data = insightData(summary)
-    expect(data.discovery).toEqual([
-      { name: '2026-12-14', value: 2 },
-      { name: '2026-12-15', value: 1 },
-    ])
-    expect(data.alerts.map((a) => a.name)).toEqual(['critical', 'high', 'medium', 'low'])
+  it('turns the summary and trends into panel numbers', () => {
+    const trends = {
+      days: ['2026-12-15', '2026-12-16'],
+      assets: [4, 4],
+      verified: [4, 4],
+      groups: {},
+      subdomains: [10, 12],
+      addresses: [5, 5],
+      openAlerts: [6, 4],
+      urgentAlerts: [0, 0],
+      newSubdomains: [1, 2],
+    }
+    const data = insightData(summary, trends)
     expect(data.networks).toEqual([{ name: 'Google LLC', value: 3 }])
-    expect(data.newThisMonth).toBe(3)
-  })
-
-  it('builds the exposure tiles with coverage and urgency', () => {
-    const tiles = exposureTiles(summary)
-    expect(tiles.map((t) => t.value)).toEqual(['12', '5', '4', '100%'])
-    expect(tiles[2]?.detail).toBe('No critical or high alerts')
-    expect(tiles[1]?.detail).toBe('1 network · 1 country')
+    expect(data.newInRange).toBe(3)
+    expect(data.alertsChange).toBe(-2)
+    expect(insightData(summary, undefined)).toMatchObject({ newInRange: 0, alertsChange: 0 })
   })
 
   it('shows only the severities that have alerts, with full labels', () => {

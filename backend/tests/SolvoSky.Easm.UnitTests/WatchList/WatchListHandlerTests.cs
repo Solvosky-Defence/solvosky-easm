@@ -118,7 +118,7 @@ public sealed class WatchListHandlerTests
         var file = await new ExportWatchListHandler(Org, _queries, Exporter())
             .HandleAsync(new WatchListExportQuery { View = WatchListExportView.Subdomains }, default);
 
-        file.FileName.ShouldBe("watch-list-subdomains-bank-of-test-20261215.csv");
+        file.FileName.ShouldBe("assetscope-subdomains-bank-of-test-20261215.csv");
         file.ContentType.ShouldStartWith("text/csv");
         var text = Encoding.UTF8.GetString(file.Content[3..]);
         text.ShouldStartWith("\"Subdomain\",\"Identifier\",\"State\",\"IP addresses\",\"First seen (IST)\",\"Last seen (IST)\"\r\n");
@@ -131,7 +131,7 @@ public sealed class WatchListHandlerTests
     {
         var handler = new ExportWatchListHandler(Org, _queries, Exporter());
         var pdf = await handler.HandleAsync(new WatchListExportQuery { View = WatchListExportView.Addresses, Format = ReportFormat.Pdf }, default);
-        pdf.FileName.ShouldBe("watch-list-addresses-bank-of-test-20261215.pdf");
+        pdf.FileName.ShouldBe("assetscope-addresses-bank-of-test-20261215.pdf");
         pdf.ContentType.ShouldBe("application/pdf");
 
         _queries.Identifiers.Add(new WatchListItemDto(_domain.Id, "domain", "Domain", "=bank.in", VerificationStatus.Verified, Seen, Seen, null, 2, 2));

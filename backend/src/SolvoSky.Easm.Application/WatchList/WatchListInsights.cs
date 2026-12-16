@@ -4,7 +4,14 @@ using SolvoSky.Easm.Domain.Results;
 namespace SolvoSky.Easm.Application.WatchList;
 
 /// <summary>An open alert (finding) and the asset it is on, for counting alerts per Watch List identifier.</summary>
-public sealed record WatchListAlertRow(Guid FindingId, FindingSeverity Severity, Guid? IdentifierId, string RootDomain, AssetKind Kind, string Value);
+public sealed record WatchListAlertRow(
+    Guid FindingId,
+    FindingSeverity Severity,
+    Guid? IdentifierId,
+    string RootDomain,
+    AssetKind Kind,
+    string Value,
+    DateTimeOffset? FirstSeenAt = null);
 
 /// <summary>Open alerts by severity (the four platform levels).</summary>
 public sealed record WatchListAlertCounts(int Critical, int High, int Medium, int Low)

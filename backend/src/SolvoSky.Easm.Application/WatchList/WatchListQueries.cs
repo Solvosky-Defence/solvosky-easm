@@ -67,7 +67,7 @@ public sealed class WatchListExportQueryValidator : AbstractValidator<WatchListE
         RuleFor(x => x.Format).IsInEnum();
         RuleFor(x => x.View).IsInEnum();
         RuleFor(x => x.Type).SafeText(50);
-        RuleFor(x => x.Group).Must(g => g is null || WatchListGroups.IsKnown(g)).WithMessage("Unknown Watch List tab.");
+        RuleFor(x => x.Group).Must(g => g is null || WatchListGroups.IsKnown(g)).WithMessage("Unknown AssetScope tab.");
         RuleFor(x => x.Status).IsInEnum();
         RuleFor(x => x.Search).SafeText(PagedQueryValidator<WatchListSubdomainQuery>.MaxSearchLength);
     }

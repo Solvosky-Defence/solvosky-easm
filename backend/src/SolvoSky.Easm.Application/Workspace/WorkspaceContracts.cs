@@ -96,7 +96,7 @@ public sealed class WatchListQueryValidator : PagedQueryValidator<WatchListQuery
     public WatchListQueryValidator()
     {
         RuleFor(x => x.Type).SafeText(50);
-        RuleFor(x => x.Group).Must(g => g is null || WatchList.WatchListGroups.IsKnown(g)).WithMessage("Unknown Watch List tab.");
+        RuleFor(x => x.Group).Must(g => g is null || WatchList.WatchListGroups.IsKnown(g)).WithMessage("Unknown AssetScope tab.");
         RuleFor(x => x.Status).IsInEnum();
     }
 }

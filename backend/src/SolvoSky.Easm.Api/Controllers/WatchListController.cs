@@ -21,10 +21,27 @@ namespace SolvoSky.Easm.Api.Controllers;
 public sealed class WatchListController : ApiControllerBase
 {
     [HttpGet("summary")]
-    [EndpointSummary("Watch List cards: identifiers by status, subdomains and IP addresses found")]
+    [EndpointSummary("AssetScope cards: identifiers by status, subdomains and IP addresses found")]
     [ProducesResponseType<WatchListSummaryDto>(StatusCodes.Status200OK)]
     public async Task<ActionResult<WatchListSummaryDto>> Summary(
         [FromServices] GetWatchListSummaryHandler handler,
+        CancellationToken cancellationToken) =>
+        Ok(await handler.HandleAsync(cancellationToken));
+
+    [HttpGet("trends")]
+    [EndpointSummary("Day-by-day totals behind the AssetScope cards (7, 30 or 90 days)")]
+    [ProducesResponseType<WatchListTrendsDto>(StatusCodes.Status200OK)]
+    public async Task<ActionResult<WatchListTrendsDto>> Trends(
+        [FromQuery] WatchListTrendsQuery query,
+        [FromServices] GetWatchListTrendsHandler handler,
+        CancellationToken cancellationToken) =>
+        Ok(await handler.HandleAsync(query, cancellationToken));
+
+    [HttpGet("graph")]
+    [EndpointSummary("Attack-surface map: identifiers with the most open alerts and what was found under each")]
+    [ProducesResponseType<WatchListGraphDto>(StatusCodes.Status200OK)]
+    public async Task<ActionResult<WatchListGraphDto>> Graph(
+        [FromServices] GetWatchListGraphHandler handler,
         CancellationToken cancellationToken) =>
         Ok(await handler.HandleAsync(cancellationToken));
 
