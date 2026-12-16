@@ -31,6 +31,29 @@ public sealed class TeamController : ApiControllerBase
         return Ok(await handler.HandleAsync(query, cancellationToken));
     }
 
+    [HttpGet("summary")]
+    [RequirePermission(Permissions.UsersManage)]
+    [EndpointSummary("Counter cards: members, Org Admins, Analysts, pending invitations, active, suspended")]
+    [ProducesResponseType<TeamSummaryDto>(StatusCodes.Status200OK)]
+    public async Task<ActionResult<TeamSummaryDto>> Summary([FromServices] GetTeamSummaryHandler handler, CancellationToken cancellationToken)
+    {
+        Response.Headers.CacheControl = "no-store";
+        return Ok(await handler.HandleAsync(cancellationToken));
+    }
+
+    [HttpGet("activity")]
+    [RequirePermission(Permissions.UsersManage)]
+    [EndpointSummary("Changes to my organisation's users (invited, renamed, suspended …), newest first")]
+    [ProducesResponseType<PagedResult<TeamActivityDto>>(StatusCodes.Status200OK)]
+    public async Task<ActionResult<PagedResult<TeamActivityDto>>> Activity(
+        [FromQuery] TeamActivityQuery query,
+        [FromServices] ListTeamActivityHandler handler,
+        CancellationToken cancellationToken)
+    {
+        Response.Headers.CacheControl = "no-store";
+        return Ok(await handler.HandleAsync(query, cancellationToken));
+    }
+
     [HttpPost]
     [RequirePermission(Permissions.UsersAnalystCreate)]
     [EndpointSummary("Invite an Analyst to my organisation")]

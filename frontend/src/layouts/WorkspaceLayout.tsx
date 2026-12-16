@@ -24,7 +24,6 @@ import type { NavItem } from './Sidebar'
 
 const overviewItems: NavItem[] = [
   { to: '/app', label: 'Dashboard', icon: LayoutDashboard, accent: 'primary', end: true },
-  { to: '/app/findings', label: 'Findings', icon: ShieldAlert, accent: 'critical' },
 ]
 
 // Operations pages are fixed product pages (not catalogue modules). Each is shown only with its permission
@@ -36,6 +35,13 @@ const operationsItems: (NavItem & { permission?: string })[] = [
     icon: Users,
     accent: 'emerald',
     permission: PERMISSIONS.usersAnalystCreate,
+  },
+  {
+    to: '/app/findings',
+    label: 'Findings',
+    icon: ShieldAlert,
+    accent: 'critical',
+    permission: PERMISSIONS.findingsView,
   },
   {
     to: '/app/ops/reports',

@@ -11,6 +11,7 @@ export const PERMISSIONS = {
   findingsView: 'findings.view',
   findingsStatusChange: 'findings.status.change',
   findingsComment: 'findings.comment',
+  findingsAssign: 'findings.assign',
   findingsSensitiveReveal: 'findings.sensitive.reveal',
 } as const
 

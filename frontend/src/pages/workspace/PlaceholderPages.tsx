@@ -56,17 +56,3 @@ export function OperationsPage() {
     </>
   )
 }
-
-export function FindingsPage() {
-  return (
-    <>
-      <PageHeader
-        title="Findings"
-        description="Unified triage queue for findings from all modules."
-      />
-      <PlannedPanel phase="Phase F">
-        Search, filters, sorting, export, investigation drawer and assignment (SRS 5.6).
-      </PlannedPanel>
-    </>
-  )
-}

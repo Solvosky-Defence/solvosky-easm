@@ -565,5 +565,7 @@ internal sealed class FindingStore(EasmDbContext db) : IFindingStore
 
     public void Add(FindingEvent findingEvent) => db.FindingEvents.Add(findingEvent);
 
+    public void AddAudit(Domain.Audit.AuditEntry entry) => db.AuditEntries.Add(entry);
+
     public Task SaveChangesAsync(CancellationToken cancellationToken) => db.SaveChangesAsync(cancellationToken);
 }
