@@ -36,11 +36,27 @@ Remove-Variable secure
 if ($url -notmatch '^postgres(ql)?://(?<user>[^:@/]+):(?<pass>[^@]+)@(?<host>[^:/]+)(:(?<port>\d+))?/(?<db>[^?]+)') {
     throw 'That does not look like a PostgreSQL URL (postgresql://user:password@host/database).'
 }
+# Keep every part now: a later -match would replace $Matches.
 $port = if ($Matches.port) { $Matches.port } else { '5432' }
-$connection = "Host=$($Matches.host);Port=$port;Database=$($Matches.db);" +
-    "Username=$([uri]::UnescapeDataString($Matches.user));Password=$([uri]::UnescapeDataString($Matches.pass));" +
+$dbHost = $Matches.host
+$dbName = $Matches.db
+$dbUser = [uri]::UnescapeDataString($Matches.user)
+$dbPassword = [uri]::UnescapeDataString($Matches.pass)
+
+# The host name is not secret: show it so a wrong copy is easy to spot.
+Write-Host "Database server: $dbHost (port $port)"
+if ($dbHost -notmatch '\.') {
+    throw "'$dbHost' is Render's INTERNAL host name, which only works inside Render. Copy the EXTERNAL Database URL instead (its host ends with '.render.com')."
+}
+try {
+    [System.Net.Dns]::GetHostAddresses($dbHost) | Out-Null
+}
+catch {
+    throw "This computer cannot find '$dbHost'. Check the URL was copied completely, and that no VPN or firewall blocks DNS."
+}
+$connection = "Host=$dbHost;Port=$port;Database=$dbName;Username=$dbUser;Password=$dbPassword;" +
     'SSL Mode=Require;Timeout=30;Command Timeout=300'
-Remove-Variable url
+Remove-Variable url, dbPassword
 
 $root = Split-Path -Parent $PSScriptRoot
 Push-Location (Join-Path $root 'backend')
