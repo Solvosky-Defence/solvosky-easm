@@ -88,6 +88,9 @@ describe('WorkspaceLayout', () => {
     expect(screen.getByRole('link', { name: /settings/i })).toBeTruthy()
     expect(screen.queryByRole('link', { name: /^users/i })).toBeNull()
     expect(screen.queryByRole('link', { name: /power of attorney/i })).toBeNull()
+    expect(screen.getByRole('link', { name: /^findings/i }).getAttribute('href')).toBe(
+      '/app/findings',
+    )
   })
 
   it('shows user management to an Org Admin', () => {
@@ -97,6 +100,21 @@ describe('WorkspaceLayout', () => {
 
     expect(screen.getByRole('link', { name: /^users/i })).toBeTruthy()
     expect(screen.getByRole('link', { name: /power of attorney/i })).toBeTruthy()
+
+    // Operations order: Users, Findings, Reports …
+    const operations = screen
+      .getAllByRole('link')
+      .map((l) => l.textContent ?? '')
+      .filter((t) => /^(Users|Findings|Power of Attorney)/.test(t))
+    expect(operations).toEqual(['Users', 'Findings', 'Power of Attorney'])
+  })
+
+  it('hides Findings without the findings permission', () => {
+    state.me = me(['watchlist.view'])
+    state.modules = []
+    renderLayout()
+
+    expect(screen.queryByRole('link', { name: /^findings/i })).toBeNull()
   })
 
   it('shows only always-available pages until /me has loaded', () => {

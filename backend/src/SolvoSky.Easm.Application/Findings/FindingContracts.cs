@@ -289,5 +289,8 @@ public interface IFindingStore
 
     void Add(FindingEvent findingEvent);
 
+    /// <summary>Audit-log entry saved with the change (e.g. an assignment).</summary>
+    void AddAudit(Domain.Audit.AuditEntry entry);
+
     Task SaveChangesAsync(CancellationToken cancellationToken);
 }

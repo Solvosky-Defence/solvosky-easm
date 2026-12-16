@@ -9,7 +9,13 @@ import type { FindingStatus, ResultRow, RowActivity, Severity } from './types'
 export type ApiFindingStatus = 'Open' | 'Fixed' | 'AcceptedRisk' | 'FalsePositive'
 export type ApiSeverity = 'Low' | 'Medium' | 'High' | 'Critical'
 export type FindingEventKind =
-  'Created' | 'SeverityChanged' | 'StatusChanged' | 'Comment' | 'Reopened' | 'AutoResolved'
+  | 'Created'
+  | 'SeverityChanged'
+  | 'StatusChanged'
+  | 'Comment'
+  | 'Reopened'
+  | 'AutoResolved'
+  | 'Assigned'
 export type ScanStatus =
   'Queued' | 'Running' | 'Succeeded' | 'Partial' | 'Failed' | 'Cancelled' | 'Skipped'
 
@@ -258,6 +264,7 @@ const EVENT_TEXT: Record<FindingEventKind, (e: FindingEvent) => string> = {
   Comment: (e) => e.text ?? '',
   Reopened: (e) => `Re-opened: ${e.text ?? 'seen again by a scan'}`,
   AutoResolved: (e) => `Resolved automatically: ${e.text ?? 'no longer seen'}`,
+  Assigned: (e) => e.text ?? 'Assignee changed',
 }
 
 /** History entries in the Comments & History dialog (oldest first; the dialog shows newest first). */

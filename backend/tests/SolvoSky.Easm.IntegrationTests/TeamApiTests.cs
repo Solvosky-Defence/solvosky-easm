@@ -55,6 +55,39 @@ public sealed class TeamApiTests(PostgresApiFactory factory) : IClassFixture<Pos
     }
 
     [Fact]
+    public async Task Summary_And_Activity_ShowOnlyTheOwnOrganisation()
+    {
+        await using var app = NoMfa(factory);
+        using var superAdmin = Client(app, await SuperAdminTokenAsync(factory, app));
+        var tenantA = await CreateOrganizationAsync(app, superAdmin, Modules);
+        var tenantB = await CreateOrganizationAsync(app, superAdmin, Modules);
+        using var adminA = Client(app, tenantA.AdminToken);
+        using var adminB = Client(app, tenantB.AdminToken);
+        using var analystClient = Client(app, await AnalystTokenAsync(app, superAdmin, tenantA.Id));
+        var analyst = (await MembersAsync(adminA)).Single(m => m.GetProperty("role").GetString() == "Analyst").GetProperty("id").GetGuid();
+        (await adminA.PostAsync($"/api/v1/team/{analyst}/suspend", null)).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+
+        using var summaryResponse = await adminA.GetAsync("/api/v1/team/summary");
+        summaryResponse.Headers.CacheControl!.NoStore.ShouldBeTrue();
+        var summary = await JsonAsync(summaryResponse);
+        summary.GetProperty("total").GetInt32().ShouldBe(2);
+        summary.GetProperty("orgAdmins").GetInt32().ShouldBe(1);
+        summary.GetProperty("analysts").GetInt32().ShouldBe(1);
+        summary.GetProperty("active").GetInt32().ShouldBe(1);
+        summary.GetProperty("suspended").GetInt32().ShouldBe(1);
+
+        var activity = (await JsonAsync(await adminA.GetAsync("/api/v1/team/activity"))).GetProperty("items").EnumerateArray().ToArray();
+        activity[0].GetProperty("action").GetString().ShouldBe("user.suspended");
+        activity[0].GetProperty("actorName").GetString().ShouldBe("Org Admin");
+        activity.ShouldContain(a => a.GetProperty("action").GetString() == "user.invited");
+        activity.ShouldAllBe(a => !a.GetProperty("summary").GetString()!.Contains(tenantB.AdminEmail));
+
+        var activityB = (await JsonAsync(await adminB.GetAsync("/api/v1/team/activity"))).GetProperty("items").EnumerateArray().ToArray();
+        activityB.ShouldNotContain(a => a.GetProperty("action").GetString() == "user.suspended");
+        (await JsonAsync(await adminB.GetAsync("/api/v1/team/summary"))).GetProperty("total").GetInt32().ShouldBe(1);
+    }
+
+    [Fact]
     public async Task Analysts_CannotSeeOrChangeUsers()
     {
         await using var app = NoMfa(factory);
@@ -63,6 +96,8 @@ public sealed class TeamApiTests(PostgresApiFactory factory) : IClassFixture<Pos
         using var analyst = Client(app, await AnalystTokenAsync(app, superAdmin, tenant.Id));
 
         (await analyst.GetAsync("/api/v1/team")).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        (await analyst.GetAsync("/api/v1/team/summary")).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        (await analyst.GetAsync("/api/v1/team/activity")).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
         using var invite = await analyst.PostAsJsonAsync("/api/v1/team", new { name = "X", email = $"x-{Guid.NewGuid():N}@example.com" });
         invite.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
     }

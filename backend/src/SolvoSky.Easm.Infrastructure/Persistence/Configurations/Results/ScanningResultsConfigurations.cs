@@ -137,9 +137,13 @@ internal sealed class FindingConfiguration : IEntityTypeConfiguration<Finding>
         builder.HasIndex(f => new { f.OrganizationId, f.ModuleCode, f.SubModuleCode, f.Severity }).HasDatabaseName("ix_findings_module_severity");
         builder.HasIndex(f => new { f.OrganizationId, f.ModuleCode, f.SubModuleCode, f.FirstSeenAt }).HasDatabaseName("ix_findings_module_first_seen");
         builder.HasIndex(f => f.AssetId).HasDatabaseName("ix_findings_asset");
+        builder.HasIndex(f => new { f.OrganizationId, f.AssigneeId }).HasDatabaseName("ix_findings_assignee");
 
         builder.HasOne<Asset>().WithMany().HasForeignKey(f => f.AssetId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<Organization>().WithMany().HasForeignKey(f => f.OrganizationId).OnDelete(DeleteBehavior.Restrict);
+
+        // A removed user leaves the finding unassigned instead of blocking the removal.
+        builder.HasOne<Domain.Identity.User>().WithMany().HasForeignKey(f => f.AssigneeId).OnDelete(DeleteBehavior.SetNull);
     }
 }
 

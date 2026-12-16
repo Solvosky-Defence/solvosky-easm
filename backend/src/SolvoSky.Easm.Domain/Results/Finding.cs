@@ -30,6 +30,9 @@ public enum FindingEventKind
     Comment,
     Reopened,
     AutoResolved,
+
+    /// <summary>The finding was given to a person (or unassigned); the text names the new assignee.</summary>
+    Assigned,
 }
 
 /// <summary>A change caused by a scan, to be written to the finding's history.</summary>
@@ -107,6 +110,11 @@ public sealed class Finding : Entity, ITenantOwned
     public DateTimeOffset? StatusChangedAt { get; private set; }
 
     public Guid? StatusChangedBy { get; private set; }
+
+    /// <summary>Organisation user (Org Admin or Analyst) who works on the finding; null when nobody is assigned.</summary>
+    public Guid? AssigneeId { get; private set; }
+
+    public DateTimeOffset? AssignedAt { get; private set; }
 
     public static Finding Open(
         Guid organizationId,
@@ -250,6 +258,27 @@ public sealed class Finding : Entity, ITenantOwned
         AutoResolvedAt = null;
         StatusChangedAt = now;
         StatusChangedBy = userId;
+        return true;
+    }
+
+    /// <summary>
+    /// Gives the finding to <paramref name="assigneeId"/> (null: nobody). The caller checks that the assignee belongs
+    /// to the organisation. Returns false when the finding already has that assignee.
+    /// </summary>
+    public bool Assign(Guid? assigneeId, DateTimeOffset now)
+    {
+        if (assigneeId == Guid.Empty)
+        {
+            throw new ArgumentException("Use null to unassign.", nameof(assigneeId));
+        }
+
+        if (assigneeId == AssigneeId)
+        {
+            return false;
+        }
+
+        AssigneeId = assigneeId;
+        AssignedAt = assigneeId is null ? null : now;
         return true;
     }
 
