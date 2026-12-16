@@ -62,29 +62,29 @@ export function standaloneCopy(svg: SVGSVGElement): SVGSVGElement {
   copy.insertBefore(background, copy.firstChild)
   copy.setAttribute('width', String(box.width))
   copy.setAttribute('height', String(box.height))
-  copy.setAttribute('xmlns', 'http://www.w3.org/2000/svg')
   return copy
+}
+
+/**
+ * The map as a data: address for an <img>. The site's Content-Security-Policy allows images only from itself and
+ * data: (not blob:), so this keeps the export working without loosening the policy.
+ */
+export function svgDataUrl(svgText: string): string {
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svgText)}`
 }
 
 /** Draws the map on a canvas at <EXPORT_SCALE>. */
 async function toCanvas(svg: SVGSVGElement): Promise<HTMLCanvasElement> {
   const copy = standaloneCopy(svg)
   const box = svg.viewBox.baseVal
-  const url = URL.createObjectURL(
-    new Blob([new XMLSerializer().serializeToString(copy)], { type: 'image/svg+xml' }),
-  )
-  try {
-    const image = new Image()
-    image.src = url
-    await image.decode()
-    const canvas = document.createElement('canvas')
-    canvas.width = Math.round(box.width * EXPORT_SCALE)
-    canvas.height = Math.round(box.height * EXPORT_SCALE)
-    canvas.getContext('2d')?.drawImage(image, 0, 0, canvas.width, canvas.height)
-    return canvas
-  } finally {
-    URL.revokeObjectURL(url)
-  }
+  const image = new Image()
+  image.src = svgDataUrl(new XMLSerializer().serializeToString(copy))
+  await image.decode()
+  const canvas = document.createElement('canvas')
+  canvas.width = Math.round(box.width * EXPORT_SCALE)
+  canvas.height = Math.round(box.height * EXPORT_SCALE)
+  canvas.getContext('2d')?.drawImage(image, 0, 0, canvas.width, canvas.height)
+  return canvas
 }
 
 function download(blob: Blob, name: string) {
