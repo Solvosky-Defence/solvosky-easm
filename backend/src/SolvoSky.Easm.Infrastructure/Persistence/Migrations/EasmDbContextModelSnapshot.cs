@@ -6485,7 +6485,7 @@ namespace SolvoSky.Easm.Infrastructure.Persistence.Migrations
                     b.HasIndex("AssetId")
                         .HasDatabaseName("ix_findings_asset");
 
-                    b.HasIndex("OrganizationId", "AssigneeId")
+                    b.HasIndex("AssigneeId")
                         .HasDatabaseName("ix_findings_assignee");
 
                     b.HasIndex("OrganizationId", "Fingerprint")

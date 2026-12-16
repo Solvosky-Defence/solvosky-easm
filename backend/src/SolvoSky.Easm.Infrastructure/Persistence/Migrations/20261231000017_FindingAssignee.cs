@@ -9,8 +9,8 @@ namespace SolvoSky.Easm.Infrastructure.Persistence.Migrations
 {
     /// <summary>
     /// Findings page (SRS FR-FND-05): a finding can be assigned to a user of its organisation. results.findings gets
-    /// assignee_id (null = nobody, cleared when the user is removed) and assigned_at, plus an index for "Assigned to
-    /// me". Both columns are empty for existing findings, so nothing changes for them. Hand-written (two nullable
+    /// assignee_id (null = nobody, cleared when the user is removed) and assigned_at, plus an index on assignee_id
+    /// ("Assigned to me" and the foreign key). Both columns are empty for existing findings, so nothing changes for them. Hand-written (two nullable
     /// columns, one index and one foreign key; the model snapshot holds the same), therefore no Designer file.
     /// </summary>
     [DbContext(typeof(EasmDbContext))]
@@ -38,7 +38,7 @@ namespace SolvoSky.Easm.Infrastructure.Persistence.Migrations
                 name: "ix_findings_assignee",
                 schema: "results",
                 table: "findings",
-                columns: new[] { "organization_id", "assignee_id" });
+                column: "assignee_id");
 
             migrationBuilder.AddForeignKey(
                 name: "fk_findings_users_assignee_id",
