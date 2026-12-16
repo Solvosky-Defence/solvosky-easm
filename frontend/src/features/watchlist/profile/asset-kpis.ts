@@ -35,7 +35,6 @@ export function buildAssetKpis(
       urgent > 0 ? `${n(urgent)} critical or high need attention` : 'No critical or high alerts',
     series: trends?.openAlerts ?? [],
     color: urgent > 0 ? 'var(--critical)' : 'var(--emerald)',
-    action: { kind: 'none' },
     tab: 'findings',
   }
 
@@ -51,7 +50,6 @@ export function buildAssetKpis(
         detail: `${n(alerts.total)} of ${n(org?.openAlerts.total ?? 0)} open alerts in your organisation`,
         series: trends?.openAlerts ?? [],
         color: 'var(--high)',
-        action: { kind: 'none' },
       },
       {
         key: 'checks',
@@ -65,7 +63,6 @@ export function buildAssetKpis(
             : 'No check has open alerts',
         series: trends?.urgentAlerts ?? [],
         color: 'var(--violet)',
-        action: { kind: 'none' },
         tab: 'findings',
       },
     ]
@@ -84,7 +81,6 @@ export function buildAssetKpis(
       detail: `${n(trends?.newSubdomains.reduce((a, b) => a + b, 0) ?? 0)} new in the chosen range`,
       series: trends?.subdomains ?? [],
       color: 'var(--cyan)',
-      action: { kind: 'none' },
       tab: 'subdomains',
     },
     {
@@ -96,7 +92,6 @@ export function buildAssetKpis(
       detail: 'Public addresses of its live hosts',
       series: trends?.addresses ?? [],
       color: 'var(--info)',
-      action: { kind: 'none' },
       tab: 'addresses',
     },
     {
@@ -108,7 +103,6 @@ export function buildAssetKpis(
       detail: `${n(profile.webHosts)} of ${n(hosts)} hosts answer on the web`,
       series: [],
       color: 'var(--emerald)',
-      action: { kind: 'none' },
       tab: 'web',
     },
     findings,
