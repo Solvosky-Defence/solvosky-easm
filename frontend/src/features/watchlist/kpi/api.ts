@@ -1,6 +1,3 @@
-import { keepPreviousData, useQuery } from '@tanstack/react-query'
-import { apiClient } from '../../../lib/api/client'
-
 export const TREND_RANGES = [
   { days: 7, label: '7D', name: 'Last 7 days' },
   { days: 30, label: '30D', name: 'Last 30 days' },
@@ -22,12 +19,3 @@ export interface WatchListTrends {
   /** New subdomains found on each day (not a running total). */
   newSubdomains: number[]
 }
-
-export const useWatchListTrends = (days: TrendDays) =>
-  useQuery({
-    queryKey: ['watchlist', 'trends', days] as const,
-    queryFn: async ({ signal }) =>
-      (await apiClient.get<WatchListTrends>('/watchlist/trends', { params: { days }, signal }))
-        .data,
-    placeholderData: keepPreviousData,
-  })

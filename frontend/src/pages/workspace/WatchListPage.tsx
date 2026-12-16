@@ -14,10 +14,6 @@ import { countText, formatDay, monitorSince, monitorStatus } from '../../feature
 import { GroupTabs } from '../../features/watchlist/GroupTabs'
 import { GROUPS_WITH_FINDINGS } from '../../features/watchlist/groups'
 import type { WatchListGroup } from '../../features/watchlist/groups'
-import { InsightPanels } from '../../features/watchlist/InsightPanels'
-import { KpiBoard } from '../../features/watchlist/kpi/KpiBoard'
-import type { TrendDays } from '../../features/watchlist/kpi/api'
-import type { KpiAction } from '../../features/watchlist/kpi/kpi-data'
 import { can, PERMISSIONS } from '../../features/workspace/access'
 import { useMe } from '../../features/workspace/api'
 import type { WatchListItem } from '../../features/workspace/api'
@@ -47,7 +43,6 @@ export function WatchListPage() {
   const { data: me } = useMe()
   const { data: summary } = useWatchListSummary()
   const [group, setGroup] = useState<WatchListGroup>('domains')
-  const [days, setDays] = useState<TrendDays>(30)
   const table = useTableState({ group })
   const { data, isLoading, isFetching, error, refetch } = useWatchList(table.params)
 
@@ -58,18 +53,6 @@ export function WatchListPage() {
   /** Every asset opens its own detail page; its tabs follow the identifier type. */
   const view = (item: WatchListItem) =>
     navigate(`/app/ops/watch-list/${encodeURIComponent(item.id)}`)
-
-  /** A summary card was clicked: open its tab of the table, or open the SpiderMap to see where the alerts are. */
-  function onKpi(action: KpiAction) {
-    if (action.kind === 'map') {
-      navigate('/app/ops/spider-map')
-      return
-    }
-    if (action.kind === 'tab') changeGroup(action.group)
-    document
-      .getElementById('assetscope-table')
-      ?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })
-  }
 
   function changeGroup(next: WatchListGroup) {
     setGroup(next)
@@ -172,9 +155,6 @@ export function WatchListPage() {
           )
         }
       />
-
-      <KpiBoard days={days} onDays={setDays} onAction={onKpi} />
-      <InsightPanels days={days} />
 
       <div id="assetscope-table" className="scroll-mt-4">
         {group === 'subdomains' ? (
