@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { buildPdf, fitPicture, pdfText } from './pdf'
-import { exportFileName, svgDataUrl } from './export-map'
+import { exportFileName, localReference, svgDataUrl } from './export-map'
 
 const text = (bytes: Uint8Array) => new TextDecoder('latin1').decode(bytes)
 
@@ -46,5 +46,14 @@ describe('map export', () => {
     expect(url.startsWith('data:image/svg+xml;charset=utf-8,')).toBe(true)
     expect(url).not.toContain('#') // encoded, or the address would be cut at the hash
     expect(decodeURIComponent(url.split(',')[1]!)).toContain('<text>A & B #1</text>')
+  })
+
+  it('keeps gradient and filter references inside the picture', () => {
+    expect(localReference('url("https://solvosky.app/app/ops/spider-map#spider-hub-glow")')).toBe(
+      'url(#spider-hub-glow)',
+    )
+    expect(localReference('url(#glow)')).toBe('url(#glow)')
+    expect(localReference('rgb(1, 2, 3)')).toBe('rgb(1, 2, 3)')
+    expect(localReference('none')).toBe('none')
   })
 })
