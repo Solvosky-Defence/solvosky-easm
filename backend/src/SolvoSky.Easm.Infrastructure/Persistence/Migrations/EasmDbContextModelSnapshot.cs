@@ -18,7 +18,7 @@ namespace SolvoSky.Easm.Infrastructure.Persistence.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.15")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -4085,6 +4085,19 @@ namespace SolvoSky.Easm.Infrastructure.Persistence.Migrations
                     b.HasData(
                         new
                         {
+                            Id = new Guid("a3d9f7ec-2668-81d8-89cc-183c9a50e769"),
+                            Code = "brandguard",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Description = "Brand impersonation, rogue apps, code exposure and brand mentions.",
+                            DisplayOrder = 10,
+                            IconKey = "brandguard",
+                            Name = "Brand Defense",
+                            RouteKey = "brandguard",
+                            Status = "ComingSoon",
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
                             Id = new Guid("c3dca4dc-5bff-89c0-944d-8e087c70806a"),
                             Code = "assetscope",
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
@@ -4093,19 +4106,6 @@ namespace SolvoSky.Easm.Infrastructure.Persistence.Migrations
                             IconKey = "assetscope",
                             Name = "Asset Radar",
                             RouteKey = "assetscope",
-                            Status = "Active",
-                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
-                        },
-                        new
-                        {
-                            Id = new Guid("7c557035-7b9c-8958-8adb-2a00d9994da8"),
-                            Code = "surfacewatch",
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            Description = "Exposed services, dead domains, security headers, certificates, WAF and admin exposure.",
-                            DisplayOrder = 40,
-                            IconKey = "surfacewatch",
-                            Name = "Surface Intelligence",
-                            RouteKey = "surfacewatch",
                             Status = "Active",
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
                         },
@@ -4124,27 +4124,14 @@ namespace SolvoSky.Easm.Infrastructure.Persistence.Migrations
                         },
                         new
                         {
-                            Id = new Guid("4d412915-d306-8180-80d6-de3104386622"),
-                            Code = "infrasight",
+                            Id = new Guid("7c557035-7b9c-8958-8adb-2a00d9994da8"),
+                            Code = "surfacewatch",
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            Description = "Merged into Asset Radar (Tech Fingerprint and IP History).",
-                            DisplayOrder = 80,
-                            IconKey = "infrasight",
-                            Name = "InfraSight",
-                            RouteKey = "infrasight",
-                            Status = "Hidden",
-                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
-                        },
-                        new
-                        {
-                            Id = new Guid("5dc5f7f3-b5aa-8d1a-bd64-7faae503363e"),
-                            Code = "vulnintel",
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            Description = "Known vulnerabilities and vulnerable JavaScript libraries.",
-                            DisplayOrder = 60,
-                            IconKey = "vulnintel",
-                            Name = "Vulnerability Radar",
-                            RouteKey = "vulnintel",
+                            Description = "Exposed services, dead domains, security headers, certificates, WAF and admin exposure.",
+                            DisplayOrder = 40,
+                            IconKey = "surfacewatch",
+                            Name = "Surface Intelligence",
+                            RouteKey = "surfacewatch",
                             Status = "Active",
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
                         },
@@ -4163,15 +4150,41 @@ namespace SolvoSky.Easm.Infrastructure.Persistence.Migrations
                         },
                         new
                         {
-                            Id = new Guid("a3d9f7ec-2668-81d8-89cc-183c9a50e769"),
-                            Code = "brandguard",
+                            Id = new Guid("5dc5f7f3-b5aa-8d1a-bd64-7faae503363e"),
+                            Code = "vulnintel",
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            Description = "Brand impersonation, rogue apps, code exposure and brand mentions.",
-                            DisplayOrder = 10,
-                            IconKey = "brandguard",
-                            Name = "Brand Defense",
-                            RouteKey = "brandguard",
+                            Description = "Known vulnerabilities and vulnerable JavaScript libraries.",
+                            DisplayOrder = 60,
+                            IconKey = "vulnintel",
+                            Name = "Vulnerability Radar",
+                            RouteKey = "vulnintel",
+                            Status = "Active",
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("54d09df3-92fa-8e23-a127-36749db986c9"),
+                            Code = "darkweb",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Description = "Leaked credentials, cards and employee data.",
+                            DisplayOrder = 70,
+                            IconKey = "darkweb",
+                            Name = "Dark Web & Leaks",
+                            RouteKey = "darkweb",
                             Status = "ComingSoon",
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("4d412915-d306-8180-80d6-de3104386622"),
+                            Code = "infrasight",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Description = "Merged into Asset Radar (Tech Fingerprint and IP History).",
+                            DisplayOrder = 80,
+                            IconKey = "infrasight",
+                            Name = "InfraSight",
+                            RouteKey = "infrasight",
+                            Status = "Hidden",
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
                         },
                         new
@@ -4198,19 +4211,6 @@ namespace SolvoSky.Easm.Infrastructure.Persistence.Migrations
                             Name = "Supply Chain",
                             RouteKey = "supplychain",
                             Status = "Hidden",
-                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
-                        },
-                        new
-                        {
-                            Id = new Guid("54d09df3-92fa-8e23-a127-36749db986c9"),
-                            Code = "darkweb",
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            Description = "Leaked credentials, cards and employee data.",
-                            DisplayOrder = 70,
-                            IconKey = "darkweb",
-                            Name = "Dark Web & Leaks",
-                            RouteKey = "darkweb",
-                            Status = "ComingSoon",
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
                         });
                 });
@@ -5090,6 +5090,90 @@ namespace SolvoSky.Easm.Infrastructure.Persistence.Migrations
                     b.HasData(
                         new
                         {
+                            Id = new Guid("6c824c56-33e3-8512-ade7-8a144c4562af"),
+                            Code = "social-presence",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            DisplayOrder = 10,
+                            ModuleDefinitionId = new Guid("a3d9f7ec-2668-81d8-89cc-183c9a50e769"),
+                            Name = "Social Surveillance",
+                            RouteKey = "social-presence",
+                            Status = "Active",
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("b30c06cc-4ea8-8b9b-9069-699bd97c8c3f"),
+                            Code = "rogue-app-detection",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            DisplayOrder = 20,
+                            ModuleDefinitionId = new Guid("a3d9f7ec-2668-81d8-89cc-183c9a50e769"),
+                            Name = "Rogue Apps",
+                            RouteKey = "rogue-app-detection",
+                            Status = "Active",
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("2a7cdd74-dabe-85af-80c1-b8def918124d"),
+                            Code = "domain-impersonation",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            DisplayOrder = 30,
+                            ModuleDefinitionId = new Guid("a3d9f7ec-2668-81d8-89cc-183c9a50e769"),
+                            Name = "Domain Impersonation",
+                            RouteKey = "domain-impersonation",
+                            Status = "Active",
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("52a06f1c-a490-81ba-8eda-d32ebd36bb78"),
+                            Code = "fake-website-detection",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            DisplayOrder = 40,
+                            ModuleDefinitionId = new Guid("a3d9f7ec-2668-81d8-89cc-183c9a50e769"),
+                            Name = "Web Impersonation",
+                            RouteKey = "fake-website-detection",
+                            Status = "Active",
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("6cf4dd81-d8c1-87b4-b543-12f7b0b18e94"),
+                            Code = "code-exposure",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            DisplayOrder = 50,
+                            ModuleDefinitionId = new Guid("a3d9f7ec-2668-81d8-89cc-183c9a50e769"),
+                            Name = "Code Exposure",
+                            RouteKey = "code-exposure",
+                            Status = "Active",
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("25a78371-2bbf-892d-b957-eb05660f999b"),
+                            Code = "brandmention-radar",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            DisplayOrder = 60,
+                            ModuleDefinitionId = new Guid("a3d9f7ec-2668-81d8-89cc-183c9a50e769"),
+                            Name = "Brand Mentions",
+                            RouteKey = "brandmention-radar",
+                            Status = "Active",
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("61ff3e52-9f15-8464-a030-95c35c0bee52"),
+                            Code = "brand-visibility",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            DisplayOrder = 70,
+                            ModuleDefinitionId = new Guid("a3d9f7ec-2668-81d8-89cc-183c9a50e769"),
+                            Name = "Brand Visibility",
+                            RouteKey = "brand-visibility",
+                            Status = "Hidden",
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
                             Id = new Guid("459fae20-c55f-849b-83af-f749753c0810"),
                             Code = "subdomain-mapper",
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
@@ -5109,6 +5193,66 @@ namespace SolvoSky.Easm.Infrastructure.Persistence.Migrations
                             ModuleDefinitionId = new Guid("c3dca4dc-5bff-89c0-944d-8e087c70806a"),
                             Name = "WHOIS Discovery",
                             RouteKey = "whois-watchguard",
+                            Status = "Active",
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("33ff29bf-3953-8df4-83ff-6fdf7f9c8aa7"),
+                            Code = "historic-ip",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            DisplayOrder = 30,
+                            ModuleDefinitionId = new Guid("c3dca4dc-5bff-89c0-944d-8e087c70806a"),
+                            Name = "IP History",
+                            RouteKey = "historic-ip",
+                            Status = "Active",
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("1dd45210-e77d-835c-ab62-ad85b58d7292"),
+                            Code = "tech-stack",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            DisplayOrder = 40,
+                            ModuleDefinitionId = new Guid("c3dca4dc-5bff-89c0-944d-8e087c70806a"),
+                            Name = "Tech Fingerprint",
+                            RouteKey = "tech-stack",
+                            Status = "Active",
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("7dadbe2b-9f9a-8752-9a92-e2e4f4ac53bc"),
+                            Code = "email-spoofing",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            DisplayOrder = 10,
+                            ModuleDefinitionId = new Guid("71ba5edd-5e98-8a79-bcd2-3f60cd1067ad"),
+                            Name = "Email Spoofing",
+                            RouteKey = "email-spoofing",
+                            Status = "Active",
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("09b89598-4d59-8cf0-afff-512e8fec3265"),
+                            Code = "mail-security",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            DisplayOrder = 20,
+                            ModuleDefinitionId = new Guid("71ba5edd-5e98-8a79-bcd2-3f60cd1067ad"),
+                            Name = "Mail Security",
+                            RouteKey = "mail-security",
+                            Status = "Active",
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("7ac2e1c6-016c-8aae-8d1a-47bfe5732856"),
+                            Code = "bimi-records",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            DisplayOrder = 30,
+                            ModuleDefinitionId = new Guid("71ba5edd-5e98-8a79-bcd2-3f60cd1067ad"),
+                            Name = "BIMI Records",
+                            RouteKey = "bimi-records",
                             Status = "Active",
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
                         },
@@ -5174,90 +5318,6 @@ namespace SolvoSky.Easm.Infrastructure.Persistence.Migrations
                         },
                         new
                         {
-                            Id = new Guid("7dadbe2b-9f9a-8752-9a92-e2e4f4ac53bc"),
-                            Code = "email-spoofing",
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            DisplayOrder = 10,
-                            ModuleDefinitionId = new Guid("71ba5edd-5e98-8a79-bcd2-3f60cd1067ad"),
-                            Name = "Email Spoofing",
-                            RouteKey = "email-spoofing",
-                            Status = "Active",
-                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
-                        },
-                        new
-                        {
-                            Id = new Guid("09b89598-4d59-8cf0-afff-512e8fec3265"),
-                            Code = "mail-security",
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            DisplayOrder = 20,
-                            ModuleDefinitionId = new Guid("71ba5edd-5e98-8a79-bcd2-3f60cd1067ad"),
-                            Name = "Mail Security",
-                            RouteKey = "mail-security",
-                            Status = "Active",
-                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
-                        },
-                        new
-                        {
-                            Id = new Guid("7ac2e1c6-016c-8aae-8d1a-47bfe5732856"),
-                            Code = "bimi-records",
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            DisplayOrder = 30,
-                            ModuleDefinitionId = new Guid("71ba5edd-5e98-8a79-bcd2-3f60cd1067ad"),
-                            Name = "BIMI Records",
-                            RouteKey = "bimi-records",
-                            Status = "Active",
-                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
-                        },
-                        new
-                        {
-                            Id = new Guid("1dd45210-e77d-835c-ab62-ad85b58d7292"),
-                            Code = "tech-stack",
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            DisplayOrder = 40,
-                            ModuleDefinitionId = new Guid("c3dca4dc-5bff-89c0-944d-8e087c70806a"),
-                            Name = "Tech Fingerprint",
-                            RouteKey = "tech-stack",
-                            Status = "Active",
-                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
-                        },
-                        new
-                        {
-                            Id = new Guid("33ff29bf-3953-8df4-83ff-6fdf7f9c8aa7"),
-                            Code = "historic-ip",
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            DisplayOrder = 30,
-                            ModuleDefinitionId = new Guid("c3dca4dc-5bff-89c0-944d-8e087c70806a"),
-                            Name = "IP History",
-                            RouteKey = "historic-ip",
-                            Status = "Active",
-                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
-                        },
-                        new
-                        {
-                            Id = new Guid("f28b26b0-9e4f-858b-aea7-748ddea2f109"),
-                            Code = "vulnerabilities",
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            DisplayOrder = 10,
-                            ModuleDefinitionId = new Guid("5dc5f7f3-b5aa-8d1a-bd64-7faae503363e"),
-                            Name = "Vulnerabilities",
-                            RouteKey = "vulnerabilities",
-                            Status = "Active",
-                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
-                        },
-                        new
-                        {
-                            Id = new Guid("7f72de08-8367-8e14-9e9e-897a4d867593"),
-                            Code = "library-scanner",
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            DisplayOrder = 20,
-                            ModuleDefinitionId = new Guid("5dc5f7f3-b5aa-8d1a-bd64-7faae503363e"),
-                            Name = "Vulnerable Libraries",
-                            RouteKey = "library-scanner",
-                            Status = "Active",
-                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
-                        },
-                        new
-                        {
                             Id = new Guid("af37d102-9870-80be-b593-d6af5f107c66"),
                             Code = "admin-portal",
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
@@ -5294,109 +5354,25 @@ namespace SolvoSky.Easm.Infrastructure.Persistence.Migrations
                         },
                         new
                         {
-                            Id = new Guid("6c824c56-33e3-8512-ade7-8a144c4562af"),
-                            Code = "social-presence",
+                            Id = new Guid("f28b26b0-9e4f-858b-aea7-748ddea2f109"),
+                            Code = "vulnerabilities",
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             DisplayOrder = 10,
-                            ModuleDefinitionId = new Guid("a3d9f7ec-2668-81d8-89cc-183c9a50e769"),
-                            Name = "Social Surveillance",
-                            RouteKey = "social-presence",
+                            ModuleDefinitionId = new Guid("5dc5f7f3-b5aa-8d1a-bd64-7faae503363e"),
+                            Name = "Vulnerabilities",
+                            RouteKey = "vulnerabilities",
                             Status = "Active",
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
                         },
                         new
                         {
-                            Id = new Guid("b30c06cc-4ea8-8b9b-9069-699bd97c8c3f"),
-                            Code = "rogue-app-detection",
+                            Id = new Guid("7f72de08-8367-8e14-9e9e-897a4d867593"),
+                            Code = "library-scanner",
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
                             DisplayOrder = 20,
-                            ModuleDefinitionId = new Guid("a3d9f7ec-2668-81d8-89cc-183c9a50e769"),
-                            Name = "Rogue Apps",
-                            RouteKey = "rogue-app-detection",
-                            Status = "Active",
-                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
-                        },
-                        new
-                        {
-                            Id = new Guid("2a7cdd74-dabe-85af-80c1-b8def918124d"),
-                            Code = "domain-impersonation",
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            DisplayOrder = 30,
-                            ModuleDefinitionId = new Guid("a3d9f7ec-2668-81d8-89cc-183c9a50e769"),
-                            Name = "Domain Impersonation",
-                            RouteKey = "domain-impersonation",
-                            Status = "Active",
-                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
-                        },
-                        new
-                        {
-                            Id = new Guid("52a06f1c-a490-81ba-8eda-d32ebd36bb78"),
-                            Code = "fake-website-detection",
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            DisplayOrder = 40,
-                            ModuleDefinitionId = new Guid("a3d9f7ec-2668-81d8-89cc-183c9a50e769"),
-                            Name = "Web Impersonation",
-                            RouteKey = "fake-website-detection",
-                            Status = "Active",
-                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
-                        },
-                        new
-                        {
-                            Id = new Guid("6cf4dd81-d8c1-87b4-b543-12f7b0b18e94"),
-                            Code = "code-exposure",
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            DisplayOrder = 50,
-                            ModuleDefinitionId = new Guid("a3d9f7ec-2668-81d8-89cc-183c9a50e769"),
-                            Name = "Code Exposure",
-                            RouteKey = "code-exposure",
-                            Status = "Active",
-                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
-                        },
-                        new
-                        {
-                            Id = new Guid("61ff3e52-9f15-8464-a030-95c35c0bee52"),
-                            Code = "brand-visibility",
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            DisplayOrder = 70,
-                            ModuleDefinitionId = new Guid("a3d9f7ec-2668-81d8-89cc-183c9a50e769"),
-                            Name = "Brand Visibility",
-                            RouteKey = "brand-visibility",
-                            Status = "Hidden",
-                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
-                        },
-                        new
-                        {
-                            Id = new Guid("25a78371-2bbf-892d-b957-eb05660f999b"),
-                            Code = "brandmention-radar",
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            DisplayOrder = 60,
-                            ModuleDefinitionId = new Guid("a3d9f7ec-2668-81d8-89cc-183c9a50e769"),
-                            Name = "Brand Mentions",
-                            RouteKey = "brandmention-radar",
-                            Status = "Active",
-                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
-                        },
-                        new
-                        {
-                            Id = new Guid("f0310eac-65f0-85cf-b172-bbb8bc9dbf85"),
-                            Code = "threat-feed",
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            DisplayOrder = 10,
-                            ModuleDefinitionId = new Guid("f1b9cd63-6bda-84c3-8164-c204745384d0"),
-                            Name = "Threat Feed",
-                            RouteKey = "threat-feed",
-                            Status = "Active",
-                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
-                        },
-                        new
-                        {
-                            Id = new Guid("bc4d89a7-64f6-8169-8beb-ebdd9fa60a03"),
-                            Code = "card-leak",
-                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            DisplayOrder = 20,
-                            ModuleDefinitionId = new Guid("54d09df3-92fa-8e23-a127-36749db986c9"),
-                            Name = "Card Leaks",
-                            RouteKey = "card-leak",
+                            ModuleDefinitionId = new Guid("5dc5f7f3-b5aa-8d1a-bd64-7faae503363e"),
+                            Name = "Vulnerable Libraries",
+                            RouteKey = "library-scanner",
                             Status = "Active",
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
                         },
@@ -5409,6 +5385,18 @@ namespace SolvoSky.Easm.Infrastructure.Persistence.Migrations
                             ModuleDefinitionId = new Guid("54d09df3-92fa-8e23-a127-36749db986c9"),
                             Name = "Credential Leaks",
                             RouteKey = "customer-leaks",
+                            Status = "Active",
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("bc4d89a7-64f6-8169-8beb-ebdd9fa60a03"),
+                            Code = "card-leak",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            DisplayOrder = 20,
+                            ModuleDefinitionId = new Guid("54d09df3-92fa-8e23-a127-36749db986c9"),
+                            Name = "Card Leaks",
+                            RouteKey = "card-leak",
                             Status = "Active",
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
                         },
@@ -5434,6 +5422,18 @@ namespace SolvoSky.Easm.Infrastructure.Persistence.Migrations
                             Name = "Third-Party Leaks",
                             RouteKey = "third-party-leaks",
                             Status = "Hidden",
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        },
+                        new
+                        {
+                            Id = new Guid("f0310eac-65f0-85cf-b172-bbb8bc9dbf85"),
+                            Code = "threat-feed",
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            DisplayOrder = 10,
+                            ModuleDefinitionId = new Guid("f1b9cd63-6bda-84c3-8164-c204745384d0"),
+                            Name = "Threat Feed",
+                            RouteKey = "threat-feed",
+                            Status = "Active",
                             UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
                         });
                 });
@@ -6122,6 +6122,14 @@ namespace SolvoSky.Easm.Infrastructure.Persistence.Migrations
                     b.Property<bool>("DanglingCname")
                         .HasColumnType("boolean")
                         .HasColumnName("dangling_cname");
+
+                    b.Property<DateTimeOffset?>("DnsCheckedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("dns_checked_at");
+
+                    b.Property<string>("DnsRecords")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("dns_records");
 
                     b.Property<DateTimeOffset>("FirstSeenAt")
                         .HasColumnType("timestamp with time zone")
