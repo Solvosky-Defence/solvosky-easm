@@ -3,7 +3,7 @@ import {
   FileText,
   Gavel,
   LayoutDashboard,
-  ListChecks,
+  Radar,
   ScrollText,
   Settings,
   ShieldAlert,
@@ -14,10 +14,11 @@ import { Outlet, useLocation } from 'react-router'
 import { NavSkeleton } from '../components/ui/Skeleton'
 import { moduleAccent, moduleIcon, subModuleIcon } from '../config/module-icons'
 import type { CatalogStatus, ModuleDefinition } from '../features/catalog/api'
-import { allowedItems, organisationStatus, PERMISSIONS } from '../features/workspace/access'
+import { allowedItems, can, organisationStatus, PERMISSIONS } from '../features/workspace/access'
 import { useMe, useWorkspaceModules } from '../features/workspace/api'
 import { describeError } from '../lib/api/errors'
 import { AppHeader } from './AppHeader'
+import { ASSET_SCOPE_PAGES, isAssetScopePath } from './asset-scope-nav'
 import { NavGroup, NavItemLink, NavSection, SidebarShell, SubNavLink } from './Sidebar'
 import type { NavItem } from './Sidebar'
 
@@ -29,13 +30,6 @@ const overviewItems: NavItem[] = [
 // Operations pages are fixed product pages (not catalogue modules). Each is shown only with its permission
 // from GET /me (FR-ROLE-06); the API checks the permission again on every request.
 const operationsItems: (NavItem & { permission?: string })[] = [
-  {
-    to: '/app/ops/watch-list',
-    label: 'AssetScope',
-    icon: ListChecks,
-    accent: 'cyan',
-    permission: PERMISSIONS.watchListView,
-  },
   {
     to: '/app/ops/users',
     label: 'Users',
@@ -94,6 +88,15 @@ export function WorkspaceLayout() {
   const { data: me } = useMe()
   const { pathname } = useLocation()
   const currentModule = activeModuleKey(pathname)
+  const inAssetScope = isAssetScopePath(pathname)
+
+  // AssetScope opens when one of its pages is opened; the user can still open/close it by hand.
+  const [assetScopeOpen, setAssetScopeOpen] = useState(inAssetScope)
+  const [wasInAssetScope, setWasInAssetScope] = useState(inAssetScope)
+  if (inAssetScope !== wasInAssetScope) {
+    setWasInAssetScope(inAssetScope)
+    if (inAssetScope) setAssetScopeOpen(true)
+  }
 
   // One module open at a time; opening follows navigation, the user can still open/close by hand.
   const [openModule, setOpenModule] = useState<string | undefined>(currentModule)
@@ -133,6 +136,26 @@ export function WorkspaceLayout() {
         </NavSection>
 
         <NavSection title="Operations">
+          {can(me, PERMISSIONS.watchListView) && (
+            <NavGroup
+              label="AssetScope"
+              icon={Radar}
+              accent="cyan"
+              open={assetScopeOpen}
+              active={inAssetScope}
+              onToggle={() => setAssetScopeOpen((open) => !open)}
+            >
+              {ASSET_SCOPE_PAGES.map((page) => (
+                <SubNavLink
+                  key={page.to}
+                  to={page.to}
+                  label={page.label}
+                  icon={page.icon}
+                  accent="cyan"
+                />
+              ))}
+            </NavGroup>
+          )}
           {allowedItems(operationsItems, me).map((item) => (
             <NavItemLink key={item.to} item={item} />
           ))}

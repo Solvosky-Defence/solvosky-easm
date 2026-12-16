@@ -9,7 +9,6 @@ import { AlertsByCheck } from './AlertsByCheck'
 import { useAssetTrends } from './api'
 import type { AssetProfile } from './api'
 import { buildAssetKpis } from './asset-kpis'
-import { AssetCharts } from './AssetCharts'
 import { FactList } from './FactList'
 import { assetFacts, monitoringStatus, scanHealth } from './rules'
 import type { Fact } from './rules'
@@ -29,8 +28,8 @@ function monitoringFacts(profile: AssetProfile): Fact[] {
 }
 
 /**
- * Overview of one asset: gauge cards with trends (clicking a card opens its tab), the asset map and charts for the
- * chosen range, then the asset information and monitoring summary.
+ * Overview of one asset: gauge cards with trends for the chosen range (clicking a card opens its tab), then the asset
+ * information and monitoring summary.
  */
 export function OverviewTab({
   profile,
@@ -63,7 +62,6 @@ export function OverviewTab({
           />
         ))}
       </div>
-      <AssetCharts profile={profile} days={days} onOpenTab={onOpenTab} />
       <div className="grid gap-4 lg:grid-cols-2">
         <FactList
           title="Asset Information"

@@ -6,6 +6,7 @@ using SolvoSky.Easm.Api.Security;
 using SolvoSky.Easm.Application.Common.Paging;
 using SolvoSky.Easm.Application.WatchList;
 using SolvoSky.Easm.Application.WatchList.Profile;
+using SolvoSky.Easm.Application.WatchList.Spider;
 using SolvoSky.Easm.Application.Workspace;
 
 namespace SolvoSky.Easm.Api.Controllers;
@@ -39,6 +40,25 @@ public sealed class WatchListAssetController : ApiControllerBase
         CancellationToken cancellationToken) =>
         Ok(await handler.HandleAsync(id, query, cancellationToken));
 
+    [HttpGet("findings/summary")]
+    [RequirePermission(Permissions.FindingsView)]
+    [EndpointSummary("Findings on the asset by severity and by module: open and resolved")]
+    [ProducesResponseType<WatchListFindingSummaryDto>(StatusCodes.Status200OK)]
+    public async Task<ActionResult<WatchListFindingSummaryDto>> FindingSummary(
+        Guid id,
+        [FromServices] GetWatchListFindingSummaryHandler handler,
+        CancellationToken cancellationToken) =>
+        Ok(await handler.HandleAsync(id, cancellationToken));
+
+    [HttpGet("web-security")]
+    [EndpointSummary("Web security of the asset's site: certificate, firewall, headers, HTTPS, availability and admin pages")]
+    [ProducesResponseType<WatchListWebSecurityDto>(StatusCodes.Status200OK)]
+    public async Task<ActionResult<WatchListWebSecurityDto>> WebSecurity(
+        Guid id,
+        [FromServices] GetWatchListWebSecurityHandler handler,
+        CancellationToken cancellationToken) =>
+        Ok(await handler.HandleAsync(id, cancellationToken));
+
     [HttpGet("linked-domains")]
     [EndpointSummary("Domains and subdomains of the organisation that point at an IP address identifier")]
     [ProducesResponseType<PagedResult<WatchListLinkedHostDto>>(StatusCodes.Status200OK)]
@@ -59,12 +79,12 @@ public sealed class WatchListAssetController : ApiControllerBase
         CancellationToken cancellationToken) =>
         Ok(await handler.HandleAsync(id, query, cancellationToken));
 
-    [HttpGet("graph")]
-    [EndpointSummary("Attack-surface fan of this asset: what was found under it, riskiest first")]
-    [ProducesResponseType<WatchListGraphNode>(StatusCodes.Status200OK)]
-    public async Task<ActionResult<WatchListGraphNode>> Graph(
+    [HttpGet("spider")]
+    [EndpointSummary("SpiderMap branch of this asset: hosts found under it, their public IPs and the network of each IP")]
+    [ProducesResponseType<SpiderNode>(StatusCodes.Status200OK)]
+    public async Task<ActionResult<SpiderNode>> Spider(
         Guid id,
-        [FromServices] GetWatchListAssetGraphHandler handler,
+        [FromServices] GetWatchListSpiderBranchHandler handler,
         CancellationToken cancellationToken) =>
         Ok(await handler.HandleAsync(id, cancellationToken));
 

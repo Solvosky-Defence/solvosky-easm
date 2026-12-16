@@ -73,6 +73,7 @@ internal sealed class AssetConfiguration : IEntityTypeConfiguration<Asset>
         builder.Property(a => a.HttpServer).HasMaxLength(Asset.ServerMaxLength);
         builder.Property(a => a.ProbeError).HasMaxLength(Asset.ErrorMaxLength);
         builder.Property(a => a.TlsIssuer).HasMaxLength(Asset.ServerMaxLength);
+        builder.Property(a => a.DnsRecords).HasColumnType("jsonb");
 
         builder.HasIndex(a => new { a.OrganizationId, a.Kind, a.Value }).IsUnique().HasDatabaseName("ux_assets_organization_kind_value");
         builder.HasIndex(a => new { a.OrganizationId, a.RootDomain }).HasDatabaseName("ix_assets_organization_root_domain");

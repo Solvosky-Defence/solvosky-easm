@@ -18,7 +18,7 @@ namespace SolvoSky.Easm.Infrastructure.Modules.AssetScope.WhoisWatchGuard;
 
 /// <summary>
 /// WHOIS WatchGuard (AssetScope). One lookup per verified domain from the authoritative registry (RDAP, port-43
-/// fallback). A lookup newer than 12 hours is reused for Auto/Onboarding scans; the rules are always re-applied
+/// fallback), plus the domain's public DNS records for its asset page. A lookup newer than 12 hours is reused for Auto/Onboarding scans; the rules are always re-applied
 /// because remaining days change daily. "Not registered" is only concluded when the registry says so AND both
 /// resolvers confirm the domain has no delegation.
 /// </summary>
@@ -77,6 +77,15 @@ internal sealed partial class WhoisWatchGuardScanner(
         if (await HostingAddressesAsync(verifier, domain, cancellationToken).ConfigureAwait(false) is { } hosting)
         {
             asset.ObserveAddresses(hosting, now);
+        }
+
+        // The domain's DNS records for its asset page, at most every 12 hours unless the scan was started by hand.
+        if (asset.DnsCheckedAt is not { } checkedAt || run.Job.Trigger == ScanTrigger.Manual || now - checkedAt >= ReuseFor)
+        {
+            if (await DnsRecordCollector.CollectAsync(doh, domain, cancellationToken).ConfigureAwait(false) is { } dns)
+            {
+                asset.ObserveDnsRecords(dns, now);
+            }
         }
 
         var record = await db.WhoisRecords.SingleOrDefaultAsync(w => w.AssetId == asset.Id, cancellationToken).ConfigureAwait(false);

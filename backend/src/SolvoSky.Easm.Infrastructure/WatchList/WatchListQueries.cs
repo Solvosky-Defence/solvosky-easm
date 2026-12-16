@@ -50,6 +50,9 @@ internal sealed class WatchListQueries(EasmDbContext db) : IWatchListQueries
     public Task<IReadOnlyList<WatchListAlertRow>> ListOpenAlertsAsync(IReadOnlyList<WatchListTarget> targets, CancellationToken cancellationToken) =>
         WatchListAlertRows.LoadAsync(db, targets, cancellationToken);
 
+    public Task<IReadOnlyList<WatchListAlertRow>> ListClosedAlertsAsync(IReadOnlyList<WatchListTarget> targets, DateTimeOffset since, CancellationToken cancellationToken) =>
+        WatchListAlertRows.LoadClosedAsync(db, targets, since, cancellationToken);
+
     public async Task<PagedResult<WatchListSubdomainDto>> ListSubdomainsAsync(string root, WatchListSubdomainQuery query, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(query);

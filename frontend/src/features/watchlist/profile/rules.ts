@@ -65,27 +65,6 @@ export function tlsStatus(host: AssetHost | null | undefined, now = Date.now()):
   }
 }
 
-/** Web security rows of the host. */
-export function webFacts(host: AssetHost | null | undefined): Fact[] {
-  const code = (value: number | null | undefined) =>
-    typeof value === 'number' ? `Answers (${value})` : 'No answer'
-  return [
-    tlsStatus(host),
-    {
-      label: 'HTTPS',
-      value: host?.probedAt ? code(host.httpsStatus) : 'Not checked yet',
-      tone: !host?.probedAt ? 'muted' : ok(host.httpsStatus) ? 'good' : 'bad',
-    },
-    {
-      label: 'HTTP to HTTPS redirect',
-      value: host?.httpsRedirect == null ? 'Not checked yet' : host.httpsRedirect ? 'Yes' : 'No',
-      tone: host?.httpsRedirect == null ? 'muted' : host.httpsRedirect ? 'good' : 'warn',
-    },
-    { label: 'Web server', value: host?.server || '—' },
-    { label: 'Page title', value: host?.title || '—' },
-  ]
-}
-
 /** Asset Information panel. */
 export function assetFacts(profile: AssetProfile): Fact[] {
   const { identifier, whois, host } = profile

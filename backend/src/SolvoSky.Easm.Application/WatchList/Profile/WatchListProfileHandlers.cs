@@ -32,6 +32,7 @@ public sealed class GetWatchListProfileHandler(WatchListAssetLoader loader, IWat
         var host = isName || WatchListFootprint.IsAddress(target.Type) ? await profile.GetHostAsync(target.Value, cancellationToken) : null;
         var whois = target.Type == WatchListFootprint.DomainType ? await profile.GetWhoisAsync(target.Value, cancellationToken) : null;
         var webHosts = isName ? await profile.CountWebHostsAsync(target.Value, cancellationToken) : 0;
+        var dnsRecords = isName ? await profile.GetDnsRecordsAsync(target.Value, cancellationToken) : null;
         var scans = await profile.ListScansAsync(target.Id, MaxScansRead, cancellationToken);
         var checks = await profile.CountAlertsByCheckAsync(target, cancellationToken);
 
@@ -51,6 +52,7 @@ public sealed class GetWatchListProfileHandler(WatchListAssetLoader loader, IWat
             checks)
         {
             Location = location,
+            DnsRecords = dnsRecords,
         };
     }
 }
