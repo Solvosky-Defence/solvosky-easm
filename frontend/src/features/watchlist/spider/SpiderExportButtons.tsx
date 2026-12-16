@@ -23,7 +23,9 @@ export function SpiderExportButtons({
     setFailed(false)
     try {
       await (format === 'png' ? exportPng(svg, organization) : exportPdf(svg, organization))
-    } catch {
+    } catch (error) {
+      // The reason goes to the browser console for support; the user sees a plain message.
+      console.error('SpiderMap export failed', error)
       setFailed(true)
     } finally {
       setBusy(null)

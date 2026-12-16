@@ -9,7 +9,6 @@ const state = vi.hoisted(() => ({
   permissions: ['watchlist.view', 'reports.generate'] as string[],
   params: [] as ListParams[],
   navigate: vi.fn(),
-  trendDays: [] as number[],
 }))
 
 vi.mock('react-router', async (original) => ({
@@ -49,26 +48,6 @@ vi.mock('../../features/workspace/api', () => ({
       organization: { name: 'MEGA', rootDomain: 'mega.io' },
     },
   }),
-}))
-
-vi.mock('../../features/watchlist/kpi/api', async (original) => ({
-  ...(await original<typeof import('../../features/watchlist/kpi/api')>()),
-  useWatchListTrends: (days: number) => {
-    state.trendDays.push(days)
-    return {
-      data: {
-        days: ['2026-12-14', '2026-12-15', '2026-12-16'],
-        assets: [18, 19, 20],
-        verified: [16, 17, 18],
-        groups: { domains: [1, 2, 2], 'ip-addresses': [3, 3, 3], subdomains: [4, 4, 4] },
-        subdomains: [1200, 1220, 1234],
-        addresses: [12, 14, 15],
-        openAlerts: [6, 6, 7],
-        urgentAlerts: [2, 3, 3],
-        newSubdomains: [10, 20, 14],
-      },
-    }
-  },
 }))
 
 vi.mock('../../features/watchlist/api', () => ({
@@ -137,7 +116,6 @@ afterEach(() => {
   state.permissions = ['watchlist.view', 'reports.generate']
   state.params.length = 0
   state.navigate.mockReset()
-  state.trendDays.length = 0
 })
 
 function renderPage() {
@@ -149,16 +127,13 @@ function renderPage() {
 }
 
 describe('WatchListPage', () => {
-  it('shows the organisation, the category cards and a tab per identifier kind', () => {
+  it('shows the organisation and a tab per identifier kind, with only the table below', () => {
     renderPage()
 
     expect(screen.getByText('Operations · MEGA · mega.io')).toBeTruthy()
-    expect(screen.getByRole('region', { name: 'AssetScope summary' })).toBeTruthy()
-    expect(screen.getByRole('button', { name: /^Total assets: 20\. 18 active/ })).toBeTruthy()
-    expect(screen.getByRole('button', { name: /^Domains & IPs: 9\./ })).toBeTruthy() // 2 + 3 + 4
-    expect(screen.getByRole('button', { name: /^Brand & Social: 6\./ })).toBeTruthy() // 2 + 2 + 2
-    expect(screen.getByRole('button', { name: /^Identity & BIN: 5\./ })).toBeTruthy() // 2 + 3
-    expect(screen.getByText('+2 in 30 days')).toBeTruthy() // total assets 18 → 20
+    // The summary cards and charts were removed: the Watchlist is the table only.
+    expect(screen.queryByRole('region', { name: 'AssetScope summary' })).toBeNull()
+    expect(screen.queryByRole('region', { name: 'Attack surface insights' })).toBeNull()
 
     const tabs = screen.getAllByRole('tab')
     expect(tabs.map((t) => t.textContent)).toEqual([
@@ -218,21 +193,10 @@ describe('WatchListPage', () => {
     expect(screen.queryByRole('button', { name: 'Export Report' })).toBeNull()
   })
 
-  it('shows exposure numbers, insight charts and the alerts on each asset', () => {
+  it('shows the alerts on each asset', () => {
     renderPage()
-
-    expect(screen.queryByText(/Real-time monitoring/)).toBeNull()
-    expect(screen.queryByText('Watchlist Monitor')).toBeNull()
-    expect(
-      screen.getByRole('button', { name: /^Open alerts: 7\. 3 critical or high need attention/ }),
-    ).toBeTruthy()
-    expect(screen.getAllByText('90%').length).toBeGreaterThan(0) // 18 of 20 verified
-    expect(screen.getByRole('region', { name: 'Attack surface insights' })).toBeTruthy()
-    expect(screen.getByText('Cloudflare, Inc.')).toBeTruthy()
-    fireEvent.click(screen.getByRole('radio', { name: 'countries' }))
-    expect(screen.getByText('India')).toBeTruthy()
     expect(screen.getAllByTitle('1 Critical').length).toBeGreaterThan(0)
-    expect(screen.getByText('No open alerts')).toBeTruthy()
+    expect(screen.getAllByTitle('2 Low').length).toBeGreaterThan(0)
   })
 
   it('lists every subdomain found on the Subdomains tab with its main domain', () => {
@@ -251,26 +215,5 @@ describe('WatchListPage', () => {
     const button = screen.getByRole('button', { name: 'View details of bank.in' })
     expect(button.textContent).toBe('')
     expect(button.getAttribute('title')).toBe('View details')
-  })
-
-  it('opens the matching tab when a summary card is clicked', () => {
-    renderPage()
-
-    fireEvent.click(screen.getByRole('button', { name: /^Subdomains found:/ }))
-    expect(screen.getByRole('tab', { name: 'Subdomains (4)', selected: true })).toBeTruthy()
-    expect(screen.getByText('Under bank.in')).toBeTruthy()
-
-    fireEvent.click(screen.getByRole('button', { name: /^Public IP addresses:/ }))
-    expect(state.params.at(-1)).toMatchObject({ group: 'ip-addresses' })
-  })
-
-  it('changes the trend range of the cards', () => {
-    renderPage()
-    expect(state.trendDays.at(-1)).toBe(30)
-
-    fireEvent.click(screen.getByRole('radio', { name: '7D' }))
-
-    expect(state.trendDays.at(-1)).toBe(7)
-    expect(screen.getByText('+2 in 7 days')).toBeTruthy()
   })
 })

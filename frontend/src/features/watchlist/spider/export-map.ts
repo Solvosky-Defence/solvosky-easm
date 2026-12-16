@@ -36,6 +36,14 @@ export function exportFileName(organization: string, extension: 'png' | 'pdf', d
   return `spidermap-${slug}-${date}.${extension}`
 }
 
+/**
+ * Browsers report a gradient or filter used by an element as a full address (url("https://site/page#glow")). A
+ * picture made from the map cannot load anything outside itself, so keep only the in-picture part: url(#glow).
+ */
+export function localReference(value: string): string {
+  return value.replace(/url\(\s*["']?[^"')#]*#([^"')]+)["']?\s*\)/g, 'url(#$1)')
+}
+
 /** A copy of the map with every element's look written onto it and the decorative background removed. */
 export function standaloneCopy(svg: SVGSVGElement): SVGSVGElement {
   const copy = svg.cloneNode(true) as SVGSVGElement
@@ -45,7 +53,7 @@ export function standaloneCopy(svg: SVGSVGElement): SVGSVGElement {
     const computed = window.getComputedStyle(element)
     const out = target[i] as SVGElement
     STYLE_PROPERTIES.forEach((name) => {
-      const value = computed.getPropertyValue(name)
+      const value = localReference(computed.getPropertyValue(name))
       if (value) out.style.setProperty(name, value)
     })
   })

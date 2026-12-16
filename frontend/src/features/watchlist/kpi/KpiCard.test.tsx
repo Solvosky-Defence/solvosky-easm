@@ -12,7 +12,6 @@ const kpi: Kpi = {
   detail: '2 new · 10 inactive',
   series: [20, 25, 31],
   color: 'var(--cyan)',
-  action: { kind: 'tab', group: 'subdomains' },
 }
 
 const days = ['2026-12-14', '2026-12-15', '2026-12-16']
@@ -54,8 +53,8 @@ describe('KpiCard', () => {
     expect(screen.queryByRole('status')).toBeNull()
   })
 
-  it('is a plain card without an action', () => {
-    render(<KpiCard kpi={{ ...kpi, action: { kind: 'none' } }} days={days} rangeDays={7} />)
+  it('is a plain card when nothing happens on click', () => {
+    render(<KpiCard kpi={kpi} days={days} rangeDays={7} />)
     expect(screen.queryByRole('button')).toBeNull()
   })
 })
