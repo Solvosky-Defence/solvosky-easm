@@ -36,9 +36,10 @@ public sealed class WatchListTrendsQueryValidator : AbstractValidator<WatchListT
 }
 
 /// <summary>
-/// Running totals as they stood at the end of each India day (pure, unit-tested): identifiers by when they were
-/// added (and verified), subdomains and public IPs by when they were first found (live ones), and today's open
-/// alerts by when they were first seen. Everything still present today is counted from its first day.
+/// Totals as they stood at the end of each India day (pure, unit-tested). Identifiers count from when they were added
+/// (and verified). Subdomains and public IPs count from when they were first found until they went inactive (after
+/// their last sighting). Alerts count from when they were first seen until they were closed (fixed, accepted, false
+/// positive or auto-resolved), so the chart shows how many were really open on each day, not only today's.
 /// </summary>
 public static class WatchListTrends
 {
@@ -55,21 +56,21 @@ public static class WatchListTrends
         var range = Enumerable.Range(0, days).Select(i => today.AddDays(i - days + 1)).ToList();
 
         var roots = targets.Where(t => WatchListFootprint.IsName(t.Type)).Select(t => t.Value).ToHashSet(StringComparer.Ordinal);
-        var live = hosts.Where(h => roots.Contains(h.RootDomain) && WatchListFootprint.IsLive(h.State)).ToList();
+        var own = hosts.Where(h => roots.Contains(h.RootDomain)).ToList();
 
-        var subdomains = live
+        var subdomains = own
             .Where(h => WatchListFootprint.IsSubdomainOf(h, h.RootDomain))
             .GroupBy(h => h.Name, StringComparer.Ordinal)
-            .Select(g => Day(g.Min(h => h.FirstSeenAt)))
+            .Select(g => Lifetime(g, today))
             .ToList();
 
-        var addressDays = new Dictionary<string, DateOnly>(StringComparer.Ordinal);
-        foreach (var host in live)
+        var addresses = new Dictionary<string, (DateOnly Start, DateOnly? End)>(StringComparer.Ordinal);
+        foreach (var host in own)
         {
+            var life = Lifetime([host], today);
             foreach (var ip in host.Addresses.Select(WatchListFootprint.PublicAddress).OfType<string>())
             {
-                var day = Day(host.FirstSeenAt);
-                addressDays[ip] = addressDays.TryGetValue(ip, out var seen) && seen < day ? seen : day;
+                addresses[ip] = addresses.TryGetValue(ip, out var seen) ? Merge(seen, life) : life;
             }
         }
 
@@ -77,12 +78,13 @@ public static class WatchListTrends
         {
             if (WatchListFootprint.PublicAddress(target.Value) is { } ip && target.AddedAt is { } added)
             {
-                var day = Day(added);
-                addressDays[ip] = addressDays.TryGetValue(ip, out var seen) && seen < day ? seen : day;
+                var life = (Day(added), (DateOnly?)null);
+                addresses[ip] = addresses.TryGetValue(ip, out var seen) ? Merge(seen, life) : life;
             }
         }
 
-        var open = alerts.DistinctBy(a => a.FindingId).ToList();
+        var raised = alerts.DistinctBy(a => a.FindingId).ToList();
+        var urgent = raised.Where(a => a.Severity >= FindingSeverity.High).ToList();
         var groups = WatchListGroups.All.ToDictionary(
             g => g.Key,
             g => Running(range, targets.Where(t => g.Types.Contains(t.Type)).Select(t => Day(t.AddedAt))),
@@ -93,11 +95,36 @@ public static class WatchListTrends
             Running(range, targets.Select(t => Day(t.AddedAt))),
             Running(range, targets.Where(t => t.Status == VerificationStatus.Verified).Select(t => Day(t.VerifiedAt ?? t.AddedAt))),
             groups,
-            Running(range, subdomains),
-            Running(range, addressDays.Values),
-            Running(range, open.Select(a => Day(a.FirstSeenAt))),
-            Running(range, open.Where(a => a.Severity >= FindingSeverity.High).Select(a => Day(a.FirstSeenAt))),
-            Daily(range, subdomains));
+            Alive(range, subdomains),
+            Alive(range, addresses.Values),
+            Alive(range, raised.Select(AlertLifetime)),
+            Alive(range, urgent.Select(AlertLifetime)),
+            Daily(range, subdomains.Select(s => s.Start)));
+    }
+
+    /// <summary>
+    /// Alerts behind the alert trend: all open ones, plus the ones closed since the first day of the range (an alert
+    /// closed before the range adds nothing to any day in it).
+    /// </summary>
+    public static async Task<IReadOnlyList<WatchListAlertRow>> LoadAlertsAsync(
+        IWatchListQueries queries,
+        IReadOnlyList<WatchListTarget> targets,
+        DateOnly today,
+        int days,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(queries);
+        ArgumentNullException.ThrowIfNull(targets);
+        if (targets.Count == 0)
+        {
+            return [];
+        }
+
+        // Midnight India time on the first day of the range, as UTC (the database stores and compares UTC only).
+        var since = new DateTimeOffset(today.AddDays(1 - days).ToDateTime(TimeOnly.MinValue), IstCalendar.Offset).ToUniversalTime();
+        var open = await queries.ListOpenAlertsAsync(targets, cancellationToken).ConfigureAwait(false);
+        var closed = await queries.ListClosedAlertsAsync(targets, since, cancellationToken).ConfigureAwait(false);
+        return [.. open, .. closed];
     }
 
     /// <summary>For each day, how many of the given start days are exactly that day.</summary>
@@ -130,6 +157,42 @@ public static class WatchListTrends
         return result;
     }
 
+    /// <summary>For each day, how many items had started on or before it and not yet ended (end day excluded).</summary>
+    public static IReadOnlyList<int> Alive(IReadOnlyList<DateOnly> range, IEnumerable<(DateOnly Start, DateOnly? End)> lifetimes)
+    {
+        ArgumentNullException.ThrowIfNull(range);
+        ArgumentNullException.ThrowIfNull(lifetimes);
+        var list = lifetimes.ToList();
+        var started = Running(range, list.Select(l => l.Start));
+        var ended = Running(range, list.Where(l => l.End is not null).Select(l => l.End!.Value));
+        return started.Zip(ended, (s, e) => s - e).ToList();
+    }
+
+    /// <summary>
+    /// A host is present from its first sighting. Once every row of it is inactive it is gone from the day after its
+    /// last sighting, and gone by today at the latest (so today's value matches the live counts on the cards).
+    /// </summary>
+    private static (DateOnly Start, DateOnly? End) Lifetime(IEnumerable<WatchListHostRow> rows, DateOnly today)
+    {
+        var list = rows.ToList();
+        var start = Day(list.Min(h => h.FirstSeenAt));
+        if (list.Exists(h => WatchListFootprint.IsLive(h.State)))
+        {
+            return (start, null);
+        }
+
+        var gone = Day(list.Max(h => h.LastSeenAt)).AddDays(1);
+        return (start, gone > today ? today : gone);
+    }
+
+    /// <summary>An IP seen on several hosts: present from the earliest start until the last of them goes.</summary>
+    private static (DateOnly Start, DateOnly? End) Merge((DateOnly Start, DateOnly? End) a, (DateOnly Start, DateOnly? End) b) =>
+        (a.Start < b.Start ? a.Start : b.Start, a.End is null || b.End is null ? null : (a.End > b.End ? a.End : b.End));
+
+    /// <summary>An alert is open from the day it was first seen until the day it was closed (if it was).</summary>
+    private static (DateOnly Start, DateOnly? End) AlertLifetime(WatchListAlertRow alert) =>
+        (Day(alert.FirstSeenAt), alert.ClosedAt is { } closed ? Day(closed) : null);
+
     /// <summary>India day of a moment; unknown moments count from the start of time (always included).</summary>
     private static DateOnly Day(DateTimeOffset? at) =>
         at is { } value ? DateOnly.FromDateTime(value.ToOffset(IstCalendar.Offset).DateTime) : DateOnly.MinValue;
@@ -143,8 +206,9 @@ public sealed class GetWatchListTrendsHandler(WorkspaceContext context, IWatchLi
         context.RequireOrganizationId();
         var targets = await queries.ListTargetsAsync(WatchListLimits.MaxTargets, cancellationToken);
         var roots = targets.Where(t => WatchListFootprint.IsName(t.Type)).Select(t => t.Value).Distinct(StringComparer.Ordinal).ToList();
-        IReadOnlyList<WatchListHostRow> hosts = roots.Count == 0 ? [] : await queries.ListHostsAsync(roots, includeInactive: false, cancellationToken);
-        IReadOnlyList<WatchListAlertRow> alerts = targets.Count == 0 ? [] : await queries.ListOpenAlertsAsync(targets, cancellationToken);
-        return WatchListTrends.Build(targets, hosts, alerts, IstCalendar.Today(clock), query.Days);
+        IReadOnlyList<WatchListHostRow> hosts = roots.Count == 0 ? [] : await queries.ListHostsAsync(roots, includeInactive: true, cancellationToken);
+        var today = IstCalendar.Today(clock);
+        var alerts = await WatchListTrends.LoadAlertsAsync(queries, targets, today, query.Days, cancellationToken);
+        return WatchListTrends.Build(targets, hosts, alerts, today, query.Days);
     }
 }

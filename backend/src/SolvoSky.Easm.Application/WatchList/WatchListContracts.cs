@@ -33,6 +33,9 @@ public interface IWatchListQueries
     /// <summary>Open alerts on assets found under the given identifiers (at most a safe upper bound of rows).</summary>
     Task<IReadOnlyList<WatchListAlertRow>> ListOpenAlertsAsync(IReadOnlyList<WatchListTarget> targets, CancellationToken cancellationToken);
 
+    /// <summary>Alerts under the given identifiers that were closed (fixed, accepted, false positive or auto-resolved) at or after <paramref name="since"/>.</summary>
+    Task<IReadOnlyList<WatchListAlertRow>> ListClosedAlertsAsync(IReadOnlyList<WatchListTarget> targets, DateTimeOffset since, CancellationToken cancellationToken);
+
     /// <summary>Identifiers with the list's filters (type, status, search), at most <paramref name="max"/>.</summary>
     Task<IReadOnlyList<WatchListItemDto>> ExportIdentifiersAsync(WatchListExportQuery query, int max, CancellationToken cancellationToken);
 }

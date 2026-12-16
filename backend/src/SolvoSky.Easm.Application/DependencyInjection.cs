@@ -13,6 +13,7 @@ using SolvoSky.Easm.Application.Identity;
 using SolvoSky.Easm.Application.Scanning;
 using SolvoSky.Easm.Application.WatchList;
 using SolvoSky.Easm.Application.WatchList.Profile;
+using SolvoSky.Easm.Application.WatchList.Spider;
 using SolvoSky.Easm.Application.Workspace;
 
 namespace SolvoSky.Easm.Application;
@@ -123,7 +124,6 @@ public static class DependencyInjection
         services.AddScoped<ListWatchListHandler>();
         services.AddScoped<GetWatchListItemHandler>();
         services.AddScoped<GetWatchListSummaryHandler>();
-        services.AddScoped<GetWatchListGraphHandler>();
         services.AddScoped<GetWatchListTrendsHandler>();
         services.AddScoped<ListWatchListSubdomainsHandler>();
         services.AddScoped<ListWatchListFoundSubdomainsHandler>();
@@ -132,10 +132,13 @@ public static class DependencyInjection
         services.AddScoped<WatchListAssetLoader>();
         services.AddScoped<GetWatchListProfileHandler>();
         services.AddScoped<ListWatchListFindingsHandler>();
+        services.AddScoped<GetWatchListFindingSummaryHandler>();
+        services.AddScoped<GetWatchListWebSecurityHandler>();
         services.AddScoped<GetWatchListHistoryHandler>();
         services.AddScoped<ListWatchListLinkedHostsHandler>();
         services.AddScoped<GetWatchListAssetTrendsHandler>();
-        services.AddScoped<GetWatchListAssetGraphHandler>();
+        services.AddScoped<GetWatchListSpiderHandler>();
+        services.AddScoped<GetWatchListSpiderBranchHandler>();
 
         // Team management for Org Admins (reuses the CPanel user use cases registered by AddAdminPanel).
         services.AddScoped<TeamGuard>();

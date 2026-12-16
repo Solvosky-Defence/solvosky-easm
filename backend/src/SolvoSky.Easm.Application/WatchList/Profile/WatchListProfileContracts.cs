@@ -20,6 +20,9 @@ public interface IWatchListProfileQueries
 
     Task<WatchListWhoisDto?> GetWhoisAsync(string domain, CancellationToken cancellationToken);
 
+    /// <summary>The DNS records collected for the host name by the last scan, or null when never collected.</summary>
+    Task<WatchListDnsRecordsDto?> GetDnsRecordsAsync(string name, CancellationToken cancellationToken);
+
     /// <summary>Live hosts under the root that answered on HTTP or HTTPS.</summary>
     Task<int> CountWebHostsAsync(string root, CancellationToken cancellationToken);
 
@@ -29,6 +32,18 @@ public interface IWatchListProfileQueries
     Task<IReadOnlyList<WatchListCheckCount>> CountAlertsByCheckAsync(WatchListTarget target, CancellationToken cancellationToken);
 
     Task<PagedResult<WatchListFindingDto>> ListFindingsAsync(WatchListTarget target, WatchListFindingQuery query, CancellationToken cancellationToken);
+
+    /// <summary>Findings under the identifier (open and resolved) counted per module and severity.</summary>
+    Task<IReadOnlyList<WatchListFindingCountRow>> CountFindingsByModuleAsync(WatchListTarget target, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Open results of the certificate, firewall, header and admin-page checks on hosts under the identifier, with
+    /// their evidence (at most a safe number of rows).
+    /// </summary>
+    Task<IReadOnlyList<WatchListWebCheckRow>> ListWebChecksAsync(WatchListTarget target, CancellationToken cancellationToken);
+
+    /// <summary>The module catalogue: names, pages and icons.</summary>
+    Task<IReadOnlyList<WatchListModuleInfo>> ListModulesAsync(CancellationToken cancellationToken);
 
     /// <summary>Host names of the organisation that point at <paramref name="ip"/> (IP address identifiers).</summary>
     Task<PagedResult<WatchListLinkedHostDto>> ListHostsOnAddressAsync(string ip, WatchListLinkedHostQuery query, CancellationToken cancellationToken);
@@ -47,7 +62,13 @@ public sealed record WatchListProfileDto(
 {
     /// <summary>Network and place of an IP address identifier (shared IP location cache).</summary>
     public WatchListLocation? Location { get; init; }
+
+    /// <summary>Every DNS record of a domain as collected by the last scan (null until collected).</summary>
+    public WatchListDnsRecordsDto? DnsRecords { get; init; }
 }
+
+/// <summary>The DNS records of a host and when they were collected.</summary>
+public sealed record WatchListDnsRecordsDto(IReadOnlyList<DnsRecordEntry> Records, DateTimeOffset CheckedAt);
 
 /// <summary>A domain or subdomain of the organisation that resolves to an IP address identifier.</summary>
 public sealed record WatchListLinkedHostDto(string Name, string RootDomain, AssetState State, DateTimeOffset FirstSeenAt, DateTimeOffset LastSeenAt);
@@ -121,6 +142,9 @@ public sealed class WatchListFindingQuery : PagedQuery
     /// <summary>Only these checks, as "module/sub-module" pairs separated by commas (e.g. <c>surfacewatch/open-ports</c>).</summary>
     public string? Checks { get; init; }
 
+    /// <summary>Only this module's findings (module code, e.g. <c>vulnintel</c>).</summary>
+    public string? Module { get; init; }
+
     /// <summary>The parsed <see cref="Checks"/> (empty = every check). Call after validation.</summary>
     public IReadOnlyList<(string Module, string SubModule)> ParsedChecks() =>
         string.IsNullOrWhiteSpace(Checks)
@@ -137,6 +161,10 @@ public sealed partial class WatchListFindingQueryValidator : PagedQueryValidator
     {
         RuleFor(x => x.Severity).IsInEnum();
         RuleFor(x => x.Sort).Null().WithMessage("This list is always sorted by severity.");
+        RuleFor(x => x.Module)
+            .Matches(ModulePattern())
+            .When(x => x.Module is not null)
+            .WithMessage("Module must be a module code.");
         RuleFor(x => x.Checks)
             .Must(BeValidChecks)
             .WithMessage($"Checks must be up to {WatchListFindingQuery.MaxChecks} module/sub-module codes.");
@@ -157,4 +185,7 @@ public sealed partial class WatchListFindingQueryValidator : PagedQueryValidator
 
     [GeneratedRegex("^[a-z0-9-]{1,50}/[a-z0-9-]{1,50}$", RegexOptions.CultureInvariant)]
     private static partial Regex CheckPattern();
+
+    [GeneratedRegex("^[a-z0-9-]{1,50}$", RegexOptions.CultureInvariant)]
+    private static partial Regex ModulePattern();
 }

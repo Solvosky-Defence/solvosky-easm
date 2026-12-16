@@ -1,5 +1,4 @@
 using SolvoSky.Easm.Application.Common.Exceptions;
-using SolvoSky.Easm.Application.Common.Paging;
 using SolvoSky.Easm.Application.Common.Time;
 using SolvoSky.Easm.Application.WatchList;
 using SolvoSky.Easm.Application.WatchList.Profile;
@@ -30,7 +29,7 @@ public sealed class WatchListAssetChartsTests
         new(Guid.NewGuid(), type, type, value, VerificationStatus.Verified, Now.AddDays(-5), Now.AddDays(-5), null, null, null, null);
 
     private static WatchListAssetLoader Loader(WatchListItemDto item, Guid? organization = null) =>
-        new(new WorkspaceContext(new TestUser(Guid.NewGuid()), new TestOrganization(organization ?? Guid.NewGuid())), new OneItem(item));
+        new(new WorkspaceContext(new TestUser(Guid.NewGuid()), new TestOrganization(organization ?? Guid.NewGuid())), new OneWatchListItem(item));
 
     [Fact]
     public async Task Trends_OfADomain_CountOnlyWhatIsUnderIt()
@@ -47,23 +46,12 @@ public sealed class WatchListAssetChartsTests
     }
 
     [Fact]
-    public async Task Graph_OfAnIp_FansOutToTheHostsOnIt()
-    {
-        var item = Item("ip-address", "8.8.8.8");
-        var node = await new GetWatchListAssetGraphHandler(Loader(item), _queries).HandleAsync(item.Id, default);
-
-        node.Value.ShouldBe("8.8.8.8");
-        node.Children.Select(c => c.Name).ShouldBe(new[] { "api.bank.in", "www.shop.com" });
-        node.Children.ShouldAllBe(c => c.Kind == "host");
-    }
-
-    [Fact]
     public async Task OtherOrganisations_AreNotFound()
     {
         var item = Item("domain", "bank.in");
         await Should.ThrowAsync<NotFoundException>(() =>
-            new GetWatchListAssetGraphHandler(Loader(item), _queries).HandleAsync(Guid.NewGuid(), default));
-        var none = new WatchListAssetLoader(new WorkspaceContext(new TestUser(Guid.NewGuid()), new TestOrganization(null)), new OneItem(item));
+            new GetWatchListAssetTrendsHandler(Loader(item), _queries, new StubClock(Now)).HandleAsync(Guid.NewGuid(), new WatchListTrendsQuery(), default));
+        var none = new WatchListAssetLoader(new WorkspaceContext(new TestUser(Guid.NewGuid()), new TestOrganization(null)), new OneWatchListItem(item));
         await Should.ThrowAsync<ForbiddenException>(() =>
             new GetWatchListAssetTrendsHandler(none, _queries, new StubClock(Now)).HandleAsync(item.Id, new WatchListTrendsQuery(), default));
     }
@@ -71,22 +59,5 @@ public sealed class WatchListAssetChartsTests
     private sealed class StubClock(DateTimeOffset now) : IClock
     {
         public DateTimeOffset UtcNow => now;
-    }
-
-    private sealed class OneItem(WatchListItemDto item) : IWorkspaceQueries
-    {
-        public Task<MeUserRow?> GetUserAsync(Guid userId, CancellationToken cancellationToken) => Task.FromResult<MeUserRow?>(null);
-
-        public Task<MeOrganizationDto?> GetOrganizationAsync(Guid organizationId, DateOnly today, CancellationToken cancellationToken) =>
-            Task.FromResult<MeOrganizationDto?>(null);
-
-        public Task<IReadOnlyList<string>?> GetEnabledModulesAsync(Guid organizationId, CancellationToken cancellationToken) =>
-            Task.FromResult<IReadOnlyList<string>?>(null);
-
-        public Task<PagedResult<WatchListItemDto>> ListWatchListAsync(WatchListQuery query, CancellationToken cancellationToken) =>
-            Task.FromResult(new PagedResult<WatchListItemDto>([item], 1, 25, 1));
-
-        public Task<WatchListItemDto?> GetWatchListItemAsync(Guid id, CancellationToken cancellationToken) =>
-            Task.FromResult(id == item.Id ? item : null);
     }
 }

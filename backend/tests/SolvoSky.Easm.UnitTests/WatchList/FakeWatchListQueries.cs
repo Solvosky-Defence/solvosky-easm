@@ -21,6 +21,17 @@ internal sealed class FakeWatchListQueries : IWatchListQueries
     public Task<IReadOnlyList<WatchListAlertRow>> ListOpenAlertsAsync(IReadOnlyList<WatchListTarget> targets, CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyList<WatchListAlertRow>>(Alerts);
 
+    public List<WatchListAlertRow> ClosedAlerts { get; } = [];
+
+    /// <summary>The "since" of the last closed-alerts query, to check it is sent in UTC.</summary>
+    public DateTimeOffset? ClosedSince { get; private set; }
+
+    public Task<IReadOnlyList<WatchListAlertRow>> ListClosedAlertsAsync(IReadOnlyList<WatchListTarget> targets, DateTimeOffset since, CancellationToken cancellationToken)
+    {
+        ClosedSince = since;
+        return Task.FromResult<IReadOnlyList<WatchListAlertRow>>(ClosedAlerts.Where(a => a.ClosedAt >= since).ToList());
+    }
+
     public Task<WatchListTarget?> GetTargetAsync(Guid id, CancellationToken cancellationToken) =>
         Task.FromResult(Targets.FirstOrDefault(t => t.Id == id));
 

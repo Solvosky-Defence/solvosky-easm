@@ -2,9 +2,8 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { apiClient } from '../../../lib/api/client'
 import type { ListParams } from '../../admin/api'
 import type { WatchListItem } from '../../workspace/api'
-import type { AssetState, Paged } from '../api'
+import type { AlertCounts, AssetState, Paged } from '../api'
 import { clean } from '../api'
-import type { GraphNode } from '../graph/api'
 import type { TrendDays, WatchListTrends } from '../kpi/api'
 
 export type Severity = 'Critical' | 'High' | 'Medium' | 'Low'
@@ -54,6 +53,16 @@ export interface AssetProfile {
     country?: string | null
     city?: string | null
   } | null
+  /** Every DNS record of a domain as collected by the last scan (absent until collected). */
+  dnsRecords?: { records: DnsRecord[]; checkedAt: string } | null
+}
+
+/** One DNS record: "@" is the host itself, TTL in seconds. */
+export interface DnsRecord {
+  type: string
+  name: string
+  value: string
+  ttl: number | null
 }
 
 /** A domain or subdomain that points at an IP address identifier. */
@@ -86,13 +95,52 @@ export interface AssetEvent {
 
 const base = (id: string) => `/watchlist/${encodeURIComponent(id)}`
 
+/** Findings of one module on the asset: open ones by severity and how many were resolved. */
+export interface ModuleFindings {
+  code: string
+  name: string
+  routeKey: string | null
+  iconKey: string | null
+  open: AlertCounts
+  resolved: number
+}
+
+/** Findings tab summary of one asset. */
+export interface FindingSummary {
+  open: AlertCounts
+  resolved: number
+  modules: ModuleFindings[]
+}
+
+/** Web Security tab: what the scans saw on the asset's site and admin pages on hosts under it. */
+export interface WebSecurity {
+  certificate: {
+    state: string
+    issuer: string | null
+    expiresAt: string | null
+    daysRemaining: number | null
+    protection: string | null
+  }
+  firewall: { state: string; vendor: string | null; blocking: string | null }
+  headers: { checked: boolean; grade: string | null; missing: string[]; weak: string[] }
+  https: { state: string; httpsStatus: number | null; redirect: boolean | null }
+  availability: {
+    state: string
+    httpStatus: number | null
+    httpsStatus: number | null
+    checkedAt: string | null
+  }
+  admin: { total: number; open: number; portals: string[] }
+}
+
 export const assetKeys = {
   profile: (id: string) => ['watchlist', id, 'profile'] as const,
   findings: (id: string, params: ListParams) => ['watchlist', id, 'findings', params] as const,
+  findingSummary: (id: string) => ['watchlist', id, 'findings', 'summary'] as const,
+  webSecurity: (id: string) => ['watchlist', id, 'web-security'] as const,
   history: (id: string) => ['watchlist', id, 'history'] as const,
   linked: (id: string, params: ListParams) => ['watchlist', id, 'linked', params] as const,
   trends: (id: string, days: number) => ['watchlist', id, 'trends', days] as const,
-  graph: (id: string) => ['watchlist', id, 'graph'] as const,
 }
 
 export const useAssetProfile = (id: string, enabled = true) =>
@@ -101,6 +149,22 @@ export const useAssetProfile = (id: string, enabled = true) =>
     queryKey: assetKeys.profile(id),
     queryFn: async ({ signal }) =>
       (await apiClient.get<AssetProfile>(`${base(id)}/profile`, { signal })).data,
+  })
+
+/** Certificate, firewall, headers, HTTPS, availability and admin pages of the asset's site. */
+export const useAssetWebSecurity = (id: string) =>
+  useQuery({
+    queryKey: assetKeys.webSecurity(id),
+    queryFn: async ({ signal }) =>
+      (await apiClient.get<WebSecurity>(`${base(id)}/web-security`, { signal })).data,
+  })
+
+/** Open findings by severity and by module (open and resolved). */
+export const useAssetFindingSummary = (id: string) =>
+  useQuery({
+    queryKey: assetKeys.findingSummary(id),
+    queryFn: async ({ signal }) =>
+      (await apiClient.get<FindingSummary>(`${base(id)}/findings/summary`, { signal })).data,
   })
 
 export const useAssetFindings = (id: string, params: ListParams) =>
@@ -144,13 +208,4 @@ export const useAssetTrends = (id: string, days: TrendDays) =>
       (await apiClient.get<WatchListTrends>(`${base(id)}/trends`, { params: { days }, signal }))
         .data,
     placeholderData: keepPreviousData,
-  })
-
-/** Attack-surface fan of one asset. */
-export const useAssetGraph = (id: string, enabled = true) =>
-  useQuery({
-    enabled,
-    queryKey: assetKeys.graph(id),
-    queryFn: async ({ signal }) =>
-      (await apiClient.get<GraphNode>(`${base(id)}/graph`, { signal })).data,
   })

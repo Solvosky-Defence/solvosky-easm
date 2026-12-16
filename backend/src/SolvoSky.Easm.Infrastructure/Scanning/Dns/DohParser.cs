@@ -11,9 +11,11 @@ internal enum DnsRecordType
     A = 1,
     NS = 2,
     CNAME = 5,
+    SOA = 6,
     MX = 15,
     TXT = 16,
     AAAA = 28,
+    CAA = 257,
 }
 
 internal enum DnsOutcome
@@ -28,9 +30,13 @@ internal enum DnsOutcome
     Error,
 }
 
-/// <summary>One validated answer record. <see cref="Data"/> is a normalised name or a strictly parsed address.</summary>
+/// <summary>
+/// One validated answer record. <see cref="Data"/> is a normalised name, a strictly parsed address, or cleaned text
+/// (TXT, CAA, SOA).
+/// </summary>
 /// <param name="Preference">MX preference (lower = preferred); null for other types.</param>
-internal sealed record DnsAnswer(string Name, DnsRecordType Type, string Data, int? Preference = null);
+/// <param name="Ttl">Seconds the answer may be cached, as the resolver reported it; null when missing.</param>
+internal sealed record DnsAnswer(string Name, DnsRecordType Type, string Data, int? Preference = null, int? Ttl = null);
 
 internal sealed record DnsResponse(DnsOutcome Outcome, IReadOnlyList<DnsAnswer> Answers)
 {
@@ -47,6 +53,9 @@ internal static class DohParser
 
     /// <summary>Longest TXT value kept (SPF/DKIM/DMARC records are far shorter; DKIM 4096-bit keys fit).</summary>
     public const int MaxTextLength = 4096;
+
+    /// <summary>Longest CAA or SOA value kept (both are short: a tag and a CA name, or names and five numbers).</summary>
+    public const int MaxRecordTextLength = 512;
 
     /// <summary>"." as an MX exchange: the domain accepts no email (RFC 7505 null MX).</summary>
     public const string NullMx = ".";
@@ -108,7 +117,23 @@ internal static class DohParser
         }
     }
 
+    /// <summary>An answer with its TTL (a whole number of seconds) when the resolver sent one.</summary>
     private static bool TryReadAnswer(JsonElement item, out DnsAnswer answer)
+    {
+        if (!TryReadRecord(item, out answer))
+        {
+            return false;
+        }
+
+        if (item.TryGetProperty("TTL", out var ttl) && ttl.ValueKind == JsonValueKind.Number && ttl.TryGetInt32(out var seconds) && seconds >= 0)
+        {
+            answer = answer with { Ttl = seconds };
+        }
+
+        return true;
+    }
+
+    private static bool TryReadRecord(JsonElement item, out DnsAnswer answer)
     {
         answer = null!;
         if (item.ValueKind != JsonValueKind.Object
@@ -141,6 +166,10 @@ internal static class DohParser
 
             case DnsRecordType.TXT when ReadText(data) is { } text:
                 answer = new DnsAnswer(name, DnsRecordType.TXT, text);
+                return true;
+
+            case DnsRecordType.CAA or DnsRecordType.SOA when RecordText(data) is { } value:
+                answer = new DnsAnswer(name, (DnsRecordType)typeCode, value);
                 return true;
 
             case DnsRecordType.MX:
@@ -248,6 +277,21 @@ internal static class DohParser
 
         text = new string(text.Where(c => !char.IsControl(c)).ToArray());
         return text.Length is 0 or > MaxTextLength ? null : text;
+    }
+
+    /// <summary>
+    /// CAA or SOA data as shown by the resolver ("0 issue \"letsencrypt.org\"", "ns1.bank.in. admin.bank.in. 2026…"):
+    /// printable characters only, trimmed, at most <see cref="MaxRecordTextLength"/>; null otherwise.
+    /// </summary>
+    internal static string? RecordText(string? data)
+    {
+        if (string.IsNullOrWhiteSpace(data))
+        {
+            return null;
+        }
+
+        var text = new string(data.Where(c => !char.IsControl(c)).ToArray()).Trim();
+        return text.Length is 0 or > MaxRecordTextLength ? null : text;
     }
 
     /// <summary>Follows the CNAME records in an answer, starting at <paramref name="name"/> (max 8 hops, loop-safe).</summary>

@@ -71,10 +71,6 @@ vi.mock('../../features/watchlist/kpi/api', async (original) => ({
   },
 }))
 
-vi.mock('../../features/watchlist/graph/api', () => ({
-  useWatchListGraph: () => ({ data: { identifiers: [], identifiersTotal: 0 }, isLoading: false }),
-}))
-
 vi.mock('../../features/watchlist/api', () => ({
   WATCH_LIST_EXPORT_URL: '/watchlist/export',
   useWatchList: (params: ListParams) => {

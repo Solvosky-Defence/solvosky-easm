@@ -126,6 +126,12 @@ public sealed class Asset : Entity, ITenantOwned
     /// <summary>When that certificate expires.</summary>
     public DateTimeOffset? TlsExpiresAt { get; private set; }
 
+    /// <summary>The host's DNS records as JSON (<see cref="DnsRecordSet"/>), null until they were first collected.</summary>
+    public string? DnsRecords { get; private set; }
+
+    /// <summary>When the DNS records were last collected.</summary>
+    public DateTimeOffset? DnsCheckedAt { get; private set; }
+
     /// <param name="baseline">First scan of the organisation: everything found is Active, not New.</param>
     public static Asset Discover(Guid organizationId, AssetKind kind, string value, string rootDomain, Guid? identifierId, bool baseline, DateTimeOffset now)
     {
@@ -230,6 +236,14 @@ public sealed class Asset : Entity, ITenantOwned
         ArgumentNullException.ThrowIfNull(addresses);
         Addresses = addresses.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).Take(MaxAddresses).ToList();
         LastCheckedAt = now;
+    }
+
+    /// <summary>Stores the DNS records of a fresh lookup (cleaned). Does not change the asset's state or sources.</summary>
+    public void ObserveDnsRecords(IEnumerable<DnsRecordEntry> records, DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(records);
+        DnsRecords = DnsRecordSet.Serialize(records);
+        DnsCheckedAt = now;
     }
 
     /// <summary>
