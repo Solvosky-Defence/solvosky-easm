@@ -1,14 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { AssetHost } from './api'
 import { checkName } from './module-names'
-import {
-  dnsStatus,
-  monitoringStatus,
-  scanHealth,
-  tlsStatus,
-  webFacts,
-  websiteStatus,
-} from './rules'
+import { dnsStatus, monitoringStatus, scanHealth, tlsStatus, websiteStatus } from './rules'
 
 const NOW = Date.parse('2026-12-15T10:00:00Z')
 
@@ -47,20 +40,6 @@ describe('asset profile rules', () => {
       tlsStatus(host({ tlsExpiresAt: '2026-12-01T00:00:00Z', tlsIssuer: null }), NOW).value,
     ).toBe('Expired on 01 Dec 2026')
     expect(tlsStatus(null).value).toBe('Not available')
-  })
-
-  it('lists the web security facts', () => {
-    const facts = webFacts(host({ server: 'nginx' }))
-    expect(facts.map((f) => f.label)).toEqual([
-      'SSL/TLS certificate',
-      'HTTPS',
-      'HTTP to HTTPS redirect',
-      'Web server',
-      'Page title',
-    ])
-    expect(facts[1]?.value).toBe('Answers (200)')
-    expect(facts[2]?.value).toBe('Yes')
-    expect(facts[3]?.value).toBe('nginx')
   })
 
   it('labels monitoring and scan health', () => {

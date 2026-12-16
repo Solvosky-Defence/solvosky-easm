@@ -82,7 +82,12 @@ public sealed class WatchListProfileTests
     {
         var item = Item();
         var workspace = new FakeWorkspace(item);
-        var profile = new FakeProfile { Host = Host("9.9.9.9"), Whois = new WatchListWhoisDto("Example Registrar", null, null, null, null, ["ns1.example.net"]) };
+        var profile = new FakeProfile
+        {
+            Host = Host("9.9.9.9"),
+            Whois = new WatchListWhoisDto("Example Registrar", null, null, null, null, ["ns1.example.net"]),
+            DnsRecords = new WatchListDnsRecordsDto([new DnsRecordEntry("MX", "@", "10 mail.bank.in", 3600)], Now),
+        };
         var loader = new WatchListAssetLoader(Context(), workspace);
         var handler = new GetWatchListProfileHandler(loader, profile, new FakeWatchListQueries(), new StubClock(Now));
 
@@ -93,6 +98,7 @@ public sealed class WatchListProfileTests
         dto.Dns.A.ShouldBe(new[] { "9.9.9.9" });
         dto.WebHosts.ShouldBe(3);
         dto.AlertsByCheck.ShouldHaveSingleItem().Count.ShouldBe(4);
+        dto.DnsRecords!.Records.ShouldHaveSingleItem().Value.ShouldBe("10 mail.bank.in");
 
         await Should.ThrowAsync<NotFoundException>(() => handler.HandleAsync(Guid.NewGuid(), default));
         var none = new WatchListAssetLoader(new WorkspaceContext(new TestUser(Guid.NewGuid()), new TestOrganization(null)), workspace);
@@ -109,6 +115,7 @@ public sealed class WatchListProfileTests
         dto.Host.ShouldBeNull();
         dto.Whois.ShouldBeNull();
         dto.WebHosts.ShouldBe(0);
+        dto.DnsRecords.ShouldBeNull(); // only names have DNS records
     }
 
     [Fact]
@@ -145,6 +152,52 @@ public sealed class WatchListProfileTests
         validator.Validate(new WatchListFindingQuery { Checks = "a/b'; drop table x" }).IsValid.ShouldBeFalse();
         validator.Validate(new WatchListFindingQuery { Checks = string.Join(',', Enumerable.Repeat("a/b", 7)) }).IsValid.ShouldBeFalse();
         new WatchListFindingQuery().ParsedChecks().ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task FindingSummary_ComesFromTheAssetsFindings_AndHidesOtherOrganisations()
+    {
+        var item = Item();
+        var profile = new FakeProfile();
+        profile.Counts.Add(new WatchListFindingCountRow("vulnintel", true, FindingSeverity.High, 2));
+        profile.Counts.Add(new WatchListFindingCountRow("vulnintel", false, FindingSeverity.Low, 3));
+        var handler = new GetWatchListFindingSummaryHandler(new WatchListAssetLoader(Context(), new FakeWorkspace(item)), profile);
+
+        var dto = await handler.HandleAsync(item.Id, default);
+        dto.Open.High.ShouldBe(2);
+        dto.Resolved.ShouldBe(3);
+        dto.Modules.ShouldHaveSingleItem().Name.ShouldBe("Vulnerabilities");
+
+        await Should.ThrowAsync<NotFoundException>(() => handler.HandleAsync(Guid.NewGuid(), default));
+    }
+
+    [Fact]
+    public async Task WebSecurity_UsesTheSitesProbeAndChecks_AndHidesOtherOrganisations()
+    {
+        var item = Item();
+        var profile = new FakeProfile { Host = Host("9.9.9.9") };
+        profile.WebChecks.Add(new WatchListWebCheckRow("waflyzer", "bank.in", FindingSeverity.Low, """{"facets":{"waf":["Detected"],"vendor":["Cloudflare"]}}"""));
+        var handler = new GetWatchListWebSecurityHandler(new WatchListAssetLoader(Context(), new FakeWorkspace(item)), profile, new StubClock(Now));
+
+        var dto = await handler.HandleAsync(item.Id, default);
+        dto.Firewall.Vendor.ShouldBe("Cloudflare");
+        dto.Availability.State.ShouldBe("Reachable");
+        dto.Certificate.Issuer.ShouldBe("DigiCert Inc");
+
+        await Should.ThrowAsync<NotFoundException>(() => handler.HandleAsync(Guid.NewGuid(), default));
+        var keyword = Item("keyword");
+        var none = await new GetWatchListWebSecurityHandler(new WatchListAssetLoader(Context(), new FakeWorkspace(keyword)), profile, new StubClock(Now))
+            .HandleAsync(keyword.Id, default);
+        none.Availability.State.ShouldBe(WatchListWebSecurity.NotChecked); // only names have a site
+    }
+
+    [Fact]
+    public void FindingQuery_AcceptsOnlyAModuleCode()
+    {
+        var validator = new WatchListFindingQueryValidator();
+        validator.Validate(new WatchListFindingQuery { Module = "vulnintel" }).IsValid.ShouldBeTrue();
+        validator.Validate(new WatchListFindingQuery { Module = "Vuln Intel" }).IsValid.ShouldBeFalse();
+        validator.Validate(new WatchListFindingQuery { Module = "x'; drop table findings" }).IsValid.ShouldBeFalse();
     }
 
     [Fact]
@@ -190,6 +243,10 @@ public sealed class WatchListProfileTests
 
         public Task<WatchListWhoisDto?> GetWhoisAsync(string domain, CancellationToken cancellationToken) => Task.FromResult(Whois);
 
+        public WatchListDnsRecordsDto? DnsRecords { get; init; }
+
+        public Task<WatchListDnsRecordsDto?> GetDnsRecordsAsync(string name, CancellationToken cancellationToken) => Task.FromResult(DnsRecords);
+
         public Task<int> CountWebHostsAsync(string root, CancellationToken cancellationToken) => Task.FromResult(3);
 
         public Task<IReadOnlyList<WatchListScanRow>> ListScansAsync(Guid identifierId, int max, CancellationToken cancellationToken) =>
@@ -200,6 +257,19 @@ public sealed class WatchListProfileTests
 
         public Task<PagedResult<WatchListFindingDto>> ListFindingsAsync(WatchListTarget target, WatchListFindingQuery query, CancellationToken cancellationToken) =>
             Task.FromResult(new PagedResult<WatchListFindingDto>([], 1, 25, 0));
+
+        public List<WatchListFindingCountRow> Counts { get; } = [];
+
+        public Task<IReadOnlyList<WatchListFindingCountRow>> CountFindingsByModuleAsync(WatchListTarget target, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<WatchListFindingCountRow>>(Counts);
+
+        public List<WatchListWebCheckRow> WebChecks { get; } = [];
+
+        public Task<IReadOnlyList<WatchListWebCheckRow>> ListWebChecksAsync(WatchListTarget target, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<WatchListWebCheckRow>>(WebChecks);
+
+        public Task<IReadOnlyList<WatchListModuleInfo>> ListModulesAsync(CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<WatchListModuleInfo>>([new WatchListModuleInfo("vulnintel", "Vulnerabilities", "vulnerabilities", "vulnintel", 50)]);
 
         public Task<PagedResult<WatchListLinkedHostDto>> ListHostsOnAddressAsync(string ip, WatchListLinkedHostQuery query, CancellationToken cancellationToken) =>
             Task.FromResult(new PagedResult<WatchListLinkedHostDto>(

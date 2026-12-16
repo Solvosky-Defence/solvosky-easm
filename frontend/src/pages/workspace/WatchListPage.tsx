@@ -9,7 +9,6 @@ import { useTableState } from '../../features/admin/use-table-state'
 import { AlertChips, topSeverity } from '../../features/watchlist/AlertChips'
 import { useWatchList, useWatchListSummary } from '../../features/watchlist/api'
 import { ExportControls } from '../../features/watchlist/ExportControls'
-import { AttackSurfaceMap } from '../../features/watchlist/graph/AttackSurfaceMap'
 import { FoundSubdomainsTable } from '../../features/watchlist/FoundSubdomainsTable'
 import { countText, formatDay, monitorSince, monitorStatus } from '../../features/watchlist/format'
 import { GroupTabs } from '../../features/watchlist/GroupTabs'
@@ -60,11 +59,16 @@ export function WatchListPage() {
   const view = (item: WatchListItem) =>
     navigate(`/app/ops/watch-list/${encodeURIComponent(item.id)}`)
 
-  /** A summary card was clicked: open its tab of the table, or jump to the attack surface map. */
+  /** A summary card was clicked: open its tab of the table, or open the SpiderMap to see where the alerts are. */
   function onKpi(action: KpiAction) {
+    if (action.kind === 'map') {
+      navigate('/app/ops/spider-map')
+      return
+    }
     if (action.kind === 'tab') changeGroup(action.group)
-    const target = action.kind === 'map' ? 'attack-surface-map' : 'assetscope-table'
-    document.getElementById(target)?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })
+    document
+      .getElementById('assetscope-table')
+      ?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })
   }
 
   function changeGroup(next: WatchListGroup) {
@@ -151,7 +155,8 @@ export function WatchListPage() {
   return (
     <div>
       <PageHeader
-        title="AssetScope"
+        title="Watchlist"
+        breadcrumbs={[{ label: 'AssetScope' }, { label: 'Watchlist' }]}
         icon={Database}
         accent="primary"
         description={['Operations', organization?.name, organization?.rootDomain]
@@ -169,7 +174,6 @@ export function WatchListPage() {
       />
 
       <KpiBoard days={days} onDays={setDays} onAction={onKpi} />
-      <AttackSurfaceMap />
       <InsightPanels days={days} />
 
       <div id="assetscope-table" className="scroll-mt-4">

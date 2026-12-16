@@ -78,6 +78,11 @@ export const router = createBrowserRouter([
           })),
       },
       {
+        path: 'ops/spider-map',
+        lazy: () =>
+          import('../pages/workspace/SpiderMapPage').then((m) => ({ Component: m.SpiderMapPage })),
+      },
+      {
         path: 'ops/users',
         lazy: () => import('../pages/workspace/TeamPage').then((m) => ({ Component: m.TeamPage })),
       },

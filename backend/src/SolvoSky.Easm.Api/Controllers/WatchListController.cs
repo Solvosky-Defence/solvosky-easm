@@ -6,6 +6,7 @@ using SolvoSky.Easm.Api.Common;
 using SolvoSky.Easm.Api.Security;
 using SolvoSky.Easm.Application.Common.Paging;
 using SolvoSky.Easm.Application.WatchList;
+using SolvoSky.Easm.Application.WatchList.Spider;
 using SolvoSky.Easm.Application.Workspace;
 
 namespace SolvoSky.Easm.Api.Controllers;
@@ -37,11 +38,11 @@ public sealed class WatchListController : ApiControllerBase
         CancellationToken cancellationToken) =>
         Ok(await handler.HandleAsync(query, cancellationToken));
 
-    [HttpGet("graph")]
-    [EndpointSummary("Attack-surface map: identifiers with the most open alerts and what was found under each")]
-    [ProducesResponseType<WatchListGraphDto>(StatusCodes.Status200OK)]
-    public async Task<ActionResult<WatchListGraphDto>> Graph(
-        [FromServices] GetWatchListGraphHandler handler,
+    [HttpGet("spider")]
+    [EndpointSummary("SpiderMap first level: the organisation and every identifier with its open alerts, riskiest first")]
+    [ProducesResponseType<SpiderRootDto>(StatusCodes.Status200OK)]
+    public async Task<ActionResult<SpiderRootDto>> Spider(
+        [FromServices] GetWatchListSpiderHandler handler,
         CancellationToken cancellationToken) =>
         Ok(await handler.HandleAsync(cancellationToken));
 

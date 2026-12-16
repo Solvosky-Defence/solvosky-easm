@@ -3,7 +3,10 @@ using SolvoSky.Easm.Domain.Results;
 
 namespace SolvoSky.Easm.Application.WatchList;
 
-/// <summary>An open alert (finding) and the asset it is on, for counting alerts per Watch List identifier.</summary>
+/// <summary>
+/// An alert (finding) and the asset it is on, for counting alerts per AssetScope identifier. <see cref="ClosedAt"/> is
+/// null while the alert is open; closed alerts are only read for the day-by-day trend.
+/// </summary>
 public sealed record WatchListAlertRow(
     Guid FindingId,
     FindingSeverity Severity,
@@ -11,7 +14,8 @@ public sealed record WatchListAlertRow(
     string RootDomain,
     AssetKind Kind,
     string Value,
-    DateTimeOffset? FirstSeenAt = null);
+    DateTimeOffset? FirstSeenAt = null,
+    DateTimeOffset? ClosedAt = null);
 
 /// <summary>Open alerts by severity (the four platform levels).</summary>
 public sealed record WatchListAlertCounts(int Critical, int High, int Medium, int Low)

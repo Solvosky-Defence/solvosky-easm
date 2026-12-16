@@ -56,6 +56,72 @@ public sealed class WatchListTrendsTests
     }
 
     [Fact]
+    public void Build_CountsAlertsOnlyWhileOpenAndHostsOnlyUntilTheyWentInactive()
+    {
+        var targets = new[] { new WatchListTarget(Guid.NewGuid(), "domain", "bank.in", VerificationStatus.Verified, null, On(1), On(1)) };
+        var hosts = new[]
+        {
+            new WatchListHostRow("bank.in", AssetKind.Subdomain, "www.bank.in", AssetState.Active, ["9.9.9.9"], On(13), On(16)),
+            new WatchListHostRow("bank.in", AssetKind.Subdomain, "old.bank.in", AssetState.Inactive, ["7.7.7.7"], On(13), On(14)),
+        };
+        var alerts = new[]
+        {
+            new WatchListAlertRow(Guid.NewGuid(), FindingSeverity.High, null, "bank.in", AssetKind.Subdomain, "www.bank.in", On(13)),
+            new WatchListAlertRow(Guid.NewGuid(), FindingSeverity.Critical, null, "bank.in", AssetKind.Subdomain, "www.bank.in", On(13), On(15)),
+            new WatchListAlertRow(Guid.NewGuid(), FindingSeverity.Low, null, "bank.in", AssetKind.Subdomain, "old.bank.in", On(14), On(14)),
+        };
+
+        var trends = WatchListTrends.Build(targets, hosts, alerts, Today, 4); // 13 to 16 Dec
+
+        trends.OpenAlerts.ShouldBe(new[] { 2, 2, 1, 1 }); // the critical one closed on 15 Dec, the low one the day it opened
+        trends.UrgentAlerts.ShouldBe(new[] { 2, 2, 1, 1 });
+        trends.Subdomains.ShouldBe(new[] { 2, 2, 1, 1 }); // old.bank.in last seen 14 Dec, gone from 15 Dec
+        trends.Addresses.ShouldBe(new[] { 2, 2, 1, 1 });
+        trends.NewSubdomains.ShouldBe(new[] { 2, 0, 0, 0 }); // found per day still counts the one that went away
+    }
+
+    [Fact]
+    public void Build_MakesAHostSeenTodayButInactiveGoneByToday()
+    {
+        var targets = new[] { new WatchListTarget(Guid.NewGuid(), "domain", "bank.in", VerificationStatus.Verified, null, On(1), On(1)) };
+        var hosts = new[] { new WatchListHostRow("bank.in", AssetKind.Subdomain, "a.bank.in", AssetState.Inactive, [], On(15), On(16)) };
+
+        WatchListTrends.Build(targets, hosts, [], Today, 2).Subdomains.ShouldBe(new[] { 1, 0 }); // matches the live card today
+    }
+
+    [Fact]
+    public async Task LoadAlerts_AddsAlertsClosedSinceTheFirstDayOfTheRange()
+    {
+        var queries = new FakeWatchListQueries();
+        var target = new WatchListTarget(Guid.NewGuid(), "domain", "bank.in", VerificationStatus.Verified);
+        queries.Alerts.Add(new WatchListAlertRow(Guid.NewGuid(), FindingSeverity.Low, null, "bank.in", AssetKind.Subdomain, "a.bank.in", On(10)));
+        queries.ClosedAlerts.Add(new WatchListAlertRow(Guid.NewGuid(), FindingSeverity.Low, null, "bank.in", AssetKind.Subdomain, "a.bank.in", On(1), On(15)));
+        queries.ClosedAlerts.Add(new WatchListAlertRow(Guid.NewGuid(), FindingSeverity.Low, null, "bank.in", AssetKind.Subdomain, "a.bank.in", On(1), On(2)));
+
+        (await WatchListTrends.LoadAlertsAsync(queries, [target], Today, 7, default)).Count.ShouldBe(2); // 2 Dec is before 10 Dec
+        (await WatchListTrends.LoadAlertsAsync(queries, [], Today, 7, default)).ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task LoadAlerts_AsksTheDatabaseInUtc()
+    {
+        var queries = new FakeWatchListQueries();
+        var target = new WatchListTarget(Guid.NewGuid(), "domain", "bank.in", VerificationStatus.Verified);
+
+        await WatchListTrends.LoadAlertsAsync(queries, [target], Today, 7, default);
+
+        queries.ClosedSince.ShouldBe(new DateTimeOffset(2026, 12, 9, 18, 30, 0, TimeSpan.Zero)); // 10 Dec 00:00 India time
+        queries.ClosedSince!.Value.Offset.ShouldBe(TimeSpan.Zero);
+    }
+
+    [Fact]
+    public void Alive_SubtractsWhatEndedOnOrBeforeEachDay()
+    {
+        var range = new[] { Today.AddDays(-2), Today.AddDays(-1), Today };
+        WatchListTrends.Alive(range, [(Today.AddDays(-2), (DateOnly?)Today), (Today.AddDays(-1), null)]).ShouldBe(new[] { 1, 2, 1 });
+    }
+
+    [Fact]
     public void Query_AllowsOnlySevenThirtyOrNinetyDays()
     {
         var validator = new WatchListTrendsQueryValidator();

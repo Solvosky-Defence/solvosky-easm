@@ -93,6 +93,22 @@ vi.mock('../../features/watchlist/profile/api', () => ({
     error: null,
     refetch: vi.fn(),
   }),
+  useAssetFindingSummary: () => ({
+    data: {
+      open: { critical: 0, high: 1, medium: 11, low: 0, total: 12 },
+      resolved: 2,
+      modules: [
+        {
+          code: 'surfacewatch',
+          name: 'Surface Intelligence',
+          routeKey: 'surface-intelligence',
+          iconKey: 'surfacewatch',
+          open: { critical: 0, high: 1, medium: 11, low: 0, total: 12 },
+          resolved: 2,
+        },
+      ],
+    },
+  }),
   useAssetFindings: () => ({
     data: { items: [], page: 1, pageSize: 25, totalCount: 0 },
     isLoading: false,
@@ -111,26 +127,6 @@ vi.mock('../../features/watchlist/profile/api', () => ({
       openAlerts: [10, 12],
       urgentAlerts: [1, 1],
       newSubdomains: [0, 2],
-    },
-  }),
-  useAssetGraph: () => ({
-    data: {
-      id: '0193a3a4-1111-7222-8333-944455556666',
-      type: 'domain',
-      value: 'examplebank.com',
-      status: 'Verified',
-      alerts: { critical: 0, high: 1, medium: 11, low: 0, total: 12 },
-      subdomains: 12,
-      addresses: 6,
-      childrenTotal: 1,
-      children: [
-        {
-          name: 'api.examplebank.com',
-          kind: 'subdomain',
-          state: 'Active',
-          alerts: { critical: 0, high: 1, medium: 0, low: 0, total: 1 },
-        },
-      ],
     },
   }),
   useAssetHistory: () => ({
@@ -222,12 +218,11 @@ describe('WatchListAssetPage', () => {
     expect(screen.getByRole('button', { name: /^IP Addresses: 6\./ })).toBeTruthy()
     expect(screen.getByRole('button', { name: /^Live websites: 8\. 8 of 13 hosts/ })).toBeTruthy()
     expect(screen.getByRole('button', { name: /^Findings: 12\. 1 critical or high/ })).toBeTruthy()
-    expect(screen.getByText('Asset map')).toBeTruthy()
-    expect(screen.getByText('api.examplebank.com')).toBeTruthy()
     expect(screen.getByText('Example Registrar')).toBeTruthy()
     expect(screen.getByText('Reachable')).toBeTruthy()
     expect(screen.getByText('Successful')).toBeTruthy()
     expect(screen.getByRole('link', { name: /Back to AssetScope/ })).toBeTruthy()
+    expect(screen.queryByText('Asset map')).toBeNull() // the charts were removed from the overview
   })
 
   it('switches tabs: DNS records, findings and history', () => {
@@ -237,8 +232,10 @@ describe('WatchListAssetPage', () => {
     expect(screen.getByText('ns1.example.net')).toBeTruthy()
 
     fireEvent.click(screen.getByRole('tab', { name: 'Findings' }))
-    expect(screen.getByText('Open security findings')).toBeTruthy()
-    expect(screen.getByTitle('11 Medium')).toBeTruthy()
+    expect(screen.getByRole('button', { name: /^Medium\s*11/ })).toBeTruthy()
+    expect(
+      screen.getByRole('link', { name: 'Open Surface Intelligence' }).getAttribute('href'),
+    ).toBe('/app/m/surface-intelligence')
 
     fireEvent.click(screen.getByRole('tab', { name: 'History' }))
     expect(screen.getByText('examplebank.com added to AssetScope')).toBeTruthy()

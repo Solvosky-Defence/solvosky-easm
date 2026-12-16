@@ -1,10 +1,11 @@
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ThemeContext } from '../app/theme/theme-context'
 import { AuthContext } from '../features/auth/auth-context'
 import type { ModuleDefinition } from '../features/catalog/api'
 import type { Me } from '../features/workspace/api'
+import { isAssetScopePath } from './asset-scope-nav'
 import { WorkspaceLayout } from './WorkspaceLayout'
 
 const state: { me?: Me; modules?: ModuleDefinition[] } = {}
@@ -68,15 +69,21 @@ describe('WorkspaceLayout', () => {
 
   it('shows the organisation, its subscribed modules only, and pages allowed for the role', () => {
     state.me = me(['findings.view', 'watchlist.view', 'audit.view'])
-    state.modules = [module('assetscope', 'AssetScope')]
+    state.modules = [module('surfacewatch', 'Surface Intelligence')]
     renderLayout()
 
     expect(screen.getByText('Acme Payments')).toBeTruthy()
     expect(screen.getByText('acme.example.com · Free trial')).toBeTruthy()
-    expect(screen.getByText('AssetScope')).toBeTruthy()
+    expect(screen.getByText('Surface Intelligence')).toBeTruthy()
     expect(screen.queryByText('Email Security')).toBeNull()
 
-    expect(screen.getByRole('link', { name: /watch list/i })).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: /assetscope/i }))
+    expect(screen.getByRole('link', { name: /watchlist/i }).getAttribute('href')).toBe(
+      '/app/ops/watch-list',
+    )
+    expect(screen.getByRole('link', { name: /spidermap/i }).getAttribute('href')).toBe(
+      '/app/ops/spider-map',
+    )
     expect(screen.getByRole('link', { name: /audit log/i })).toBeTruthy()
     expect(screen.getByRole('link', { name: /settings/i })).toBeTruthy()
     expect(screen.queryByRole('link', { name: /^users/i })).toBeNull()
@@ -99,6 +106,14 @@ describe('WorkspaceLayout', () => {
 
     expect(screen.getByText('Organisation workspace')).toBeTruthy()
     expect(screen.getByRole('link', { name: /settings/i })).toBeTruthy()
-    expect(screen.queryByRole('link', { name: /watch list/i })).toBeNull()
+    expect(screen.queryByRole('button', { name: /assetscope/i })).toBeNull()
+  })
+
+  it('knows which pages belong to AssetScope', () => {
+    expect(isAssetScopePath('/app/ops/watch-list')).toBe(true)
+    expect(isAssetScopePath('/app/ops/watch-list/123')).toBe(true)
+    expect(isAssetScopePath('/app/ops/spider-map')).toBe(true)
+    expect(isAssetScopePath('/app/ops/watch-listing')).toBe(false)
+    expect(isAssetScopePath('/app/ops/users')).toBe(false)
   })
 })
