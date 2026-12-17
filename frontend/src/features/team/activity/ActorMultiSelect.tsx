@@ -1,7 +1,7 @@
 import { Check, ChevronDown } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
 import { cn } from '../../../lib/cn'
 import type { ActivityActor } from './api'
+import { usePopover } from '../../../lib/use-popover'
 
 /** "Everyone", one name, or "3 people" for the closed button. */
 export function actorSummary(actors: ActivityActor[], selected: string[]): string {
@@ -20,24 +20,7 @@ export function ActorMultiSelect({
   selected: string[]
   onChange: (ids: string[]) => void
 }) {
-  const [open, setOpen] = useState(false)
-  const ref = useRef<HTMLDivElement>(null)
-
-  useEffect(() => {
-    if (!open) return undefined
-    const onClick = (e: MouseEvent) => {
-      if (!ref.current?.contains(e.target as Node)) setOpen(false)
-    }
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setOpen(false)
-    }
-    document.addEventListener('mousedown', onClick)
-    document.addEventListener('keydown', onKey)
-    return () => {
-      document.removeEventListener('mousedown', onClick)
-      document.removeEventListener('keydown', onKey)
-    }
-  }, [open])
+  const { open, setOpen, ref } = usePopover()
 
   const toggle = (id: string) =>
     onChange(selected.includes(id) ? selected.filter((s) => s !== id) : [...selected, id])
@@ -49,7 +32,7 @@ export function ActorMultiSelect({
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-label={`People: ${actorSummary(actors, selected)}`}
-        onClick={() => setOpen((o) => !o)}
+        onClick={() => setOpen(!open)}
         className="flex h-10 w-full min-w-44 items-center justify-between gap-2 rounded-lg border border-border bg-surface px-3 text-[13px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         <span className="truncate">{actorSummary(actors, selected)}</span>

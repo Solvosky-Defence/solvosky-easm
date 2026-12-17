@@ -114,7 +114,7 @@ describe('SpiderMap', () => {
 
   it('zooms the map and offers export only to users who may create reports', () => {
     renderMap()
-    expect(screen.queryByRole('button', { name: 'PNG' })).toBeNull()
+    expect(screen.queryByRole('button', { name: /^Export/ })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Zoom in' }))
     expect(screen.getByRole('toolbar', { name: 'Map view' }).textContent).toContain('125%')
     cleanup()
@@ -124,8 +124,23 @@ describe('SpiderMap', () => {
         <SpiderMap canExport />
       </MemoryRouter>,
     )
-    expect(screen.getByRole('button', { name: 'PNG' })).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'PDF' })).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: /^Export/ }))
+    expect(screen.getByRole('menuitem', { name: /Export PNG/ })).toBeTruthy()
+    expect(screen.getByRole('menuitem', { name: /Export PDF/ })).toBeTruthy()
+  })
+
+  it('puts search and export in the page header row when given one', () => {
+    const host = document.createElement('div')
+    document.body.append(host)
+    render(
+      <MemoryRouter>
+        <SpiderMap canExport headerTarget={host} />
+      </MemoryRouter>,
+    )
+    expect(host.querySelector('input[type="search"]')).toBeTruthy()
+    expect(host.textContent).toContain('Export')
+    expect(screen.getAllByLabelText('Search identifiers')).toHaveLength(1)
+    host.remove()
   })
 
   it('tells the user what the spider is watching', () => {
