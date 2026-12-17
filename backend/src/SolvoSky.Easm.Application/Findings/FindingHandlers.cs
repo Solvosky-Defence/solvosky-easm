@@ -7,6 +7,7 @@ using SolvoSky.Easm.Application.Common.Exceptions;
 using SolvoSky.Easm.Application.Common.Paging;
 using SolvoSky.Easm.Application.Common.Time;
 using SolvoSky.Easm.Application.Workspace;
+using SolvoSky.Easm.Domain.Audit;
 using SolvoSky.Easm.Domain.Results;
 
 namespace SolvoSky.Easm.Application.Findings;
@@ -140,7 +141,8 @@ public sealed class ChangeFindingStatusHandler(FindingAccess access, IFindingSto
 
         var userId = access.UserId;
         var before = finding.Status;
-        if (finding.ChangeStatus(request.Status, userId, clock.UtcNow))
+        var now = clock.UtcNow;
+        if (finding.ChangeStatus(request.Status, userId, now))
         {
             store.Add(FindingEvent.For(
                 finding,
@@ -149,19 +151,35 @@ public sealed class ChangeFindingStatusHandler(FindingAccess access, IFindingSto
                 FindingColumns.StatusLabel(before),
                 FindingColumns.StatusLabel(request.Status),
                 null));
+            store.AddAudit(AuditEntry.Record(
+                now,
+                userId,
+                finding.OrganizationId,
+                "finding.status-changed",
+                $"Finding {finding.Reference}: {FindingColumns.StatusLabel(before)} → {FindingColumns.StatusLabel(request.Status)}",
+                "finding",
+                finding.Id));
         }
 
         if (!string.IsNullOrWhiteSpace(request.Comment))
         {
             store.Add(FindingEvent.For(finding, FindingEventKind.Comment, userId, null, null, request.Comment));
+            store.AddAudit(CommentAudit(finding, userId, now));
         }
 
         await store.SaveChangesAsync(cancellationToken);
         await cache.RemoveByTagAsync(CacheTags.OrganizationArea(finding.OrganizationId, "findings"), cancellationToken);
     }
+
+    /// <summary>Audit line for a comment: who and on which finding, never the comment text.</summary>
+    public static AuditEntry CommentAudit(Finding finding, Guid userId, DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(finding);
+        return AuditEntry.Record(now, userId, finding.OrganizationId, "finding.commented", $"Comment added to finding {finding.Reference}", "finding", finding.Id);
+    }
 }
 
-public sealed class AddFindingCommentHandler(FindingAccess access, IFindingStore store)
+public sealed class AddFindingCommentHandler(FindingAccess access, IFindingStore store, IClock clock)
 {
     public async Task<FindingEventDto> HandleAsync(Guid findingId, AddFindingCommentRequest request, CancellationToken cancellationToken)
     {
@@ -172,6 +190,7 @@ public sealed class AddFindingCommentHandler(FindingAccess access, IFindingStore
 
         var comment = FindingEvent.For(finding, FindingEventKind.Comment, access.UserId, null, null, request.Text);
         store.Add(comment);
+        store.AddAudit(ChangeFindingStatusHandler.CommentAudit(finding, access.UserId, clock.UtcNow));
         await store.SaveChangesAsync(cancellationToken);
         return new FindingEventDto(comment.Id, comment.Kind, null, null, null, comment.Text, comment.CreatedAt);
     }

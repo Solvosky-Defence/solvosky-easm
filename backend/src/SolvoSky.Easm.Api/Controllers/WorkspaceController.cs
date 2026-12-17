@@ -3,6 +3,7 @@ using Asp.Versioning;
 using Microsoft.AspNetCore.Mvc;
 
 using SolvoSky.Easm.Api.Security;
+using SolvoSky.Easm.Application.Activity;
 using SolvoSky.Easm.Application.Catalog;
 using SolvoSky.Easm.Application.Common.Paging;
 using SolvoSky.Easm.Application.Workspace;
@@ -17,6 +18,18 @@ namespace SolvoSky.Easm.Api.Controllers;
 [Route("api/v{version:apiVersion}")]
 public sealed class WorkspaceController : ApiControllerBase
 {
+    [HttpPost("activity/page-views")]
+    [EndpointSummary("Records a workspace page the signed-in user opened (Users → Activity; repeats within a minute are ignored)")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<IActionResult> PageView(
+        [FromBody] PageViewRequest request,
+        [FromServices] RecordPageViewHandler handler,
+        CancellationToken cancellationToken)
+    {
+        await handler.HandleAsync(request, cancellationToken);
+        return NoContent();
+    }
+
     [HttpGet("me")]
     [EndpointSummary("Signed-in user, organisation, enabled modules and effective permissions")]
     [ProducesResponseType<MeResponse>(StatusCodes.Status200OK)]

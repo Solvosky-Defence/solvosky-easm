@@ -88,6 +88,62 @@ public sealed class TeamApiTests(PostgresApiFactory factory) : IClassFixture<Pos
     }
 
     [Fact]
+    public async Task ActivityLog_ShowsPageViewsSignInsAndChanges_WithFiltersExportAndIp()
+    {
+        await using var app = NoMfa(factory);
+        using var superAdmin = Client(app, await SuperAdminTokenAsync(factory, app));
+        var tenant = await CreateOrganizationAsync(app, superAdmin, Modules);
+        using var orgAdmin = Client(app, tenant.AdminToken);
+        using var analyst = Client(app, await AnalystTokenAsync(app, superAdmin, tenant.Id));
+
+        // Pages: recorded once per minute per page; only workspace paths are accepted.
+        (await analyst.PostAsJsonAsync("/api/v1/activity/page-views", new { path = "/app/findings", title = "Findings" })).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        (await analyst.PostAsJsonAsync("/api/v1/activity/page-views", new { path = "/app/findings", title = "Findings" })).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        (await analyst.PostAsJsonAsync("/api/v1/activity/page-views", new { path = "https://evil.example/app", title = "x" })).StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await analyst.PostAsJsonAsync("/api/v1/activity/page-views", new { path = "/app/findings?x=1", title = "Findings" })).StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+
+        var options = await JsonAsync(await orgAdmin.GetAsync("/api/v1/team/activity/options"));
+        var analystId = options.GetProperty("actors").EnumerateArray().Single(a => a.GetProperty("role").GetString() == "Analyst").GetProperty("id").GetGuid();
+        options.GetProperty("categories").EnumerateArray().Select(c => c.GetString()).ShouldContain("page");
+
+        var pages = (await JsonAsync(await orgAdmin.GetAsync($"/api/v1/team/activity?category=page&actor={analystId}"))).GetProperty("items").EnumerateArray().ToArray();
+        var page = pages.ShouldHaveSingleItem();
+        page.GetProperty("summary").GetString().ShouldBe("Findings · /app/findings");
+        page.GetProperty("actorName").GetString().ShouldBe("Analyst");
+        page.GetProperty("actorRole").GetString().ShouldBe("Analyst");
+
+        // Audit Log → User Activity holds only Analysts; Admin Activity everyone else.
+        var userActivity = (await JsonAsync(await orgAdmin.GetAsync("/api/v1/team/activity?scope=users"))).GetProperty("items").EnumerateArray().ToArray();
+        userActivity.ShouldNotBeEmpty();
+        userActivity.ShouldAllBe(a => a.GetProperty("actorRole").GetString() == "Analyst");
+        var adminActivity = (await JsonAsync(await orgAdmin.GetAsync("/api/v1/team/activity?scope=admins"))).GetProperty("items").EnumerateArray().ToArray();
+        adminActivity.ShouldNotBeEmpty();
+        adminActivity.ShouldAllBe(a => a.GetProperty("actorRole").GetString() != "Analyst");
+        (await orgAdmin.GetAsync("/api/v1/team/activity?scope=everyone")).StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+
+        var signIns = (await JsonAsync(await orgAdmin.GetAsync("/api/v1/team/activity?category=auth"))).GetProperty("items").EnumerateArray().ToArray();
+        signIns.ShouldNotBeEmpty();
+        signIns.ShouldAllBe(s => s.GetProperty("action").GetString() == "auth.signed-in");
+
+        var today = TestAccounts.Today.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+        (await JsonAsync(await orgAdmin.GetAsync($"/api/v1/team/activity?from={today}&to={today}&search=Findings"))).GetProperty("totalCount").GetInt64().ShouldBe(1);
+        (await orgAdmin.GetAsync("/api/v1/team/activity?category=billing")).StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await orgAdmin.GetAsync($"/api/v1/team/activity?from={today}&to=2020-01-01")).StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+
+        using var csv = await orgAdmin.GetAsync("/api/v1/team/activity/export?format=Csv&category=page");
+        csv.StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await csv.Content.ReadAsStringAsync()).ShouldContain("/app/findings");
+
+        // The download itself is now in the log.
+        var exports = (await JsonAsync(await orgAdmin.GetAsync("/api/v1/team/activity?category=report"))).GetProperty("items").EnumerateArray().ToArray();
+        exports.ShouldContain(e => e.GetProperty("summary").GetString()!.Contains("/team/activity/export", StringComparison.Ordinal));
+
+        // Analysts see neither the log nor its filter values.
+        (await analyst.GetAsync("/api/v1/team/activity/options")).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        (await analyst.GetAsync("/api/v1/team/activity/export")).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+    }
+
+    [Fact]
     public async Task Analysts_CannotSeeOrChangeUsers()
     {
         await using var app = NoMfa(factory);

@@ -11,6 +11,7 @@ using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Options;
 using Microsoft.OpenApi;
 
+using SolvoSky.Easm.Api.Activity;
 using SolvoSky.Easm.Api.Common;
 using SolvoSky.Easm.Api.Configuration;
 using SolvoSky.Easm.Api.ErrorHandling;
@@ -111,6 +112,7 @@ internal static class ServiceCollectionExtensions
             .AddControllers(options =>
             {
                 options.Filters.Add<ValidationFilter>();
+                options.Filters.Add<ExportAuditFilter>();
                 options.ReturnHttpNotAcceptable = true;
             })
             .AddJsonOptions(options => ConfigureJson(options.JsonSerializerOptions))

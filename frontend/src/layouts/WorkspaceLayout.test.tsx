@@ -6,6 +6,7 @@ import { AuthContext } from '../features/auth/auth-context'
 import type { ModuleDefinition } from '../features/catalog/api'
 import type { Me } from '../features/workspace/api'
 import { isAssetScopePath } from './asset-scope-nav'
+import { isAuditLogPath } from './audit-log-nav'
 import { WorkspaceLayout } from './WorkspaceLayout'
 
 const state: { me?: Me; modules?: ModuleDefinition[] } = {}
@@ -84,7 +85,6 @@ describe('WorkspaceLayout', () => {
     expect(screen.getByRole('link', { name: /spidermap/i }).getAttribute('href')).toBe(
       '/app/ops/spider-map',
     )
-    expect(screen.getByRole('link', { name: /audit log/i })).toBeTruthy()
     expect(screen.getByRole('link', { name: /settings/i })).toBeTruthy()
     expect(screen.queryByRole('link', { name: /^users/i })).toBeNull()
     expect(screen.queryByRole('link', { name: /power of attorney/i })).toBeNull()
@@ -107,6 +107,33 @@ describe('WorkspaceLayout', () => {
       .map((l) => l.textContent ?? '')
       .filter((t) => /^(Users|Findings|Power of Attorney)/.test(t))
     expect(operations).toEqual(['Users', 'Findings', 'Power of Attorney'])
+  })
+
+  it('shows Audit Log with Admin and User Activity right after Users, for Org Admins only', () => {
+    state.me = me(['findings.view', 'users.analyst.create', 'users.manage'])
+    state.modules = []
+    renderLayout()
+
+    const group = screen.getByRole('button', { name: /audit log/i })
+    const users = screen.getByRole('link', { name: /^users/i })
+    expect(users.compareDocumentPosition(group) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(
+      group.compareDocumentPosition(screen.getByRole('link', { name: /^findings/i })) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+
+    fireEvent.click(group)
+    expect(screen.getByRole('link', { name: /admin activity/i }).getAttribute('href')).toBe(
+      '/app/ops/audit-log/admin',
+    )
+    expect(screen.getByRole('link', { name: /user activity/i }).getAttribute('href')).toBe(
+      '/app/ops/audit-log/users',
+    )
+
+    cleanup()
+    state.me = me(['findings.view', 'watchlist.view', 'audit.view'])
+    renderLayout()
+    expect(screen.queryByRole('button', { name: /audit log/i })).toBeNull()
   })
 
   it('hides Findings without the findings permission', () => {
@@ -133,5 +160,7 @@ describe('WorkspaceLayout', () => {
     expect(isAssetScopePath('/app/ops/spider-map')).toBe(true)
     expect(isAssetScopePath('/app/ops/watch-listing')).toBe(false)
     expect(isAssetScopePath('/app/ops/users')).toBe(false)
+    expect(isAuditLogPath('/app/ops/audit-log/users')).toBe(true)
+    expect(isAuditLogPath('/app/ops/audit-logs')).toBe(false)
   })
 })

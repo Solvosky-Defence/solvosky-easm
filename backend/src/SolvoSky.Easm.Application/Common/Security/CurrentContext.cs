@@ -17,3 +17,12 @@ public interface ICurrentOrganization
 {
     Guid? OrganizationId { get; }
 }
+
+/// <summary>
+/// Network address of the client that sent the current request (after trusted-proxy processing), for the audit
+/// log. Null outside a request (Worker jobs).
+/// </summary>
+public interface IClientAddress
+{
+    string? IpAddress { get; }
+}

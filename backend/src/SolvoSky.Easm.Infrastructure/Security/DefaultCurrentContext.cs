@@ -17,3 +17,9 @@ internal sealed class NoCurrentOrganization : ICurrentOrganization
 {
     public Guid? OrganizationId => null;
 }
+
+/// <summary>No request, no client address (Worker jobs). The API replaces this with the request's address.</summary>
+internal sealed class NoClientAddress : IClientAddress
+{
+    public string? IpAddress => null;
+}
