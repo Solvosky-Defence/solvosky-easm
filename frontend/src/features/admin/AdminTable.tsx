@@ -2,6 +2,8 @@ import { ChevronLeft, ChevronRight, Eye, Filter, Search } from 'lucide-react'
 import { Fragment, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import { createPortal } from 'react-dom'
+import { SelectAllCell, SelectRowCell } from '../../components/data-table/selection/SelectCells'
+import type { RowSelection } from '../../components/data-table/selection/use-row-selection'
 import { EmptyState, ErrorState } from '../../components/feedback/States'
 import { SkeletonRows, SkeletonStatusRow } from '../../components/ui/Skeleton'
 import { IconPopover } from '../../components/ui/Popover'
@@ -64,6 +66,8 @@ export function AdminTable<T>({
   tabs,
   toolbarInPanel = false,
   toolbarTarget,
+  selection,
+  bulkActions,
 }: {
   rows: T[] | undefined
   columns: AdminColumn<T>[]
@@ -96,6 +100,10 @@ export function AdminTable<T>({
    * exists (first render) the controls are not shown anywhere.
    */
   toolbarTarget?: HTMLElement | null
+  /** Tick boxes before every row (by `rowKey`) for bulk actions. */
+  selection?: RowSelection
+  /** Shown before the search box while rows are ticked (e.g. "Bulk actions (3)"). */
+  bulkActions?: ReactNode
 }) {
   const server = table !== undefined
   const [localQuery, setLocalQuery] = useState('')
@@ -128,6 +136,7 @@ export function AdminTable<T>({
   const start = (current - 1) * size
   const pageRows = server ? filtered : filtered.slice(start, start + size)
   const visible = columns.filter((c) => !hidden.has(c.key))
+  const span = visible.length + (serial ? 1 : 0) + (selection ? 1 : 0)
   const activeFilters = Object.values(active).filter(Boolean).length
 
   function setQuery(value: string) {
@@ -166,6 +175,7 @@ export function AdminTable<T>({
 
   const toolbarControls = (
     <>
+      {bulkActions}
       <label
         className={cn(
           'relative w-full max-w-[290px]',
@@ -303,6 +313,9 @@ export function AdminTable<T>({
               <table className="data-table w-full text-[13px]" style={{ minWidth }}>
                 <thead className="border-b border-border bg-surface-2 text-[11px] uppercase tracking-wider text-muted-foreground">
                   <tr>
+                    {selection && (
+                      <SelectAllCell ids={pageRows.map(rowKey)} selection={selection} />
+                    )}
                     {serial && (
                       <th scope="col" className="w-16 px-4 py-3 text-left font-semibold">
                         Sr no
@@ -322,18 +335,27 @@ export function AdminTable<T>({
                 <tbody>
                   {firstLoad && (
                     <>
-                      <SkeletonStatusRow columns={visible.length + (serial ? 1 : 0)} />
-                      <SkeletonRows
-                        columns={visible.length + (serial ? 1 : 0)}
-                        rows={Math.min(size, 8)}
-                      />
+                      <SkeletonStatusRow columns={span} />
+                      <SkeletonRows columns={span} rows={Math.min(size, 8)} />
                     </>
                   )}
                   {pageRows.map((row, i) => {
                     const details = expandedRow?.(row) ?? null
                     return (
                       <Fragment key={rowKey(row)}>
-                        <tr className="border-b border-border/60 last:border-b-0 hover:bg-primary/[0.035]">
+                        <tr
+                          className={cn(
+                            'border-b border-border/60 last:border-b-0 hover:bg-primary/[0.035]',
+                            selection?.has(rowKey(row)) && 'bg-primary/[0.06]',
+                          )}
+                        >
+                          {selection && (
+                            <SelectRowCell
+                              id={rowKey(row)}
+                              label={`row ${start + i + 1}`}
+                              selection={selection}
+                            />
+                          )}
                           {serial && (
                             <td className="px-4 py-3.5 tabular-nums text-muted-foreground">
                               {start + i + 1}
@@ -347,7 +369,7 @@ export function AdminTable<T>({
                         </tr>
                         {details !== null && (
                           <tr className="border-b border-border/60 bg-surface-2/40">
-                            <td colSpan={visible.length + (serial ? 1 : 0)} className="px-4 py-4">
+                            <td colSpan={span} className="px-4 py-4">
                               {details}
                             </td>
                           </tr>

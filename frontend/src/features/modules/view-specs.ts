@@ -457,8 +457,8 @@ export const moduleViews: Record<string, ModuleViewSpec> = {
         alertId,
         // Second lines: the site and software version; used in attacks, exploit public and how sure the match is.
         { ...col('ip', 'Asset', 'mono'), subKey: 'where' },
-        { ...col('vendor', 'Vendor', 'text'), sortable: false },
         { ...col('cve', 'CVE ID', 'monoStrong'), subKey: 'flags' },
+        { ...col('vendor', 'Vendor', 'text'), sortable: false },
         // No Description, EPSS or CVSS column: the expanded row shows them with more detail.
         severity(),
         status,

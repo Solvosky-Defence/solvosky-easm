@@ -47,6 +47,9 @@ public sealed class FindingQueueQuery : PagedQuery
 
     /// <summary>Export only: CSV or PDF.</summary>
     public ReportFormat Format { get; init; } = ReportFormat.Csv;
+
+    /// <summary>Only these findings (rows ticked on the Findings page, at most <see cref="FindingSelection.MaxIds"/>).</summary>
+    public Guid[]? Ids { get; init; }
 }
 
 public sealed partial class FindingQueueQueryValidator : PagedQueryValidator<FindingQueueQuery>
@@ -67,6 +70,7 @@ public sealed partial class FindingQueueQueryValidator : PagedQueryValidator<Fin
         RuleFor(x => x.Sort)
             .Must(s => s is null || FindingQueueSort.All.Contains(s, StringComparer.Ordinal))
             .WithMessage("Sort must be risk, newest, severity, module or lastSeen.");
+        RuleFor(x => x.Ids).SelectedFindings().When(x => x.Ids is not null);
     }
 
     [GeneratedRegex("^[a-z0-9-]{1,50}$", RegexOptions.CultureInvariant)]
@@ -88,7 +92,8 @@ public sealed record FindingQueueFilter(
     DateTimeOffset? SeenSince,
     string? Search,
     IReadOnlyCollection<string> SearchChecks,
-    string Sort)
+    string Sort,
+    IReadOnlyCollection<Guid>? Ids = null)
 {
     /// <summary>"module/sub-module", the form of <see cref="AllowedChecks"/> and <see cref="SearchChecks"/>.</summary>
     public static string Check(string moduleCode, string subModuleCode) => $"{moduleCode}/{subModuleCode}";

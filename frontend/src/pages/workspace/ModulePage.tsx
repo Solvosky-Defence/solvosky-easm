@@ -4,6 +4,7 @@ import { Navigate, useParams } from 'react-router'
 import { BarChart, DonutChart, LineChart } from '../../components/charts/Charts'
 import type { ChartDatum } from '../../components/charts/Charts'
 import { EmptyState, ErrorState } from '../../components/feedback/States'
+import { useRowSelection } from '../../components/data-table/selection/use-row-selection'
 import { ChartSkeleton, ModulePageSkeleton } from '../../components/ui/Skeleton'
 import { Badge } from '../../components/ui/Badge'
 import { Button } from '../../components/ui/Button'
@@ -12,7 +13,9 @@ import { StatCard } from '../../components/ui/StatCard'
 import { moduleAccent, moduleIcon } from '../../config/module-icons'
 import { findModulePage, useModuleRegistry } from '../../features/catalog/api'
 import type { ColumnDefinition } from '../../features/catalog/api'
+import { moduleExportUrl } from '../../features/modules/bulk-api'
 import { EvidenceDetails } from '../../features/modules/EvidenceDetails'
+import { FindingBulkActions } from '../../features/modules/FindingBulkActions'
 import { FindingDrawer } from '../../features/modules/FindingDrawer'
 import { FindingEvidence, FindingHistorySection } from '../../features/modules/FindingEvidence'
 import { IpTrackingDetails } from '../../features/modules/IpTrackingDetails'
@@ -215,6 +218,18 @@ function ModuleView({
   const canComment = permissions.includes('findings.comment')
   const canExport = permissions.includes('reports.generate')
   const readOnly = !canTriage
+  // Ticked rows for bulk actions; cleared when the sub-module, search or filters change.
+  const selectable = live && (canTriage || canExport)
+  const selection = useRowSelection(
+    JSON.stringify([
+      moduleCode,
+      subCode,
+      params.search,
+      params.status,
+      params.severity,
+      params.filter,
+    ]),
+  )
 
   const setStatus = useCallback(
     (id: string, status: FindingStatus) => {
@@ -371,6 +386,17 @@ function ModuleView({
             onReveal={(row, field) => setDialog({ type: 'reveal', row, field })}
             onViewText={(heading, text) => setDialog({ type: 'text', title: heading, text })}
             loading={live && (findings.isPending || findings.isFetching)}
+            selection={selectable ? selection : undefined}
+            bulkActions={
+              selectable && subCode ? (
+                <FindingBulkActions
+                  selection={selection}
+                  canChangeStatus={canTriage}
+                  exportUrl={canExport ? moduleExportUrl(moduleCode, subCode) : null}
+                  onError={setActionError}
+                />
+              ) : undefined
+            }
             renderExpanded={
               openPorts
                 ? (row) =>

@@ -63,4 +63,19 @@ public abstract class ModuleFindingsControllerBase : ApiControllerBase
         Response.Headers.CacheControl = "no-store";
         return File(file.Content, file.ContentType, file.FileName);
     }
+
+    [HttpPost("export")]
+    [RequirePermission(Permissions.ReportsGenerate)]
+    [ExportRateLimit]
+    [EndpointSummary("CSV export of the rows ticked in the table (1 to 500, formula-injection safe)")]
+    [Produces("text/csv")]
+    public async Task<IActionResult> ExportSelected(
+        [FromBody] SelectedFindingsRequest request,
+        [FromServices] ExportFindingsHandler handler,
+        CancellationToken cancellationToken)
+    {
+        var file = await handler.HandleAsync(ModuleCode, SubModuleCode, new FindingListQuery { Ids = request.Ids }, cancellationToken);
+        Response.Headers.CacheControl = "no-store";
+        return File(file.Content, file.ContentType, file.FileName);
+    }
 }

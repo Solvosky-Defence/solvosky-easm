@@ -379,6 +379,12 @@ internal sealed class FindingQueries(EasmDbContext db) : IFindingQueries
             && (!oneRowPerHost || s.Finding.Key == string.Empty)
             && (!namesOnly || s.Asset.Kind != AssetKind.IpAddress));
 
+        if (query.Ids is { Length: > 0 } selected)
+        {
+            var ids = selected.ToList();
+            source = source.Where(s => ids.Contains(s.Finding.Id));
+        }
+
         if (query.Status is { } status)
         {
             source = source.Where(s => s.Finding.Status == status);
@@ -562,6 +568,13 @@ internal sealed class FindingStore(EasmDbContext db) : IFindingStore
 {
     public Task<Finding?> FindAsync(Guid findingId, CancellationToken cancellationToken) =>
         db.Findings.SingleOrDefaultAsync(f => f.Id == findingId, cancellationToken);
+
+    public async Task<IReadOnlyList<Finding>> FindManyAsync(IReadOnlyCollection<Guid> findingIds, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(findingIds);
+        var ids = findingIds.ToList();
+        return await db.Findings.Where(f => ids.Contains(f.Id)).ToListAsync(cancellationToken).ConfigureAwait(false);
+    }
 
     public void Add(FindingEvent findingEvent) => db.FindingEvents.Add(findingEvent);
 
