@@ -1,13 +1,18 @@
-import { MoreVertical } from 'lucide-react'
-import { IconPopover } from '../../components/ui/Popover'
+import { RowMenu } from '../../components/ui/RowMenu'
+import type { RowMenuItem } from '../../components/ui/RowMenu'
 import type { TeamMember } from '../workspace/team-api'
 
-const ITEM =
-  'block w-full rounded-md px-3 py-1.5 text-left text-[13px] hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
+/** Why "Resend invitation" is greyed out for a member who cannot get a new invitation. */
+function resendHint(member: TeamMember): string | undefined {
+  if (member.status === 'Disabled') return 'Reactivate them first'
+  if (member.status === 'Active') return 'Already signed in and set up'
+  return undefined
+}
 
 /**
- * Row menu (⋮) of a member the Org Admin may manage: rename, suspend or reactivate, resend the invitation.
- * Their own account and other Org Admins have no menu (managed by SolvoSky support).
+ * Row menu (⋮) of an Analyst the Org Admin manages: Rename, Resend invitation (only while the invitation is open)
+ * and Suspend (or Reactivate). Their own account and other Org Admins have no menu (managed by SolvoSky support);
+ * the server checks the same rules on every action.
  */
 export function MemberActions({
   member,
@@ -30,39 +35,18 @@ export function MemberActions({
     )
   }
 
-  const pending = member.status === 'PendingInvitation' || member.status === 'SetupPending'
+  const hint = resendHint(member)
+  const items: RowMenuItem[] = [
+    { key: 'rename', label: 'Rename', onSelect: onRename },
+    { key: 'resend', label: 'Resend invitation', onSelect: onResend, disabled: !!hint, hint },
+    member.status === 'Disabled'
+      ? { key: 'reactivate', label: 'Reactivate', onSelect: onReactivate }
+      : { key: 'suspend', label: 'Suspend', onSelect: onSuspend, danger: true },
+  ]
+
   return (
     <div className="flex justify-end">
-      <IconPopover
-        label={`Actions for ${member.name}`}
-        size="sm"
-        icon={<MoreVertical className="size-4" aria-hidden="true" />}
-      >
-        <div className="min-w-44 p-1" role="menu">
-          <button type="button" role="menuitem" className={ITEM} onClick={onRename}>
-            Rename
-          </button>
-          {pending && (
-            <button type="button" role="menuitem" className={ITEM} onClick={onResend}>
-              Resend invitation
-            </button>
-          )}
-          {member.status === 'Disabled' ? (
-            <button type="button" role="menuitem" className={ITEM} onClick={onReactivate}>
-              Reactivate
-            </button>
-          ) : (
-            <button
-              type="button"
-              role="menuitem"
-              className={`${ITEM} text-critical`}
-              onClick={onSuspend}
-            >
-              Suspend
-            </button>
-          )}
-        </div>
-      </IconPopover>
+      <RowMenu label={`Actions for ${member.name}`} items={items} />
     </div>
   )
 }
