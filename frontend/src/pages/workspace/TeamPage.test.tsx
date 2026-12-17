@@ -119,7 +119,9 @@ describe('TeamPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Actions for Ana Analyst' }))
     fireEvent.click(screen.getByRole('menuitem', { name: 'Resend invitation' }))
     expect(state.resend).toHaveBeenCalledWith('analyst', expect.anything())
+    expect(screen.queryByRole('menu')).toBeNull()
 
+    fireEvent.click(screen.getByRole('button', { name: 'Actions for Ana Analyst' }))
     fireEvent.click(screen.getByRole('menuitem', { name: 'Suspend' }))
     expect(state.suspend).not.toHaveBeenCalled()
     expect(screen.getByText('Suspend Analyst?')).toBeTruthy()
