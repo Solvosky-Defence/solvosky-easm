@@ -130,7 +130,7 @@ namespace SolvoSky.Easm.Infrastructure.Persistence.Migrations
                     b.ToTable("entries", "audit");
                 });
 
-            modelBuilder.Entity("SolvoSky.Easm.Domain.Audit.PageView", b =>
+            modelBuilder.Entity("SolvoSky.Easm.Domain.Audit.UiEvent", b =>
                 {
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid")
@@ -148,6 +148,21 @@ namespace SolvoSky.Easm.Infrastructure.Persistence.Migrations
                         .HasMaxLength(45)
                         .HasColumnType("character varying(45)")
                         .HasColumnName("ip_address");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("kind");
+
+                    b.Property<string>("Label")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("label");
+
+                    b.Property<DateTimeOffset>("OccurredAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("occurred_at");
 
                     b.Property<Guid>("OrganizationId")
                         .HasColumnType("uuid")
@@ -183,20 +198,16 @@ namespace SolvoSky.Easm.Infrastructure.Persistence.Migrations
                         .HasColumnType("xid")
                         .HasColumnName("xmin");
 
-                    b.Property<DateTimeOffset>("ViewedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("viewed_at");
-
                     b.HasKey("Id")
-                        .HasName("pk_page_views");
+                        .HasName("pk_ui_events");
 
-                    b.HasIndex("ViewedAt")
-                        .HasDatabaseName("ix_page_views_viewed");
+                    b.HasIndex("OccurredAt")
+                        .HasDatabaseName("ix_ui_events_occurred");
 
-                    b.HasIndex("OrganizationId", "ViewedAt")
-                        .HasDatabaseName("ix_page_views_organization_viewed");
+                    b.HasIndex("OrganizationId", "OccurredAt")
+                        .HasDatabaseName("ix_ui_events_organization_occurred");
 
-                    b.ToTable("page_views", "audit");
+                    b.ToTable("ui_events", "audit");
                 });
 
             modelBuilder.Entity("SolvoSky.Easm.Domain.Catalog.ColumnDefinition", b =>

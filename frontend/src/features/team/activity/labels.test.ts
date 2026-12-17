@@ -7,6 +7,7 @@ describe('activity log words', () => {
   it('names known actions and turns unknown codes into plain words', () => {
     expect(actionLabel('auth.signed-in')).toBe('Signed in')
     expect(actionLabel('page.viewed')).toBe('Page viewed')
+    expect(actionLabel('ui.clicked')).toBe('Clicked')
     expect(actionLabel('finding.status-changed')).toBe('Finding status changed')
     expect(actionLabel('user.something-new')).toBe('Something new')
     expect(labelOf(CATEGORY_LABELS, 'report')).toBe('Exports')

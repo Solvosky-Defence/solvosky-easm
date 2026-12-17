@@ -106,18 +106,20 @@ internal sealed class AuditEntryConfiguration : IEntityTypeConfiguration<AuditEn
     }
 }
 
-internal sealed class PageViewConfiguration : IEntityTypeConfiguration<PageView>
+internal sealed class UiEventConfiguration : IEntityTypeConfiguration<UiEvent>
 {
-    public void Configure(EntityTypeBuilder<PageView> builder)
+    public void Configure(EntityTypeBuilder<UiEvent> builder)
     {
-        builder.ToTable("page_views", Schemas.Audit);
+        builder.ToTable("ui_events", Schemas.Audit);
 
-        builder.Property(p => p.Path).HasMaxLength(PageView.PathMaxLength).IsRequired();
-        builder.Property(p => p.Title).HasMaxLength(PageView.TitleMaxLength).IsRequired();
-        builder.Property(p => p.IpAddress).HasMaxLength(AuditEntry.IpAddressMaxLength);
+        builder.Property(e => e.Kind).HasConversion<string>().HasMaxLength(20).IsRequired();
+        builder.Property(e => e.Path).HasMaxLength(UiEvent.PathMaxLength).IsRequired();
+        builder.Property(e => e.Title).HasMaxLength(UiEvent.TitleMaxLength).IsRequired();
+        builder.Property(e => e.Label).HasMaxLength(UiEvent.LabelMaxLength);
+        builder.Property(e => e.IpAddress).HasMaxLength(AuditEntry.IpAddressMaxLength);
 
         // No foreign keys, like the audit log; rows go with the retention job and the organisation's data purge.
-        builder.HasIndex(p => new { p.OrganizationId, p.ViewedAt }).HasDatabaseName("ix_page_views_organization_viewed");
-        builder.HasIndex(p => p.ViewedAt).HasDatabaseName("ix_page_views_viewed");
+        builder.HasIndex(e => new { e.OrganizationId, e.OccurredAt }).HasDatabaseName("ix_ui_events_organization_occurred");
+        builder.HasIndex(e => e.OccurredAt).HasDatabaseName("ix_ui_events_occurred");
     }
 }

@@ -3,6 +3,7 @@
 const ACTION_LABELS: Record<string, string> = {
   'auth.signed-in': 'Signed in',
   'page.viewed': 'Page viewed',
+  'ui.clicked': 'Clicked',
   'report.exported': 'Exported',
   'user.invited': 'User invited',
   'user.updated': 'User updated',
@@ -44,6 +45,7 @@ export const CATEGORY_LABELS: Record<string, string> = {
   takedown: 'Takedowns',
   report: 'Exports',
   page: 'Page views',
+  ui: 'Clicks',
 }
 
 export const RESOURCE_LABELS: Record<string, string> = {
@@ -67,4 +69,5 @@ export const CATEGORY_TONE: Record<string, string> = {
   takedown: 'border-critical/40 bg-critical/10 text-critical',
   report: 'border-primary/40 bg-primary/10 text-primary',
   page: 'border-border bg-surface-2 text-muted-foreground',
+  ui: 'border-amber/40 bg-amber/10 text-amber',
 }

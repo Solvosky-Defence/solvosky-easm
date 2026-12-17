@@ -9,8 +9,8 @@ using SolvoSky.Easm.Infrastructure.Persistence;
 namespace SolvoSky.Easm.Infrastructure.Activity;
 
 /// <summary>
-/// Downloads (audit log) and page views (audit.page_views). Written only for a signed-in user inside an
-/// organisation; the audit row gets the client address from the auditing interceptor on save.
+/// Downloads (audit log) and screen activity – pages opened and clicks (audit.ui_events). Written only for a
+/// signed-in user inside an organisation; the audit row gets the client address from the auditing interceptor.
 /// </summary>
 internal sealed class ActivityLog(
     EasmDbContext db,
@@ -39,16 +39,36 @@ internal sealed class ActivityLog(
         }
 
         var now = clock.UtcNow;
-        var since = (now - PageViews.RepeatWindow).ToUniversalTime();
-        var repeated = await db.PageViews.AsNoTracking()
-            .AnyAsync(p => p.UserId == userId && p.Path == path && p.ViewedAt >= since, cancellationToken)
+        var since = (now - UiActivity.RepeatWindow).ToUniversalTime();
+        var repeated = await db.UiEvents.AsNoTracking()
+            .AnyAsync(e => e.UserId == userId && e.Kind == UiEventKind.PageView && e.Path == path && e.OccurredAt >= since, cancellationToken)
             .ConfigureAwait(false);
         if (repeated)
         {
             return;
         }
 
-        db.PageViews.Add(PageView.Record(organizationId, userId, path, title, clientAddress.IpAddress, now));
+        db.UiEvents.Add(UiEvent.PageView(organizationId, userId, path, title, clientAddress.IpAddress, now));
+        await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task RecordClicksAsync(IReadOnlyList<ClickEvent> clicks, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(clicks);
+        if (clicks.Count == 0 || currentUser.UserId is not { } userId || currentOrganization.OrganizationId is not { } organizationId)
+        {
+            return;
+        }
+
+        // The server's clock for every click; a batch keeps its order with one microsecond between clicks.
+        var now = clock.UtcNow;
+        var start = now - TimeSpan.FromTicks(10 * clicks.Count);
+        for (var i = 0; i < clicks.Count; i++)
+        {
+            var click = clicks[i];
+            db.UiEvents.Add(UiEvent.Click(organizationId, userId, click.Path, click.Title, click.Label, clientAddress.IpAddress, start + TimeSpan.FromTicks(10 * (i + 1))));
+        }
+
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
     }
 }

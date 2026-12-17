@@ -83,7 +83,24 @@ export const useActivityOptions = () =>
     staleTime: 60_000,
   })
 
-/** Records the workspace page the user opened (Users → Activity). Failures are ignored on purpose. */
+/** One click: the page and the visible label of the control (never what was typed). */
+export interface ClickRecord {
+  path: string
+  title: string
+  label: string
+}
+
+/** Sends a batch of clicks (Audit Log). Failures are ignored on purpose: tracking never disturbs the page. */
+export async function recordClicks(clicks: ClickRecord[]): Promise<void> {
+  if (clicks.length === 0) return
+  try {
+    await apiClient.post('/activity/clicks', { clicks })
+  } catch {
+    // Offline, signed out or outside a workspace: these clicks are simply not recorded.
+  }
+}
+
+/** Records the workspace page the user opened (Audit Log). Failures are ignored on purpose. */
 export async function recordPageView(path: string, title: string): Promise<void> {
   try {
     await apiClient.post('/activity/page-views', { path, title })
