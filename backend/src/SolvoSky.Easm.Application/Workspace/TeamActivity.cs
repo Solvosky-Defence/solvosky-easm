@@ -44,7 +44,7 @@ public static class TeamActivityVocabulary
     public const int MaxRangeDays = 366;
 
     /// <summary>Action categories (the part before the dot) shown in the log.</summary>
-    public static readonly string[] Categories = ["auth", "user", "finding", "identifier", "takedown", "report", "page"];
+    public static readonly string[] Categories = ["auth", "user", "finding", "identifier", "takedown", "report", "page", "ui"];
 
     /// <summary>Resource (target) types shown in the log.</summary>
     public static readonly string[] Resources = ["user", "finding", "identifier", "takedown", "report", "page"];

@@ -102,6 +102,11 @@ public sealed class TeamApiTests(PostgresApiFactory factory) : IClassFixture<Pos
         (await analyst.PostAsJsonAsync("/api/v1/activity/page-views", new { path = "https://evil.example/app", title = "x" })).StatusCode.ShouldBe(HttpStatusCode.BadRequest);
         (await analyst.PostAsJsonAsync("/api/v1/activity/page-views", new { path = "/app/findings?x=1", title = "Findings" })).StatusCode.ShouldBe(HttpStatusCode.BadRequest);
 
+        // Clicks: the control's visible label on a workspace page, in small batches.
+        (await analyst.PostAsJsonAsync("/api/v1/activity/clicks", new { clicks = new[] { new { path = "/app/findings", title = "Findings", label = "Export CSV" } } }))
+            .StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        (await analyst.PostAsJsonAsync("/api/v1/activity/clicks", new { clicks = Array.Empty<object>() })).StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+
         var options = await JsonAsync(await orgAdmin.GetAsync("/api/v1/team/activity/options"));
         var analystId = options.GetProperty("actors").EnumerateArray().Single(a => a.GetProperty("role").GetString() == "Analyst").GetProperty("id").GetGuid();
         options.GetProperty("categories").EnumerateArray().Select(c => c.GetString()).ShouldContain("page");
@@ -121,12 +126,17 @@ public sealed class TeamApiTests(PostgresApiFactory factory) : IClassFixture<Pos
         adminActivity.ShouldAllBe(a => a.GetProperty("actorRole").GetString() != "Analyst");
         (await orgAdmin.GetAsync("/api/v1/team/activity?scope=everyone")).StatusCode.ShouldBe(HttpStatusCode.BadRequest);
 
+        var clicks = (await JsonAsync(await orgAdmin.GetAsync("/api/v1/team/activity?category=ui&scope=users"))).GetProperty("items").EnumerateArray().ToArray();
+        var clickRow = clicks.ShouldHaveSingleItem();
+        clickRow.GetProperty("action").GetString().ShouldBe("ui.clicked");
+        clickRow.GetProperty("summary").GetString().ShouldBe("Clicked “Export CSV” on Findings · /app/findings");
+
         var signIns = (await JsonAsync(await orgAdmin.GetAsync("/api/v1/team/activity?category=auth"))).GetProperty("items").EnumerateArray().ToArray();
         signIns.ShouldNotBeEmpty();
         signIns.ShouldAllBe(s => s.GetProperty("action").GetString() == "auth.signed-in");
 
         var today = TestAccounts.Today.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
-        (await JsonAsync(await orgAdmin.GetAsync($"/api/v1/team/activity?from={today}&to={today}&search=Findings"))).GetProperty("totalCount").GetInt64().ShouldBe(1);
+        (await JsonAsync(await orgAdmin.GetAsync($"/api/v1/team/activity?from={today}&to={today}&search=Findings"))).GetProperty("totalCount").GetInt64().ShouldBe(2); // the page and the click
         (await orgAdmin.GetAsync("/api/v1/team/activity?category=billing")).StatusCode.ShouldBe(HttpStatusCode.BadRequest);
         (await orgAdmin.GetAsync($"/api/v1/team/activity?from={today}&to=2020-01-01")).StatusCode.ShouldBe(HttpStatusCode.BadRequest);
 

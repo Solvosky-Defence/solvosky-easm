@@ -30,6 +30,18 @@ public sealed class WorkspaceController : ApiControllerBase
         return NoContent();
     }
 
+    [HttpPost("activity/clicks")]
+    [EndpointSummary("Records clicks of the signed-in user in the workspace: page and the control's visible label (up to 25 per request)")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<IActionResult> Clicks(
+        [FromBody] ClickBatchRequest request,
+        [FromServices] RecordClicksHandler handler,
+        CancellationToken cancellationToken)
+    {
+        await handler.HandleAsync(request, cancellationToken);
+        return NoContent();
+    }
+
     [HttpGet("me")]
     [EndpointSummary("Signed-in user, organisation, enabled modules and effective permissions")]
     [ProducesResponseType<MeResponse>(StatusCodes.Status200OK)]

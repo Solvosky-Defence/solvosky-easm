@@ -16,6 +16,7 @@ import { moduleAccent, moduleIcon, subModuleIcon } from '../config/module-icons'
 import type { CatalogStatus, ModuleDefinition } from '../features/catalog/api'
 import { allowedItems, can, organisationStatus, PERMISSIONS } from '../features/workspace/access'
 import { useMe, useWorkspaceModules } from '../features/workspace/api'
+import { useClickTracking } from '../features/team/activity/use-click-tracking'
 import { usePageViewTracking } from '../features/team/activity/use-page-view-tracking'
 import { describeError } from '../lib/api/errors'
 import { AppHeader } from './AppHeader'
@@ -91,6 +92,7 @@ export function WorkspaceLayout() {
   const { data: me } = useMe()
   const { pathname } = useLocation()
   usePageViewTracking(Boolean(me?.organization))
+  useClickTracking(Boolean(me?.organization))
   const currentModule = activeModuleKey(pathname)
   const inAssetScope = isAssetScopePath(pathname)
   const inAuditLog = isAuditLogPath(pathname)
