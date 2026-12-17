@@ -18,19 +18,3 @@ export const ROLE_CHIPS: {
   { value: 'OrgAdmin', label: 'Org Admin' },
   { value: 'Analyst', label: 'Analyst' },
 ]
-
-/** "Invited" etc. for the Activity tab, from the audit action code. */
-const ACTION_LABELS: Record<string, string> = {
-  'user.invited': 'Invited',
-  'user.updated': 'Updated',
-  'user.suspended': 'Suspended',
-  'user.reactivated': 'Reactivated',
-  'user.invitation-resent': 'Invitation resent',
-  'user.password-reset-requested': 'Password reset requested',
-  'user.mfa-email-code-requested': 'Authenticator recovery requested',
-  'user.mfa-self-reset': 'Authenticator reset',
-}
-
-export function actionLabel(action: string): string {
-  return ACTION_LABELS[action] ?? action.replace(/^user\./, '').replace(/[._-]/g, ' ')
-}

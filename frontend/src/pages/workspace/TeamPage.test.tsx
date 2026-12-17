@@ -42,24 +42,6 @@ vi.mock('../../features/workspace/team-api', () => ({
     data: { total: 3, orgAdmins: 2, analysts: 1, pending: 1, active: 2, suspended: 0 },
     isLoading: false,
   }),
-  useTeamActivity: () => ({
-    data: {
-      items: [
-        {
-          id: 'a1',
-          occurredAt: '2026-12-16T06:00:00Z',
-          action: 'user.suspended',
-          summary: 'User suspended: ana@example.com',
-          actorName: 'Me Admin',
-        },
-      ],
-      totalCount: 1,
-    },
-    isLoading: false,
-    isFetching: false,
-    error: null,
-    refetch: vi.fn(),
-  }),
   useTeam: (params: ListParams) => {
     state.params.push(params)
     return {
@@ -177,16 +159,10 @@ describe('TeamPage', () => {
     expect(state.params.at(-1)).toMatchObject({ role: 'Analyst' })
   })
 
-  it('has Members and Activity tabs only, and shows changes to users', () => {
+  it('shows the members only – the activity log lives in Audit Log', () => {
     renderPage()
-
-    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Members', 'Activity'])
-    expect(screen.queryByRole('tab', { name: /tickets/i })).toBeNull()
-
-    fireEvent.click(screen.getByRole('tab', { name: 'Activity' }))
-    expect(screen.getByRole('tab', { name: 'Activity', selected: true })).toBeTruthy()
-    expect(screen.getByText('Suspended')).toBeTruthy()
-    expect(screen.getByText('User suspended: ana@example.com')).toBeTruthy()
-    expect(screen.queryByLabelText('Team summary')).toBeNull()
+    expect(screen.queryByRole('tablist')).toBeNull()
+    expect(screen.queryByRole('tab')).toBeNull()
+    expect(screen.getByText(/Who did what is in Audit Log/)).toBeTruthy()
   })
 })

@@ -6,6 +6,7 @@ using Microsoft.Extensions.Options;
 using SolvoSky.Easm.Application.Common.Exceptions;
 using SolvoSky.Easm.Application.Common.Time;
 using SolvoSky.Easm.Application.Identity;
+using SolvoSky.Easm.Domain.Audit;
 using SolvoSky.Easm.Domain.Identity;
 
 namespace SolvoSky.Easm.Application.Authentication;
@@ -168,6 +169,15 @@ public sealed partial class SignInService(
             client.IpAddress,
             client.UserAgent);
         store.AddSession(session);
+        store.AddAudit(AuditEntry.Record(
+            now,
+            user.Id,
+            user.OrganizationId,
+            "auth.signed-in",
+            surface == LoginSurface.CPanel ? "Signed in to the CPanel" : "Signed in to the workspace",
+            "user",
+            user.Id,
+            client.IpAddress));
 
         var refreshToken = SecureTokens.NewToken();
         store.AddRefreshToken(Domain.Identity.RefreshToken.Issue(session.Id, SecureTokens.Hash(refreshToken), session.ExpiresAt));

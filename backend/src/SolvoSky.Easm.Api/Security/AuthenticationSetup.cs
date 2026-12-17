@@ -57,6 +57,7 @@ internal static class AuthenticationSetup
         services.AddHttpContextAccessor();
         services.AddScoped<ICurrentUser, HttpCurrentUser>();
         services.AddScoped<ICurrentOrganization, HttpCurrentOrganization>();
+        services.AddScoped<IClientAddress, HttpClientAddress>();
         services.AddScoped<IAuthorizationHandler, PermissionAuthorizationHandler>();
 
         services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
@@ -168,6 +169,12 @@ internal sealed class HttpCurrentUser(IHttpContextAccessor accessor) : ICurrentU
 
     public bool IsSuperAdmin =>
         accessor.HttpContext?.User.FindFirstValue(AppClaims.Role) == nameof(UserRole.SuperAdmin);
+}
+
+/// <summary>Address of the request's client after the trusted-proxy (forwarded headers) processing.</summary>
+internal sealed class HttpClientAddress(IHttpContextAccessor accessor) : IClientAddress
+{
+    public string? IpAddress => accessor.HttpContext?.Connection.RemoteIpAddress?.ToString();
 }
 
 /// <summary>

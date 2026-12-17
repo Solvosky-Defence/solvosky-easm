@@ -33,20 +33,10 @@ export interface TeamSummary {
   suspended: number
 }
 
-/** A change to a user of the organisation (Activity tab). SolvoSky staff are shown as "SolvoSky support". */
-export interface TeamActivity {
-  id: string
-  occurredAt: string
-  action: string
-  summary: string
-  actorName: string
-}
-
 export const teamKeys = {
   all: ['team'] as const,
   list: (params: ListParams) => [...teamKeys.all, params] as const,
   summary: () => [...teamKeys.all, 'summary'] as const,
-  activity: (params: ListParams) => [...teamKeys.all, 'activity', params] as const,
 }
 
 function clean(params: ListParams): ListParams {
@@ -70,20 +60,6 @@ export const useTeamSummary = () =>
     queryFn: async ({ signal }) =>
       (await apiClient.get<TeamSummary>(`${base}/summary`, { signal })).data,
     staleTime: 15_000,
-  })
-
-export const useTeamActivity = (params: ListParams, enabled = true) =>
-  useQuery({
-    queryKey: teamKeys.activity(params),
-    queryFn: async ({ signal }) =>
-      (
-        await apiClient.get<{ items: TeamActivity[]; totalCount: number }>(`${base}/activity`, {
-          params: clean(params),
-          signal,
-        })
-      ).data,
-    placeholderData: keepPreviousData,
-    enabled,
   })
 
 function useTeamMutation<TInput, TResult = void>(fn: (input: TInput) => Promise<TResult>) {

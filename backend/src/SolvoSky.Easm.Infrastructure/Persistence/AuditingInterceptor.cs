@@ -15,9 +15,13 @@ namespace SolvoSky.Easm.Infrastructure.Persistence;
 /// On every save (foundation 12, SEC-AZ-04):
 /// sets UTC audit columns and user IDs; turns deletes of soft-deletable rows into updates;
 /// fills or checks the organisation of tenant-owned rows and blocks cross-tenant writes;
-/// forbids moving a row to another organisation.
+/// forbids moving a row to another organisation; stamps new audit-log rows with the client's IP address.
 /// </summary>
-internal sealed class AuditingInterceptor(ICurrentUser currentUser, ICurrentOrganization currentOrganization, IClock clock)
+internal sealed class AuditingInterceptor(
+    ICurrentUser currentUser,
+    ICurrentOrganization currentOrganization,
+    IClock clock,
+    IClientAddress clientAddress)
     : SaveChangesInterceptor
 {
     public override InterceptionResult<int> SavingChanges(DbContextEventData eventData, InterceptionResult<int> result)
@@ -61,6 +65,7 @@ internal sealed class AuditingInterceptor(ICurrentUser currentUser, ICurrentOrga
                     entry.Property(e => e.CreatedBy).CurrentValue = userId;
                     SetUpdated(entry, now, userId);
                     GuardTenantOnInsert(entry);
+                    StampIpAddress(entry);
                     break;
 
                 case EntityState.Modified:
@@ -87,6 +92,15 @@ internal sealed class AuditingInterceptor(ICurrentUser currentUser, ICurrentOrga
                     GuardTenantOnUpdate(entry);
                     break;
             }
+        }
+    }
+
+    /// <summary>A new audit row without an address gets the request's (sign-ins already carry their own).</summary>
+    private void StampIpAddress(EntityEntry<Entity> entry)
+    {
+        if (entry.Entity is AuditEntry { IpAddress: null })
+        {
+            entry.Property(nameof(AuditEntry.IpAddress)).CurrentValue = AuditEntry.NormalizeIp(clientAddress.IpAddress);
         }
     }
 
