@@ -1,5 +1,6 @@
 import { ShieldAlert } from 'lucide-react'
 import { useCallback, useMemo, useState } from 'react'
+import { useRowSelection } from '../../components/data-table/selection/use-row-selection'
 import { AdminTable } from '../../features/admin/AdminTable'
 import type { AdminFilter } from '../../features/admin/AdminTable'
 import { ExportMenu } from '../../features/admin/history/ExportMenu'
@@ -12,6 +13,7 @@ import {
 import type { QueueFinding } from '../../features/findings/api'
 import { FindingQueueDrawer } from '../../features/findings/drawer/FindingQueueDrawer'
 import { queueColumns } from '../../features/findings/queue-columns'
+import { FindingBulkActions } from '../../features/modules/FindingBulkActions'
 import {
   assigneeOptions,
   DAY_OPTIONS,
@@ -41,6 +43,13 @@ export function FindingsPage() {
   const { data: people } = useFindingAssignees()
   const { data, isLoading, isFetching, error, refetch } = useFindingQueue(base.params)
   const [selected, setSelected] = useState<QueueFinding | null>(null)
+  const [bulkError, setBulkError] = useState<string | null>(null)
+  const canChangeStatus = can(me, PERMISSIONS.findingsStatusChange)
+  const canExport = can(me, PERMISSIONS.reportsGenerate)
+  // Ticked rows for bulk actions; cleared when the search or filters change (not when paging or sorting).
+  const selection = useRowSelection(
+    JSON.stringify({ ...base.params, page: undefined, pageSize: undefined, sort: undefined }),
+  )
 
   // A new module clears its sub-module in the same URL change.
   const table = {
@@ -81,12 +90,18 @@ export function FindingsPage() {
         description="Every finding from your subscribed modules in one queue, riskiest first."
         icon={ShieldAlert}
         actions={
-          can(me, PERMISSIONS.reportsGenerate) ? (
-            <ExportMenu url={FINDINGS_EXPORT_URL} params={table.params} />
-          ) : undefined
+          canExport ? <ExportMenu url={FINDINGS_EXPORT_URL} params={table.params} /> : undefined
         }
       />
       <div className="space-y-3">
+        {bulkError && (
+          <p
+            role="alert"
+            className="rounded-lg border border-critical/30 bg-critical/10 px-3 py-2 text-xs text-critical"
+          >
+            {bulkError}
+          </p>
+        )}
         <SeverityCards
           open={summary?.open}
           selected={table.filters.severity}
@@ -112,12 +127,24 @@ export function FindingsPage() {
           emptyTitle="No findings match"
           emptyDescription="Nothing in your subscribed modules matches these filters. Clear them to see every finding."
           minWidth={1180}
+          selection={canChangeStatus || canExport ? selection : undefined}
+          bulkActions={
+            canChangeStatus || canExport ? (
+              <FindingBulkActions
+                selection={selection}
+                canChangeStatus={canChangeStatus}
+                exportUrl={canExport ? FINDINGS_EXPORT_URL : null}
+                formats={['csv', 'pdf']}
+                onError={setBulkError}
+              />
+            ) : undefined
+          }
         />
       </div>
       <FindingQueueDrawer
         finding={current}
         onClose={close}
-        canChangeStatus={can(me, PERMISSIONS.findingsStatusChange)}
+        canChangeStatus={canChangeStatus}
         canAssign={can(me, PERMISSIONS.findingsAssign)}
         canComment={can(me, PERMISSIONS.findingsComment)}
       />

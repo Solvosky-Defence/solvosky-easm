@@ -140,26 +140,8 @@ public sealed class ChangeFindingStatusHandler(FindingAccess access, IFindingSto
         await access.EnsureModuleAsync(finding.ModuleCode, cancellationToken);
 
         var userId = access.UserId;
-        var before = finding.Status;
         var now = clock.UtcNow;
-        if (finding.ChangeStatus(request.Status, userId, now))
-        {
-            store.Add(FindingEvent.For(
-                finding,
-                FindingEventKind.StatusChanged,
-                userId,
-                FindingColumns.StatusLabel(before),
-                FindingColumns.StatusLabel(request.Status),
-                null));
-            store.AddAudit(AuditEntry.Record(
-                now,
-                userId,
-                finding.OrganizationId,
-                "finding.status-changed",
-                $"Finding {finding.Reference}: {FindingColumns.StatusLabel(before)} → {FindingColumns.StatusLabel(request.Status)}",
-                "finding",
-                finding.Id));
-        }
+        _ = RecordStatus(store, finding, request.Status, userId, now);
 
         if (!string.IsNullOrWhiteSpace(request.Comment))
         {
@@ -169,6 +151,38 @@ public sealed class ChangeFindingStatusHandler(FindingAccess access, IFindingSto
 
         await store.SaveChangesAsync(cancellationToken);
         await cache.RemoveByTagAsync(CacheTags.OrganizationArea(finding.OrganizationId, "findings"), cancellationToken);
+    }
+
+    /// <summary>
+    /// Sets the status and, when it really changed, adds the history event and the audit line (saved by the caller).
+    /// Shared by the single and the bulk status change so both record exactly the same.
+    /// </summary>
+    public static bool RecordStatus(IFindingStore store, Finding finding, FindingStatus status, Guid userId, DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(store);
+        ArgumentNullException.ThrowIfNull(finding);
+        var before = finding.Status;
+        if (!finding.ChangeStatus(status, userId, now))
+        {
+            return false;
+        }
+
+        store.Add(FindingEvent.For(
+            finding,
+            FindingEventKind.StatusChanged,
+            userId,
+            FindingColumns.StatusLabel(before),
+            FindingColumns.StatusLabel(status),
+            null));
+        store.AddAudit(AuditEntry.Record(
+            now,
+            userId,
+            finding.OrganizationId,
+            "finding.status-changed",
+            $"Finding {finding.Reference}: {FindingColumns.StatusLabel(before)} → {FindingColumns.StatusLabel(status)}",
+            "finding",
+            finding.Id));
+        return true;
     }
 
     /// <summary>Audit line for a comment: who and on which finding, never the comment text.</summary>

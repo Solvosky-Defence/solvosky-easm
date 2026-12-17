@@ -534,3 +534,7 @@ db-backups/
 .claude/settings.local.json
 
 _to_delete/
+
+# Postman local workspace files (workspace ID, globals)
+.postman/
+postman/

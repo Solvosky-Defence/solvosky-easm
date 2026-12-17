@@ -1,6 +1,8 @@
 import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, ChevronsUpDown, Search } from 'lucide-react'
 import { Fragment, useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
+import { SelectAllCell, SelectRowCell } from '../../components/data-table/selection/SelectCells'
+import type { RowSelection } from '../../components/data-table/selection/use-row-selection'
 import { EmptyState } from '../../components/feedback/States'
 import { SkeletonRows, SkeletonStatusRow } from '../../components/ui/Skeleton'
 import { PAGE_SIZES } from '../../lib/table-params'
@@ -61,6 +63,8 @@ export function ModuleTable({
   server,
   loading = false,
   renderExpanded,
+  selection,
+  bulkActions,
 }: {
   spec: ModuleViewSpec['table']
   rows: ResultRow[]
@@ -79,6 +83,10 @@ export function ModuleTable({
   loading?: boolean
   /** Details shown under a row when it is clicked (Email Security DNS evidence). Without it rows don't expand. */
   renderExpanded?: (row: ResultRow) => ReactNode
+  /** Tick boxes before every row (by finding ID) for bulk actions. */
+  selection?: RowSelection
+  /** Shown left of the search box while rows are ticked (e.g. "Bulk actions (3)"). */
+  bulkActions?: ReactNode
 }) {
   const [query, setQuery] = useState('')
   const [hidden, setHidden] = useState<Set<string>>(() => new Set())
@@ -146,6 +154,10 @@ export function ModuleTable({
   const current = Math.min(page, pages)
   const start = (current - 1) * pageSize
   const pageRows = serverMode ? rows : filtered.slice(start, start + pageSize)
+  const selectableIds = selection
+    ? pageRows.map(selectId).filter((id): id is string => id !== undefined)
+    : []
+  const spanColumns = columns.length + (selection ? 1 : 0)
   const activeFilters =
     (statusFilter ? 1 : 0) +
     (severityFilter ? 1 : 0) +
@@ -169,6 +181,7 @@ export function ModuleTable({
           )}
         </div>
         <div className="flex items-center gap-2">
+          {bulkActions}
           <label className="relative w-72 max-w-full">
             <span className="sr-only">Search records</span>
             <Search
@@ -244,6 +257,7 @@ export function ModuleTable({
           <caption className="sr-only">{spec.title}</caption>
           <thead className="border-b border-border bg-surface-2 text-[11px] uppercase tracking-wider text-muted-foreground">
             <tr>
+              {selection && <SelectAllCell ids={selectableIds} selection={selection} />}
               {columns.map((c) => {
                 const sortable =
                   c.kind !== 'actions' &&
@@ -298,9 +312,9 @@ export function ModuleTable({
           <tbody aria-busy={loading}>
             {loading && pageRows.length === 0 && (
               <>
-                <SkeletonStatusRow columns={columns.length} />
+                <SkeletonStatusRow columns={spanColumns} />
                 <SkeletonRows
-                  columns={columns.length}
+                  columns={spanColumns}
                   rows={Math.min(pageSize, 8)}
                   cellClassName="px-4 py-3.5"
                 />
@@ -309,6 +323,8 @@ export function ModuleTable({
             {pageRows.map((row) => {
               const expanded = !!renderExpanded && expandedId === row.id
               const toggle = () => setExpandedId(expanded ? null : row.id)
+              const rowSelectId = selectId(row)
+              const ticked = !!selection && !!rowSelectId && selection.has(rowSelectId)
               return (
                 <Fragment key={row.id}>
                   <tr
@@ -316,6 +332,7 @@ export function ModuleTable({
                       'border-b border-border/50 last:border-b-0 hover:bg-primary/[0.035]',
                       renderExpanded && 'cursor-pointer',
                       expanded && 'row-open bg-primary/[0.05]',
+                      ticked && 'bg-primary/[0.06]',
                     )}
                     aria-expanded={renderExpanded ? expanded : undefined}
                     tabIndex={renderExpanded ? 0 : undefined}
@@ -345,6 +362,13 @@ export function ModuleTable({
                         : undefined
                     }
                   >
+                    {selection && (
+                      <SelectRowCell
+                        id={rowSelectId}
+                        label={`row ${row.id}`}
+                        selection={selection}
+                      />
+                    )}
                     {columns.map((c) => (
                       <td
                         key={c.key}
@@ -381,7 +405,7 @@ export function ModuleTable({
                   </tr>
                   {expanded && renderExpanded && (
                     <tr className="row-detail border-b border-border/50 bg-surface-2/40">
-                      <td colSpan={columns.length} className="panel-in px-5 py-4">
+                      <td colSpan={spanColumns} className="panel-in px-5 py-4">
                         {renderExpanded(row)}
                       </td>
                     </tr>
@@ -466,6 +490,11 @@ function PageButton({
       {children}
     </button>
   )
+}
+
+/** ID used for bulk actions: the finding behind the row (rows without one cannot be ticked). */
+function selectId(row: ResultRow): string | undefined {
+  return row.findingId ? String(row.findingId) : undefined
 }
 
 function stringValue(value: unknown): string | undefined {

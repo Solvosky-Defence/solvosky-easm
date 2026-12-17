@@ -39,6 +39,9 @@ public sealed class FindingListQuery : PagedQuery
 
     /// <summary>Column filters as "key:value" (e.g. "service:SSH"); rows must show that value in that column.</summary>
     public string[]? Filter { get; init; }
+
+    /// <summary>Only these findings (rows ticked in the table, at most <see cref="FindingSelection.MaxIds"/>).</summary>
+    public Guid[]? Ids { get; init; }
 }
 
 public sealed class FindingListQueryValidator : PagedQueryValidator<FindingListQuery>
@@ -55,6 +58,7 @@ public sealed class FindingListQueryValidator : PagedQueryValidator<FindingListQ
         RuleForEach(x => x.Filter)
             .Must(f => FindingSearch.TryParse(f, out _))
             .WithMessage("A column filter is \"column:value\" with a known column name and up to 200 characters of text.");
+        RuleFor(x => x.Ids).SelectedFindings().When(x => x.Ids is not null);
     }
 }
 
@@ -286,6 +290,9 @@ public interface IFindingQueries
 public interface IFindingStore
 {
     Task<Finding?> FindAsync(Guid findingId, CancellationToken cancellationToken);
+
+    /// <summary>Tracked findings of the current organisation with these IDs (others are simply not returned).</summary>
+    Task<IReadOnlyList<Finding>> FindManyAsync(IReadOnlyCollection<Guid> findingIds, CancellationToken cancellationToken);
 
     void Add(FindingEvent findingEvent);
 

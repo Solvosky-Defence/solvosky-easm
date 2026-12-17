@@ -1942,7 +1942,7 @@ namespace SolvoSky.Easm.Infrastructure.Persistence.Migrations
                         {
                             Id = new Guid("305cd3b5-7213-8d34-9157-5011034ffff2"),
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            DisplayOrder = 30,
+                            DisplayOrder = 40,
                             Header = "Vendor",
                             IsOptional = false,
                             IsSortable = false,
@@ -1956,7 +1956,7 @@ namespace SolvoSky.Easm.Infrastructure.Persistence.Migrations
                         {
                             Id = new Guid("57aa8d6a-225a-82d2-b1ac-5aad9f943862"),
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 28, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
-                            DisplayOrder = 40,
+                            DisplayOrder = 30,
                             Header = "CVE ID",
                             IsOptional = false,
                             IsSortable = true,

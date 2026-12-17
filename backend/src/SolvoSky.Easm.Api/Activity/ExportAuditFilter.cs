@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc.Filters;
 
 using SolvoSky.Easm.Api.Common;
 using SolvoSky.Easm.Application.Activity;
+using SolvoSky.Easm.Application.Findings;
 
 namespace SolvoSky.Easm.Api.Activity;
 
@@ -26,9 +27,13 @@ internal sealed class ExportAuditFilter(IActivityLog activityLog) : IAsyncAction
         }
 
         var request = context.HttpContext.Request;
+        // Exports of ticked rows are POSTs: the format is in the body, and the summary says it was a selection.
+        var selection = context.ActionArguments.Values.FirstOrDefault(a => a is SelectedFindingsRequest or SelectedFindingsExportRequest);
+        var format = selection is SelectedFindingsExportRequest body ? body.Format.ToString() : request.Query["format"].ToString();
+        var summary = ExportSummary(request.Path.Value, format);
         await activityLog.RecordAsync(
             ActivityActions.ReportExported,
-            ExportSummary(request.Path.Value, request.Query["format"].ToString()),
+            selection is null ? summary : $"{summary} · selected rows",
             "report",
             context.HttpContext.RequestAborted);
     }

@@ -174,6 +174,7 @@ public static class DependencyInjection
         services.AddScoped<GetOverviewHandler>();
         services.AddScoped<GetInsightsHandler>();
         services.AddScoped<ChangeFindingStatusHandler>();
+        services.AddScoped<BulkFindingStatusHandler>();
         services.AddScoped<AddFindingCommentHandler>();
         services.AddScoped<ListRecentScansHandler>();
         services.AddScoped<ExportFindingsHandler>();

@@ -61,6 +61,31 @@ public sealed class FindingsController : ApiControllerBase
         return File(file.Content, file.ContentType, file.FileName);
     }
 
+    [HttpPost("findings/export")]
+    [RequirePermission(Permissions.ReportsGenerate)]
+    [ExportRateLimit]
+    [EndpointSummary("CSV or PDF of the findings ticked on the Findings page (1 to 500)")]
+    [Produces("text/csv", "application/pdf")]
+    public async Task<IActionResult> ExportSelected(
+        [FromBody] SelectedFindingsExportRequest request,
+        [FromServices] ExportFindingQueueHandler handler,
+        CancellationToken cancellationToken)
+    {
+        var file = await handler.HandleAsync(new FindingQueueQuery { Ids = request.Ids, Format = request.Format }, cancellationToken);
+        Response.Headers.CacheControl = "no-store";
+        return File(file.Content, file.ContentType, file.FileName);
+    }
+
+    [HttpPost("findings/bulk-status")]
+    [RequirePermission(Permissions.FindingsStatusChange)]
+    [EndpointSummary("Set Open / Fixed / Accept Risk / False Positive on 1 to 500 findings at once (all or nothing)")]
+    [ProducesResponseType<BulkFindingStatusResult>(StatusCodes.Status200OK)]
+    public async Task<ActionResult<BulkFindingStatusResult>> BulkStatus(
+        [FromBody] BulkFindingStatusRequest request,
+        [FromServices] BulkFindingStatusHandler handler,
+        CancellationToken cancellationToken) =>
+        Ok(await handler.HandleAsync(request, cancellationToken));
+
     [HttpPut("findings/{id:guid}/assignee")]
     [RequirePermission(Permissions.FindingsAssign)]
     [EndpointSummary("Assign the finding to an Org Admin or Analyst of my organisation, or to nobody (null)")]
