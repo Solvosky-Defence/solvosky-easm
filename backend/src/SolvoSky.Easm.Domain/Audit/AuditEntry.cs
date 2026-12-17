@@ -1,3 +1,5 @@
+using System.Net;
+
 using SolvoSky.Easm.Domain.Common;
 
 namespace SolvoSky.Easm.Domain.Audit;
@@ -12,6 +14,7 @@ public sealed class AuditEntry : Entity
     public const int ActionMaxLength = 80;
     public const int SummaryMaxLength = 500;
     public const int TargetTypeMaxLength = 50;
+    public const int IpAddressMaxLength = 45;
 
     private AuditEntry()
     {
@@ -34,6 +37,9 @@ public sealed class AuditEntry : Entity
 
     public Guid? TargetId { get; private set; }
 
+    /// <summary>Client address of the request that caused the event (canonical form); null for system jobs and older rows.</summary>
+    public string? IpAddress { get; private set; }
+
     public static AuditEntry Record(
         DateTimeOffset now,
         Guid? actorUserId,
@@ -41,7 +47,8 @@ public sealed class AuditEntry : Entity
         string action,
         string summary,
         string? targetType = null,
-        Guid? targetId = null)
+        Guid? targetId = null,
+        string? ipAddress = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(action);
         ArgumentException.ThrowIfNullOrWhiteSpace(summary);
@@ -56,6 +63,24 @@ public sealed class AuditEntry : Entity
             Summary = cleanSummary.Length > SummaryMaxLength ? cleanSummary[..SummaryMaxLength] : cleanSummary,
             TargetType = targetType is { Length: > TargetTypeMaxLength } ? targetType[..TargetTypeMaxLength] : targetType,
             TargetId = targetId,
+            IpAddress = NormalizeIp(ipAddress),
         };
+    }
+
+    /// <summary>A valid IPv4/IPv6 address in canonical form, or null (anything else is never stored).</summary>
+    public static string? NormalizeIp(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value) || !IPAddress.TryParse(value.Trim(), out var address))
+        {
+            return null;
+        }
+
+        if (address.IsIPv4MappedToIPv6)
+        {
+            address = address.MapToIPv4();
+        }
+
+        var text = address.ToString();
+        return text.Length <= IpAddressMaxLength ? text : null;
     }
 }

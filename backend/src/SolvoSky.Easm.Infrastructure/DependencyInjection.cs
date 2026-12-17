@@ -5,6 +5,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
+using SolvoSky.Easm.Application.Activity;
 using SolvoSky.Easm.Application.Admin;
 using SolvoSky.Easm.Application.Authentication;
 using SolvoSky.Easm.Application.Catalog;
@@ -21,6 +22,7 @@ using SolvoSky.Easm.Application.Scanning;
 using SolvoSky.Easm.Application.WatchList;
 using SolvoSky.Easm.Application.WatchList.Profile;
 using SolvoSky.Easm.Application.Workspace;
+using SolvoSky.Easm.Infrastructure.Activity;
 using SolvoSky.Easm.Infrastructure.Admin;
 using SolvoSky.Easm.Infrastructure.Caching;
 using SolvoSky.Easm.Infrastructure.Catalog;
@@ -61,6 +63,7 @@ public static class DependencyInjection
         // Replaced by the API's token-based implementations in Phase B (register those before AddInfrastructure).
         services.TryAddScoped<ICurrentUser, AnonymousCurrentUser>();
         services.TryAddScoped<ICurrentOrganization, NoCurrentOrganization>();
+        services.TryAddScoped<IClientAddress, NoClientAddress>();
 
         AddDatabase(services);
         AddCaching(services, configuration, environmentName);
@@ -126,6 +129,7 @@ public static class DependencyInjection
         services.AddScoped<IAdminStore, AdminStore>();
         services.AddScoped<IAdminQueries, AdminQueries>();
         services.AddScoped<ITeamInsightQueries, TeamInsightQueries>();
+        services.AddScoped<IActivityLog, ActivityLog>();
         services.AddScoped<IPermissionReader, PermissionReader>();
         services.AddScoped<IWorkspaceQueries, WorkspaceQueries>();
         services.AddScoped<IWatchListQueries, WatchListQueries>();

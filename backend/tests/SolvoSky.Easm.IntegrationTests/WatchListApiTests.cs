@@ -1,6 +1,5 @@
 using System.Net;
 using System.Text;
-using System.Text.Json;
 
 using SolvoSky.Easm.Domain.Results;
 using SolvoSky.Easm.IntegrationTests.Infrastructure;
@@ -51,7 +50,8 @@ public sealed class WatchListApiTests(PostgresApiFactory factory) : IClassFixtur
             domain.GetProperty("subdomains").GetInt32().ShouldBe(1);
             domain.GetProperty("addresses").GetInt32().ShouldBe(1); // the private 10.0.0.5 is not shown
             var keyword = list.GetProperty("items").EnumerateArray().Single(i => i.GetProperty("type").GetString() == "keyword");
-            keyword.GetProperty("subdomains").ValueKind.ShouldBe(JsonValueKind.Null);
+            // Keywords have no subdomain count; the API leaves empty values out of the JSON.
+            keyword.TryGetProperty("subdomains", out var keywordSubdomains).ShouldBeFalse(keywordSubdomains.ToString());
 
             var summary = await JsonAsync(await client.GetAsync("/api/v1/watchlist/summary"));
             summary.GetProperty("identifiers").GetInt32().ShouldBe(2);

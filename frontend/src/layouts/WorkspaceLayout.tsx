@@ -9,16 +9,18 @@ import {
   ShieldAlert,
   Users,
 } from 'lucide-react'
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
 import { Outlet, useLocation } from 'react-router'
 import { NavSkeleton } from '../components/ui/Skeleton'
 import { moduleAccent, moduleIcon, subModuleIcon } from '../config/module-icons'
 import type { CatalogStatus, ModuleDefinition } from '../features/catalog/api'
 import { allowedItems, can, organisationStatus, PERMISSIONS } from '../features/workspace/access'
 import { useMe, useWorkspaceModules } from '../features/workspace/api'
+import { usePageViewTracking } from '../features/team/activity/use-page-view-tracking'
 import { describeError } from '../lib/api/errors'
 import { AppHeader } from './AppHeader'
 import { ASSET_SCOPE_PAGES, isAssetScopePath } from './asset-scope-nav'
+import { AUDIT_LOG_PAGES, isAuditLogPath } from './audit-log-nav'
 import { NavGroup, NavItemLink, NavSection, SidebarShell, SubNavLink } from './Sidebar'
 import type { NavItem } from './Sidebar'
 
@@ -28,9 +30,11 @@ const overviewItems: NavItem[] = [
 
 // Operations pages are fixed product pages (not catalogue modules). Each is shown only with its permission
 // from GET /me (FR-ROLE-06); the API checks the permission again on every request.
+const USERS_PATH = '/app/ops/users'
+
 const operationsItems: (NavItem & { permission?: string })[] = [
   {
-    to: '/app/ops/users',
+    to: USERS_PATH,
     label: 'Users',
     icon: Users,
     accent: 'emerald',
@@ -64,13 +68,6 @@ const operationsItems: (NavItem & { permission?: string })[] = [
     accent: 'high',
     permission: PERMISSIONS.poaUpload,
   },
-  {
-    to: '/app/ops/audit-log',
-    label: 'Audit Log',
-    icon: ScrollText,
-    accent: 'amber',
-    permission: PERMISSIONS.auditView,
-  },
   { to: '/app/ops/settings', label: 'Settings', icon: Settings, accent: 'muted' },
 ]
 
@@ -93,8 +90,16 @@ export function WorkspaceLayout() {
   const { data: modules, isPending, error } = useWorkspaceModules()
   const { data: me } = useMe()
   const { pathname } = useLocation()
+  usePageViewTracking(Boolean(me?.organization))
   const currentModule = activeModuleKey(pathname)
   const inAssetScope = isAssetScopePath(pathname)
+  const inAuditLog = isAuditLogPath(pathname)
+  const [auditLogOpen, setAuditLogOpen] = useState(inAuditLog)
+  const [wasInAuditLog, setWasInAuditLog] = useState(inAuditLog)
+  if (inAuditLog !== wasInAuditLog) {
+    setWasInAuditLog(inAuditLog)
+    if (inAuditLog) setAuditLogOpen(true)
+  }
 
   // AssetScope opens when one of its pages is opened; the user can still open/close it by hand.
   const [assetScopeOpen, setAssetScopeOpen] = useState(inAssetScope)
@@ -111,6 +116,21 @@ export function WorkspaceLayout() {
     setLastModule(currentModule)
     if (currentModule) setOpenModule(currentModule)
   }
+
+  const auditLogNav = can(me, PERMISSIONS.usersManage) && (
+    <NavGroup
+      label="Audit Log"
+      icon={ScrollText}
+      accent="amber"
+      open={auditLogOpen}
+      active={inAuditLog}
+      onToggle={() => setAuditLogOpen((open) => !open)}
+    >
+      {AUDIT_LOG_PAGES.map((page) => (
+        <SubNavLink key={page.to} to={page.to} label={page.label} icon={page.icon} accent="amber" />
+      ))}
+    </NavGroup>
+  )
 
   return (
     <div className="relative flex h-screen gap-3 overflow-hidden bg-background p-3">
@@ -163,8 +183,13 @@ export function WorkspaceLayout() {
             </NavGroup>
           )}
           {allowedItems(operationsItems, me).map((item) => (
-            <NavItemLink key={item.to} item={item} />
+            <Fragment key={item.to}>
+              <NavItemLink item={item} />
+              {/* Audit Log (Admin Activity, User Activity) sits right after Users. */}
+              {item.to === USERS_PATH && auditLogNav}
+            </Fragment>
           ))}
+          {!allowedItems(operationsItems, me).some((item) => item.to === USERS_PATH) && auditLogNav}
         </NavSection>
       </SidebarShell>
 

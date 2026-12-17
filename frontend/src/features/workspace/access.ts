@@ -4,6 +4,7 @@ import type { Me } from './api'
 export const PERMISSIONS = {
   watchListView: 'watchlist.view',
   usersAnalystCreate: 'users.analyst.create',
+  usersManage: 'users.manage',
   reportsGenerate: 'reports.generate',
   takedownsCreate: 'takedowns.create',
   poaUpload: 'poa.upload',

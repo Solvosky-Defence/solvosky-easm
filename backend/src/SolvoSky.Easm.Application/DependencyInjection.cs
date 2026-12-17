@@ -2,6 +2,7 @@ using FluentValidation;
 
 using Microsoft.Extensions.DependencyInjection;
 
+using SolvoSky.Easm.Application.Activity;
 using SolvoSky.Easm.Application.Admin;
 using SolvoSky.Easm.Application.Admin.History;
 using SolvoSky.Easm.Application.Authentication;
@@ -146,6 +147,9 @@ public static class DependencyInjection
         services.AddScoped<ListTeamHandler>();
         services.AddScoped<GetTeamSummaryHandler>();
         services.AddScoped<ListTeamActivityHandler>();
+        services.AddScoped<GetTeamActivityOptionsHandler>();
+        services.AddScoped<ExportTeamActivityHandler>();
+        services.AddScoped<RecordPageViewHandler>();
         services.AddScoped<InviteAnalystHandler>();
         services.AddScoped<RenameTeamMemberHandler>();
         services.AddScoped<ResendTeamInvitationHandler>();

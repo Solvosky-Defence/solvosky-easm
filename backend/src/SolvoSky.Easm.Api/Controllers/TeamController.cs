@@ -2,6 +2,7 @@ using Asp.Versioning;
 
 using Microsoft.AspNetCore.Mvc;
 
+using SolvoSky.Easm.Api.Common;
 using SolvoSky.Easm.Api.Security;
 using SolvoSky.Easm.Application.Admin;
 using SolvoSky.Easm.Application.Common.Paging;
@@ -43,7 +44,7 @@ public sealed class TeamController : ApiControllerBase
 
     [HttpGet("activity")]
     [RequirePermission(Permissions.UsersManage)]
-    [EndpointSummary("Changes to my organisation's users (invited, renamed, suspended …), newest first")]
+    [EndpointSummary("Activity log of my organisation, newest first: filters actor (repeat), category, resource, from/to (India dates), search")]
     [ProducesResponseType<PagedResult<TeamActivityDto>>(StatusCodes.Status200OK)]
     public async Task<ActionResult<PagedResult<TeamActivityDto>>> Activity(
         [FromQuery] TeamActivityQuery query,
@@ -52,6 +53,32 @@ public sealed class TeamController : ApiControllerBase
     {
         Response.Headers.CacheControl = "no-store";
         return Ok(await handler.HandleAsync(query, cancellationToken));
+    }
+
+    [HttpGet("activity/options")]
+    [RequirePermission(Permissions.UsersManage)]
+    [EndpointSummary("Filter values of the activity log: people of my organisation, action types, resource types")]
+    [ProducesResponseType<TeamActivityOptionsDto>(StatusCodes.Status200OK)]
+    public async Task<ActionResult<TeamActivityOptionsDto>> ActivityOptions([FromServices] GetTeamActivityOptionsHandler handler, CancellationToken cancellationToken)
+    {
+        Response.Headers.CacheControl = "no-store";
+        return Ok(await handler.HandleAsync(cancellationToken));
+    }
+
+    [HttpGet("activity/export")]
+    [RequirePermission(Permissions.UsersManage)]
+    [RequirePermission(Permissions.ReportsGenerate)]
+    [ExportRateLimit]
+    [EndpointSummary("CSV or PDF of the activity log with the current filters (formula-injection safe, up to 10,000 rows)")]
+    [Produces("text/csv", "application/pdf")]
+    public async Task<IActionResult> ExportActivity(
+        [FromQuery] TeamActivityQuery query,
+        [FromServices] ExportTeamActivityHandler handler,
+        CancellationToken cancellationToken)
+    {
+        var file = await handler.HandleAsync(query, cancellationToken);
+        Response.Headers.CacheControl = "no-store";
+        return File(file.Content, file.ContentType, file.FileName);
     }
 
     [HttpPost]

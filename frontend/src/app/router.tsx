@@ -84,6 +84,21 @@ export const router = createBrowserRouter([
         path: 'ops/users',
         lazy: () => import('../pages/workspace/TeamPage').then((m) => ({ Component: m.TeamPage })),
       },
+      { path: 'ops/audit-log', element: <Navigate to="/app/ops/audit-log/admin" replace /> },
+      {
+        path: 'ops/audit-log/admin',
+        lazy: () =>
+          import('../pages/workspace/AuditLogPages').then((m) => ({
+            Component: m.AdminActivityPage,
+          })),
+      },
+      {
+        path: 'ops/audit-log/users',
+        lazy: () =>
+          import('../pages/workspace/AuditLogPages').then((m) => ({
+            Component: m.UserActivityPage,
+          })),
+      },
       {
         path: 'ops/:pageKey',
         lazy: () =>

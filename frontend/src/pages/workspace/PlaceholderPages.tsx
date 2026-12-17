@@ -29,11 +29,6 @@ const operationsPages: Record<string, { title: string; phase: string; summary: s
     phase: 'Phase H',
     summary: 'Upload and track the Power of Attorney needed for takedowns.',
   },
-  'audit-log': {
-    title: 'Audit Log',
-    phase: 'Phase D',
-    summary: 'Tamper-evident record of every security-relevant action in your organisation.',
-  },
   settings: {
     title: 'Settings',
     phase: 'Phase D',

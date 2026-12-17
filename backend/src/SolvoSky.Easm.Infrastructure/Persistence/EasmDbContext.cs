@@ -74,6 +74,8 @@ public sealed class EasmDbContext(DbContextOptions<EasmDbContext> options, ICurr
 
     public DbSet<AuditEntry> AuditEntries => Set<AuditEntry>();
 
+    public DbSet<PageView> PageViews => Set<PageView>();
+
     public DbSet<User> Users => Set<User>();
 
     public DbSet<UserSession> UserSessions => Set<UserSession>();
