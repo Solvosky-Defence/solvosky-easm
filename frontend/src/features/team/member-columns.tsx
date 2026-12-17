@@ -1,4 +1,4 @@
-import { CalendarDays, Shield } from 'lucide-react'
+import { CalendarDays, ShieldCheck, UserCog } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { cn } from '../../lib/cn'
 import type { AdminColumn } from '../admin/AdminTable'
@@ -50,10 +50,14 @@ export function memberColumns(
             'inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-[12px] font-semibold',
             u.role === 'OrgAdmin'
               ? 'border-primary/40 bg-primary/10 text-primary'
-              : 'border-border bg-surface-2 text-foreground',
+              : 'border-emerald/40 bg-emerald/10 text-emerald',
           )}
         >
-          <Shield className="size-3" aria-hidden="true" />
+          {u.role === 'OrgAdmin' ? (
+            <UserCog className="size-3.5" aria-hidden="true" />
+          ) : (
+            <ShieldCheck className="size-3.5" aria-hidden="true" />
+          )}
           {ROLE_LABELS[u.role]}
         </span>
       ),
