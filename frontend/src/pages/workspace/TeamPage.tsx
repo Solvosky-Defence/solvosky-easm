@@ -1,4 +1,4 @@
-import { Info, UserPlus, Users } from 'lucide-react'
+import { Plus, Users } from 'lucide-react'
 import { useState } from 'react'
 import type { Invitation } from '../../features/admin/api'
 import { InvitationDialog } from '../../features/admin/forms'
@@ -35,21 +35,18 @@ export function TeamPage() {
             <button
               type="button"
               onClick={() => setInviting(true)}
-              className="inline-flex h-9 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground hover:bg-primary/90"
+              className="group inline-flex h-10 items-center gap-2.5 rounded-lg bg-primary pl-1.5 pr-4 text-sm font-semibold text-primary-foreground shadow-md shadow-primary/25 ring-1 ring-inset ring-white/15 transition duration-150 hover:-translate-y-px hover:bg-primary/90 hover:shadow-lg hover:shadow-primary/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:ring-offset-2 focus-visible:ring-offset-background active:translate-y-0"
             >
-              <UserPlus className="size-4" aria-hidden="true" /> Invite Analyst
+              <span className="grid size-7 place-items-center rounded-md bg-white/15 transition-transform duration-150 group-hover:rotate-90 motion-reduce:transition-none">
+                <Plus className="size-4" aria-hidden="true" />
+              </span>
+              Add user
             </button>
           )
         }
       />
 
       <div className="space-y-4">
-        <p className="flex gap-2 rounded-xl border border-border bg-surface-2 px-4 py-2.5 text-xs text-muted-foreground">
-          <Info className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
-          Two roles: Org Admins manage the workspace and its users; Analysts work on findings and
-          takedowns but cannot see or manage users. Org Admin accounts are changed by SolvoSky
-          support. Who did what is in Audit Log.
-        </p>
         <MembersTab onInvitation={setInvitation} />
       </div>
 

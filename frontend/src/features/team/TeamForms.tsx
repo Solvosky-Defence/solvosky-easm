@@ -38,8 +38,8 @@ export function InviteAnalystForm({
 
   return (
     <Modal
-      title="Invite Analyst"
-      description="They receive an invitation e-mail with a one-time temporary password."
+      title="Add user"
+      description="They join as an Analyst and receive an invitation e-mail with a one-time temporary password."
       onClose={onClose}
       onSubmit={submit}
       submitLabel={invite.isPending ? 'Inviting…' : 'Send invitation'}
