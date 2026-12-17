@@ -51,7 +51,7 @@ export function ExportControls({
         type="button"
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
-        className="inline-flex h-9 items-center gap-2 rounded-lg border border-border bg-surface px-3.5 text-[13px] font-semibold shadow-xs hover:border-primary/40 hover:text-primary"
+        className="inline-flex h-10 items-center gap-2 rounded-lg border border-border bg-surface px-3.5 text-[13px] font-semibold shadow-xs hover:border-primary/40 hover:text-primary"
       >
         <Download className="size-4" aria-hidden="true" />
         Export Report

@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ListParams } from '../../features/admin/api'
@@ -215,5 +215,14 @@ describe('WatchListPage', () => {
     const button = screen.getByRole('button', { name: 'View details of bank.in' })
     expect(button.textContent).toBe('')
     expect(button.getAttribute('title')).toBe('View details')
+  })
+
+  it('shows search, columns and filters in the header row next to Export', () => {
+    renderPage()
+    const header = within(screen.getByRole('group', { name: 'Search and filters' }))
+    expect(header.getByPlaceholderText('Search records…')).toBeTruthy()
+    expect(header.getByRole('button', { name: 'Visible columns' })).toBeTruthy()
+    expect(header.getByRole('button', { name: 'Filters' })).toBeTruthy()
+    expect(screen.getAllByPlaceholderText('Search records…')).toHaveLength(1)
   })
 })

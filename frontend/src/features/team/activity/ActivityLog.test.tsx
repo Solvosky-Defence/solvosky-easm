@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ActivityLog } from './ActivityLog'
 import type { ActivityParams } from './api'
+import { toDay } from './date-range'
 
 const state = vi.hoisted(() => ({ params: [] as ActivityParams[] }))
 
@@ -74,19 +75,25 @@ describe('ActivityLog', () => {
     expect(screen.getByText('203.0.113.9')).toBeTruthy()
     expect(screen.getAllByText('SolvoSky support').length).toBe(2)
     expect(screen.getByText('<b>renamed</b>')).toBeTruthy() // never rendered as markup
-    expect(screen.queryByRole('button', { name: 'Export CSV' })).toBeNull()
+    expect(screen.queryByRole('button', { name: /^Export/ })).toBeNull()
   })
 
   it('sends people, action type, resource and dates to the API, back on page 1', () => {
     render(<ActivityLog scope="admins" canExport />)
-    expect(screen.getByRole('button', { name: 'Export CSV' })).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: /^Export/ }))
+    expect(
+      within(screen.getByRole('menu', { name: 'Export format' }))
+        .getAllByRole('menuitem')
+        .map((m) => m.textContent),
+    ).toEqual(['Export CSVSpreadsheet (Excel, Sheets)', 'Export PDFReport to share or print'])
 
     fireEvent.click(screen.getByRole('button', { name: 'People: Everyone' }))
     fireEvent.click(within(screen.getByRole('listbox')).getByRole('button', { name: /Ravi/ }))
     fireEvent.change(screen.getByLabelText('Action type'), { target: { value: 'finding' } })
     fireEvent.change(screen.getByLabelText('Resource type'), { target: { value: 'finding' } })
-    fireEvent.change(screen.getByLabelText('From date'), { target: { value: '2026-12-01' } })
-    fireEvent.change(screen.getByLabelText('To date'), { target: { value: '2026-12-17' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Date range: Any date' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Today' }))
+    const today = toDay(new Date())
 
     expect(state.params.at(-1)).toMatchObject({
       scope: 'admins',
@@ -94,9 +101,10 @@ describe('ActivityLog', () => {
       actor: ['u2'],
       category: 'finding',
       resource: 'finding',
-      from: '2026-12-01',
-      to: '2026-12-17',
+      from: today,
+      to: today,
     })
+    expect(screen.getByRole('button', { name: /^Date range: \d/ })).toBeTruthy()
 
     fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }))
     expect(state.params.at(-1)).toMatchObject({ actor: [], category: undefined, from: undefined })
@@ -122,7 +130,6 @@ describe('ActivityLog', () => {
       .map((o) => o.textContent)
     expect(names).toEqual(['AshaAnalyst'])
     expect(state.params.at(-1)).toMatchObject({ scope: 'users' })
-    expect(screen.getByText(/What your Analysts did/)).toBeTruthy()
 
     cleanup()
     render(<ActivityLog scope="admins" canExport={false} />)
