@@ -4,9 +4,11 @@ import type { ReactNode } from 'react'
 import { ErrorState } from '../../components/feedback/States'
 import { Skeleton } from '../../components/ui/Skeleton'
 import { cn } from '../../lib/cn'
+import { useWorkspaceModules } from '../workspace/api'
 import { useThreatMap } from './api'
 import type { ThreatMapPoint } from './api'
 import { flag, legend, placeName, rankOf, severityColor, useWorld } from './map-shared'
+import { orbitingModules } from './module-orbit'
 import { ThreatGlobe } from './ThreatGlobe'
 import type { GlobeMarker } from './ThreatGlobe'
 import type { GlobeFocus } from './use-globe-motion'
@@ -26,6 +28,8 @@ const CITY_ZOOM = 2.2
 export function ThreatMap() {
   const world = useWorld()
   const threat = useThreatMap()
+  const catalog = useWorkspaceModules()
+  const modules = useMemo(() => orbitingModules(catalog.data ?? []), [catalog.data])
   const [zoom, setZoom] = useState(1)
   const [autoRotate, setAutoRotate] = useState(true)
   const [active, setActive] = useState<number | null>(null)
@@ -148,6 +152,7 @@ export function ThreatMap() {
                 <ThreatGlobe
                   world={world.data}
                   markers={markers}
+                  modules={modules}
                   zoom={zoom}
                   autoRotate={autoRotate}
                   focus={focus}

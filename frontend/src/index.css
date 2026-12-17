@@ -398,19 +398,40 @@
     );
 }
 
-/* Stars and the planets' orbits behind the globe; the planets never take a click. */
+/* Stars and the modules' orbits behind the globe; the orbiting modules never take a click. */
 .threat-map .globe-stars circle {
   fill: var(--map-badge);
 }
 
-.threat-map .planet-orbits ellipse {
+.threat-map .module-orbit-lines ellipse {
   stroke: color-mix(in oklab, var(--map-glow) 22%, transparent);
   stroke-width: 0.8px;
   stroke-dasharray: 2 8;
 }
 
-.threat-map .planets {
+.threat-map .orbit-modules {
   pointer-events: none;
+}
+
+.threat-map .orbit-module-name {
+  fill: var(--map-badge);
+  fill-opacity: 0.72;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  paint-order: stroke;
+  stroke: var(--map-space);
+  stroke-opacity: 0.8;
+  stroke-width: 2px;
+  stroke-linejoin: round;
+}
+
+/* On the far side of the orbit a planet is a little dimmer, as if further away. */
+.threat-map .orbit-far {
+  opacity: 0.8;
+}
+
+.threat-map .orbit-far .orbit-module-name {
+  fill-opacity: 0.5;
 }
 
 /* Hovering the globe brightens its rim; hovering a marker enlarges it and lights up its beam. */
