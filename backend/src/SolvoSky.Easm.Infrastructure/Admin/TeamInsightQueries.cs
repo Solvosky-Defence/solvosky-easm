@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using SolvoSky.Easm.Application.Activity;
 using SolvoSky.Easm.Application.Common.Paging;
 using SolvoSky.Easm.Application.Workspace;
+using SolvoSky.Easm.Domain.Audit;
 using SolvoSky.Easm.Domain.Identity;
 using SolvoSky.Easm.Infrastructure.Persistence;
 
@@ -36,6 +37,8 @@ internal sealed class TeamInsightQueries(EasmDbContext db) : ITeamInsightQueries
     public const string SupportName = "SolvoSky support";
     public const string SystemName = "System";
     private const string UserTarget = "user";
+    private const string ScreenPages = "page";
+    private const string ScreenClicks = "ui";
 
     public async Task<TeamSummaryDto> SummaryAsync(Guid organizationId, CancellationToken cancellationToken)
     {
@@ -114,38 +117,38 @@ internal sealed class TeamInsightQueries(EasmDbContext db) : ITeamInsightQueries
         var audit = db.AuditEntries.AsNoTracking()
             .Where(a => a.OrganizationId == organizationId
                 && (a.TargetType == UserTarget || (a.ActorUserId != null && members.Contains(a.ActorUserId.Value))));
-        var views = db.PageViews.AsNoTracking().Where(p => p.OrganizationId == organizationId);
+        var views = db.UiEvents.AsNoTracking().Where(e => e.OrganizationId == organizationId);
 
         // Admin Activity: Org Admins, SolvoSky support and the system. User Activity: Analysts.
         var analysts = db.Users.Where(u => u.OrganizationId == organizationId && u.Role == UserRole.Analyst).Select(u => u.Id);
         if (filter.Scope == TeamActivityVocabulary.UserScope)
         {
             audit = audit.Where(a => a.ActorUserId != null && analysts.Contains(a.ActorUserId.Value));
-            views = views.Where(p => analysts.Contains(p.UserId));
+            views = views.Where(e => analysts.Contains(e.UserId));
         }
         else if (filter.Scope == TeamActivityVocabulary.AdminScope)
         {
             audit = audit.Where(a => a.ActorUserId == null || !analysts.Contains(a.ActorUserId.Value));
-            views = views.Where(p => !analysts.Contains(p.UserId));
+            views = views.Where(e => !analysts.Contains(e.UserId));
         }
 
         var actors = filter.Actors.ToList();
         if (actors.Count > 0)
         {
             audit = audit.Where(a => a.ActorUserId != null && actors.Contains(a.ActorUserId.Value));
-            views = views.Where(p => actors.Contains(p.UserId));
+            views = views.Where(e => actors.Contains(e.UserId));
         }
 
         if (filter.FromUtc is { } from)
         {
             audit = audit.Where(a => a.OccurredAt >= from);
-            views = views.Where(p => p.ViewedAt >= from);
+            views = views.Where(e => e.OccurredAt >= from);
         }
 
         if (filter.ToUtcExclusive is { } to)
         {
             audit = audit.Where(a => a.OccurredAt < to);
-            views = views.Where(p => p.ViewedAt < to);
+            views = views.Where(e => e.OccurredAt < to);
         }
 
         if (pattern is not null)
@@ -153,21 +156,32 @@ internal sealed class TeamInsightQueries(EasmDbContext db) : ITeamInsightQueries
             audit = audit.Where(a => EF.Functions.ILike(a.Summary, pattern, Like.EscapeCharacter)
                 || EF.Functions.ILike(a.Action, pattern, Like.EscapeCharacter)
                 || (a.ActorUserId != null && named.Contains(a.ActorUserId.Value)));
-            views = views.Where(p => EF.Functions.ILike(p.Title, pattern, Like.EscapeCharacter)
-                || EF.Functions.ILike(p.Path, pattern, Like.EscapeCharacter)
-                || named.Contains(p.UserId));
+            views = views.Where(e => EF.Functions.ILike(e.Title, pattern, Like.EscapeCharacter)
+                || EF.Functions.ILike(e.Path, pattern, Like.EscapeCharacter)
+                || (e.Label != null && EF.Functions.ILike(e.Label, pattern, Like.EscapeCharacter))
+                || named.Contains(e.UserId));
         }
 
-        var includeViews = (filter.Category is null or "page") && (filter.Resource is null or "page");
-        var includeAudit = filter.Category is not "page" && filter.Resource is not "page";
-        if (filter.Category is { } category && category != "page")
+        // Screen activity: "page" = pages opened, "ui" = clicks; both are about a page (resource "page").
+        var includeViews = (filter.Category is null or ScreenPages or ScreenClicks) && (filter.Resource is null or ScreenPages);
+        var includeAudit = filter.Category is not (ScreenPages or ScreenClicks) && filter.Resource is not ScreenPages;
+        if (filter.Category == ScreenPages)
+        {
+            views = views.Where(e => e.Kind == UiEventKind.PageView);
+        }
+        else if (filter.Category == ScreenClicks)
+        {
+            views = views.Where(e => e.Kind == UiEventKind.Click);
+        }
+
+        if (includeAudit && filter.Category is { } category)
         {
             // The category comes from a fixed list (validated), so it holds no LIKE wildcards.
             var prefix = category + ".%";
             audit = audit.Where(a => EF.Functions.Like(a.Action, prefix));
         }
 
-        if (filter.Resource is { } resource && resource != "page")
+        if (filter.Resource is { } resource && resource != ScreenPages)
         {
             audit = audit.Where(a => a.TargetType == resource);
         }
@@ -182,15 +196,17 @@ internal sealed class TeamInsightQueries(EasmDbContext db) : ITeamInsightQueries
             TargetType = a.TargetType,
             IpAddress = a.IpAddress,
         });
-        var viewRows = views.Select(p => new ActivityRow
+        var viewRows = views.Select(e => new ActivityRow
         {
-            Id = p.Id,
-            OccurredAt = p.ViewedAt,
-            Action = ActivityActions.PageViewed,
-            Summary = p.Title + " · " + p.Path,
-            ActorId = p.UserId,
-            TargetType = "page",
-            IpAddress = p.IpAddress,
+            Id = e.Id,
+            OccurredAt = e.OccurredAt,
+            Action = e.Kind == UiEventKind.Click ? ActivityActions.Clicked : ActivityActions.PageViewed,
+            Summary = e.Kind == UiEventKind.Click
+                ? "Clicked “" + e.Label + "” on " + e.Title + " · " + e.Path
+                : e.Title + " · " + e.Path,
+            ActorId = e.UserId,
+            TargetType = ScreenPages,
+            IpAddress = e.IpAddress,
         });
 
         return (includeAudit, includeViews) switch

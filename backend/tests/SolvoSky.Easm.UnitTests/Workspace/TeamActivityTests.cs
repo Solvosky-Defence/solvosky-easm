@@ -62,6 +62,7 @@ public sealed class TeamActivityTests
         validator.Validate(new TeamActivityQuery { Actor = Enumerable.Range(0, 21).Select(_ => Guid.NewGuid()).ToArray() }).IsValid.ShouldBeFalse();
         validator.Validate(new TeamActivityQuery { Actor = [Guid.Empty] }).IsValid.ShouldBeFalse();
         validator.Validate(new TeamActivityQuery { Scope = "admins" }).IsValid.ShouldBeTrue();
+        validator.Validate(new TeamActivityQuery { Category = "ui" }).IsValid.ShouldBeTrue();
         validator.Validate(new TeamActivityQuery { Scope = "users" }).IsValid.ShouldBeTrue();
         validator.Validate(new TeamActivityQuery { Scope = "everyone" }).IsValid.ShouldBeFalse();
         TeamActivityFilters.Build(new TeamActivityQuery { Scope = "users" }).Scope.ShouldBe("users");
@@ -85,15 +86,38 @@ public sealed class TeamActivityTests
         var organization = Guid.NewGuid();
         var user = Guid.NewGuid();
 
-        var view = PageView.Record(organization, user, " /app/findings ", "Find\u0007ings", "::ffff:203.0.113.9", Now);
+        var view = UiEvent.PageView(organization, user, " /app/findings ", "Find\u0007ings", "::ffff:203.0.113.9", Now);
 
         view.Path.ShouldBe("/app/findings");
         view.Title.ShouldBe("Findings");
         view.IpAddress.ShouldBe("203.0.113.9");
-        view.ViewedAt.ShouldBe(Now);
-        Should.Throw<ArgumentException>(() => PageView.Record(Guid.Empty, user, "/app", "Dashboard", null, Now));
-        Should.Throw<ArgumentException>(() => PageView.Record(organization, user, "/app", new string('x', 101), null, Now));
+        view.OccurredAt.ShouldBe(Now);
+        view.Kind.ShouldBe(UiEventKind.PageView);
+        view.Label.ShouldBeNull();
+        Should.Throw<ArgumentException>(() => UiEvent.PageView(Guid.Empty, user, "/app", "Dashboard", null, Now));
+        Should.Throw<ArgumentException>(() => UiEvent.PageView(organization, user, "/app", new string('x', 101), null, Now));
+
+        var click = UiEvent.Click(organization, user, "/app/findings", "Findings", " Export\tCSV ", null, Now);
+        click.Kind.ShouldBe(UiEventKind.Click);
+        click.Label.ShouldBe("ExportCSV");
+        Should.Throw<ArgumentException>(() => UiEvent.Click(organization, user, "/app", "Dashboard", "  ", null, Now));
+        Should.Throw<ArgumentException>(() => UiEvent.Click(organization, user, "/app", "Dashboard", new string('x', 101), null, Now));
         new PageViewRequestValidator().Validate(new PageViewRequest("/app", "Find\u0007ings")).IsValid.ShouldBeFalse();
+    }
+
+    [Fact]
+    public void Clicks_ComeInSmallBatches_FromWorkspacePages_WithVisibleLabelsOnly()
+    {
+        var validator = new ClickBatchRequestValidator();
+        ClickEvent Click(string path = "/app/findings", string label = "Export CSV") => new(path, "Findings", label);
+
+        validator.Validate(new ClickBatchRequest([Click(), Click(label: "Assigned to me")])).IsValid.ShouldBeTrue();
+        validator.Validate(new ClickBatchRequest([])).IsValid.ShouldBeFalse();
+        validator.Validate(new ClickBatchRequest(Enumerable.Range(0, 26).Select(_ => Click()).ToList())).IsValid.ShouldBeFalse();
+        validator.Validate(new ClickBatchRequest([Click(path: "/admin/users")])).IsValid.ShouldBeFalse();
+        validator.Validate(new ClickBatchRequest([Click(label: "")])).IsValid.ShouldBeFalse();
+        validator.Validate(new ClickBatchRequest([Click(label: new string('x', 101))])).IsValid.ShouldBeFalse();
+        validator.Validate(new ClickBatchRequest([Click(label: "line\nbreak")])).IsValid.ShouldBeFalse();
     }
 
     [Fact]

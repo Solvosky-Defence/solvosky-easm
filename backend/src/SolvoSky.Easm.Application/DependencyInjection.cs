@@ -150,6 +150,7 @@ public static class DependencyInjection
         services.AddScoped<GetTeamActivityOptionsHandler>();
         services.AddScoped<ExportTeamActivityHandler>();
         services.AddScoped<RecordPageViewHandler>();
+        services.AddScoped<RecordClicksHandler>();
         services.AddScoped<InviteAnalystHandler>();
         services.AddScoped<RenameTeamMemberHandler>();
         services.AddScoped<ResendTeamInvitationHandler>();

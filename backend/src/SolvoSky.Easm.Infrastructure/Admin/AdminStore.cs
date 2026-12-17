@@ -182,9 +182,9 @@ internal sealed class AdminStore(EasmDbContext db, AdminReferenceData referenceD
             .SqlQuery<int>($"SELECT results.purge_organization_results({organization.Id}) AS \"Value\"")
             .SingleAsync(cancellationToken);
 
-        // Page views (who opened which page, from which address) go with the organisation's data.
-        await db.PageViews.IgnoreQueryFilters()
-            .Where(p => p.OrganizationId == organization.Id)
+        // Screen activity (who opened or clicked what, from which address) goes with the organisation's data.
+        await db.UiEvents.IgnoreQueryFilters()
+            .Where(e => e.OrganizationId == organization.Id)
             .ExecuteDeleteAsync(cancellationToken);
 
         MarkDeleted(organization);
