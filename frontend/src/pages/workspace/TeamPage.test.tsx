@@ -127,14 +127,14 @@ describe('TeamPage', () => {
     expect(screen.getByText('Suspend Analyst?')).toBeTruthy()
   })
 
-  it('shows "Invite Analyst" only with the permission', () => {
+  it('shows "Add user" only with the permission', () => {
     renderPage()
-    expect(screen.getByRole('button', { name: /invite analyst/i })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Add user' })).toBeTruthy()
     cleanup()
 
     state.permissions = ['users.manage']
     renderPage()
-    expect(screen.queryByRole('button', { name: /invite analyst/i })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Add user' })).toBeNull()
     state.permissions = ['users.manage', 'users.analyst.create']
   })
 
@@ -165,6 +165,6 @@ describe('TeamPage', () => {
     renderPage()
     expect(screen.queryByRole('tablist')).toBeNull()
     expect(screen.queryByRole('tab')).toBeNull()
-    expect(screen.getByText(/Who did what is in Audit Log/)).toBeTruthy()
+    expect(screen.queryByText(/Two roles:/)).toBeNull()
   })
 })
