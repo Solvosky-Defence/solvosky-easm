@@ -15,7 +15,7 @@ export interface GlobeFocus {
 
 /**
  * All the globe's movement in ONE animation loop (at most ~30 frames per second, and none while the globe is off
- * screen or the tab is hidden): turning by itself, flights to a place, zooming, and the planets' clock. One state
+ * screen or the tab is hidden): turning by itself, flights to a place, zooming, and the orbiting modules' clock. One state
  * update per frame keeps the page responsive. With reduced motion everything jumps to its end state.
  */
 export function useGlobeMotion({

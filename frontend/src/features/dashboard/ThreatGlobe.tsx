@@ -10,7 +10,8 @@ import { GlobeMarkerDot } from './GlobeMarkerDot'
 import type { PlacedMarker } from './GlobeMarkerDot'
 import { rankOf, severityColor } from './map-shared'
 import type { WorldTopology } from './map-shared'
-import { PlanetGradients, PlanetOrbits, Planets } from './Planets'
+import type { OrbitingModule } from './module-orbit'
+import { ModuleGradients, ModuleOrbitLines, ModuleOrbits } from './ModuleOrbits'
 import { useGlobeMotion } from './use-globe-motion'
 import type { GlobeFocus } from './use-globe-motion'
 import { prefersReducedMotion } from './use-count-up'
@@ -59,12 +60,13 @@ const StarField = memo(function StarField() {
 /**
  * The organisation's hosting locations on a 3D globe (orthographic projection of real country shapes). It turns
  * slowly by itself and follows a drag; picking a place flies there (zooming out, across and in). Each place shows a
- * glowing beam coloured by its worst open finding, countries that host assets are tinted, and the seven planets
+ * glowing beam coloured by its worst open finding, countries that host assets are tinted, and the security modules
  * circle it. Markers on the far side are hidden.
  */
 export function ThreatGlobe({
   world,
   markers,
+  modules,
   zoom,
   autoRotate,
   focus,
@@ -75,6 +77,8 @@ export function ThreatGlobe({
 }: {
   world: WorldTopology
   markers: GlobeMarker[]
+  /** The organisation's modules circling the globe. */
+  modules: OrbitingModule[]
   zoom: number
   autoRotate: boolean
   /** The place to fly to; a new object starts a new flight. */
@@ -212,12 +216,19 @@ export function ThreatGlobe({
             <stop offset="0%" stopColor="currentColor" stopOpacity="0.6" />
             <stop offset="100%" stopColor="currentColor" stopOpacity="0" />
           </radialGradient>
-          <PlanetGradients />
+          <ModuleGradients modules={modules} />
         </defs>
 
         <StarField />
-        <PlanetOrbits cx={CX} cy={CY} radius={RADIUS} />
-        <Planets cx={CX} cy={CY} radius={RADIUS} layer="back" seconds={motion.seconds} />
+        <ModuleOrbitLines modules={modules} cx={CX} cy={CY} radius={RADIUS} />
+        <ModuleOrbits
+          modules={modules}
+          cx={CX}
+          cy={CY}
+          radius={RADIUS}
+          layer="back"
+          seconds={motion.seconds}
+        />
         <circle cx={CX} cy={CY} r={RADIUS * scale * 1.12} fill="url(#globe-atmosphere)" />
         <path
           d={path({ type: 'Sphere' }) ?? ''}
@@ -267,7 +278,14 @@ export function ThreatGlobe({
                 onAnimationEnd={() => setBurst(null)}
               />
             ))}
-        <Planets cx={CX} cy={CY} radius={RADIUS} layer="front" seconds={motion.seconds} />
+        <ModuleOrbits
+          modules={modules}
+          cx={CX}
+          cy={CY}
+          radius={RADIUS}
+          layer="front"
+          seconds={motion.seconds}
+        />
       </svg>
       {card &&
         renderCard({
