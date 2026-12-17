@@ -86,6 +86,13 @@ vi.mock('../../features/findings/api', () => ({
   useFindingAssignees: () => ({ data: [{ id: 'u1', name: 'Asha', role: 'Analyst' }] }),
 }))
 
+const bulk = vi.hoisted(() => ({ mutate: vi.fn(), download: vi.fn() }))
+
+vi.mock('../../features/modules/bulk-api', () => ({
+  useBulkFindingStatus: () => ({ mutate: bulk.mutate, isPending: false }),
+  downloadSelectedFindings: bulk.download,
+}))
+
 // The drawer has its own tests; here it only shows which finding is open.
 vi.mock('../../features/findings/drawer/FindingQueueDrawer', () => ({
   FindingQueueDrawer: ({
@@ -199,5 +206,23 @@ describe('FindingsPage', () => {
     expect(screen.getByRole('dialog', { name: 'Investigation' }).textContent).toContain(
       'can assign',
     )
+  })
+
+  it('ticks findings and offers the bulk status change and CSV / PDF report of just those', () => {
+    state.permissions = ['findings.view', 'reports.generate', 'findings.status.change']
+    renderPage()
+    expect(screen.queryByRole('button', { name: /Bulk actions/ })).toBeNull()
+
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Tick row 1' }))
+    fireEvent.click(screen.getByRole('button', { name: /Bulk actions \(1\)/ }))
+    expect(screen.getByRole('menuitem', { name: 'False Positive' })).toBeTruthy()
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Download report (PDF)' }))
+    expect(bulk.download).toHaveBeenCalledWith('/findings/export', ['f1'], 'pdf')
+  })
+
+  it('has no tick boxes without the status or export permission', () => {
+    state.permissions = ['findings.view']
+    renderPage()
+    expect(screen.queryByRole('checkbox', { name: /^Tick/ })).toBeNull()
   })
 })

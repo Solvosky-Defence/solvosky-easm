@@ -41,7 +41,8 @@ public static class FindingQueueFilters
             query.Days is { } days ? now.AddDays(-days) : null,
             search,
             catalog.ChecksNamed(search),
-            query.Sort ?? FindingQueueSort.Risk);
+            query.Sort ?? FindingQueueSort.Risk,
+            query.Ids is { Length: > 0 } ids ? ids.Distinct().ToList() : null);
     }
 
     private static string? Clean(string? code) => string.IsNullOrWhiteSpace(code) ? null : code.Trim().ToLowerInvariant();

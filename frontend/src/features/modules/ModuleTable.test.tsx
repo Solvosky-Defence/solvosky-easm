@@ -1,5 +1,6 @@
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, renderHook, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { useRowSelection } from '../../components/data-table/selection/use-row-selection'
 import { ModuleTable } from './ModuleTable'
 import type { ModuleViewSpec, ResultRow, Severity, FindingStatus } from './types'
 
@@ -247,5 +248,23 @@ describe('ModuleTable', () => {
     renderTable({ rows: [] })
     expect(screen.getByText('No results yet')).toBeTruthy()
     expect(screen.getByText('Page 1 of 1 · Total 0 entries')).toBeTruthy()
+  })
+
+  it('puts a tick box before every row and shows the bulk actions', () => {
+    const { result } = renderHook(() => useRowSelection('ports'))
+    const withIds = rows.map((r, i) => ({ ...r, findingId: `f-${i}` }))
+    renderTable({
+      rows: withIds,
+      selection: result.current,
+      bulkActions: <button type="button">Bulk actions</button>,
+    })
+
+    expect(screen.getByRole('button', { name: 'Bulk actions' })).toBeTruthy()
+    expect(screen.getAllByRole('checkbox', { name: /^Tick row PORT-/ })).toHaveLength(10)
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Tick row PORT-1001' }))
+    expect(result.current.has('f-0')).toBe(true)
+    act(() => result.current.clear())
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Tick all rows on this page' }))
+    expect(result.current.count).toBe(10) // the page shown, not all 23 results
   })
 })

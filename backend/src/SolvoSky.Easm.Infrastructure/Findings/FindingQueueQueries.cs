@@ -110,6 +110,12 @@ internal sealed class FindingQueueQueries(EasmDbContext db) : IFindingQueueQueri
     private async Task<IQueryable<QueueSource>> FilteredAsync(FindingQueueFilter filter, CancellationToken cancellationToken)
     {
         var source = Visible(filter.AllowedChecks);
+        if (filter.Ids is { Count: > 0 } selected)
+        {
+            var ids = selected.ToList();
+            source = source.Where(s => ids.Contains(s.Finding.Id));
+        }
+
         if (filter.Module is { } module)
         {
             source = source.Where(s => s.Finding.ModuleCode == module);

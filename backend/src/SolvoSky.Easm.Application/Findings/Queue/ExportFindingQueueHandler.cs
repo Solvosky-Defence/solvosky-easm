@@ -58,6 +58,11 @@ public sealed class ExportFindingQueueHandler(
         ArgumentNullException.ThrowIfNull(query);
         ArgumentNullException.ThrowIfNull(catalog);
         var filters = new List<string>();
+        if (query.Ids is { Length: > 0 })
+        {
+            filters.Add("Selected findings");
+        }
+
         if (query.Module is { } module)
         {
             filters.Add(query.SubModule is { } sub ? catalog.SubModuleName(module, sub) : catalog.ModuleName(module));
