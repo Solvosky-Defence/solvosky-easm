@@ -1,11 +1,17 @@
-import { Download } from 'lucide-react'
+import { ChevronDown, Download, FileImage, FileText } from 'lucide-react'
 import { useState } from 'react'
 import type { RefObject } from 'react'
+import { usePopover } from '../../../lib/use-popover'
 import { exportPdf, exportPng } from './export-map'
 
 type Format = 'png' | 'pdf'
 
-/** Downloads the map as shown (zoom and opened nodes included) as a PNG picture or a one-page PDF. */
+const FORMATS: { format: Format; label: string; hint: string; Icon: typeof FileText }[] = [
+  { format: 'png', label: 'PNG', hint: 'Picture of the map as shown', Icon: FileImage },
+  { format: 'pdf', label: 'PDF', hint: 'One-page report to share or print', Icon: FileText },
+]
+
+/** One "Export" button with PNG and PDF inside: the map as shown (zoom and opened nodes included). */
 export function SpiderExportButtons({
   svgRef,
   organization,
@@ -13,10 +19,12 @@ export function SpiderExportButtons({
   svgRef: RefObject<SVGSVGElement | null>
   organization: string
 }) {
+  const { open, setOpen, ref } = usePopover()
   const [busy, setBusy] = useState<Format | null>(null)
   const [failed, setFailed] = useState(false)
 
   async function run(format: Format) {
+    setOpen(false)
     const svg = svgRef.current
     if (!svg || busy) return
     setBusy(format)
@@ -32,27 +40,47 @@ export function SpiderExportButtons({
     }
   }
 
-  const button =
-    'inline-flex h-9 items-center gap-1.5 rounded-lg border border-border bg-card px-3 text-[12.5px] font-medium transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60'
-
   return (
-    <div className="flex items-center gap-2">
-      {(['png', 'pdf'] as const).map((format) => (
-        <button
-          key={format}
-          type="button"
-          className={button}
-          disabled={busy !== null}
-          onClick={() => void run(format)}
+    <div ref={ref} className="relative">
+      <button
+        type="button"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        disabled={busy !== null}
+        onClick={() => setOpen(!open)}
+        className="inline-flex h-10 items-center gap-2 rounded-lg border border-border bg-surface px-3.5 text-[13px] font-semibold shadow-xs hover:border-primary/40 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
+      >
+        <Download className="size-4" aria-hidden="true" />
+        {busy ? `Exporting ${busy.toUpperCase()}…` : 'Export'}
+        <ChevronDown className="size-3.5 text-muted-foreground" aria-hidden="true" />
+      </button>
+      {open && (
+        <div
+          role="menu"
+          aria-label="Export format"
+          className="absolute right-0 z-30 mt-1 w-64 rounded-xl border border-border bg-surface p-1 shadow-2xl"
         >
-          <Download className="size-3.5" aria-hidden="true" />
-          {busy === format ? 'Exporting…' : format.toUpperCase()}
-        </button>
-      ))}
+          {FORMATS.map(({ format, label, hint, Icon }) => (
+            <button
+              key={format}
+              type="button"
+              role="menuitem"
+              onClick={() => void run(format)}
+              className="flex w-full items-start gap-3 rounded-lg px-3 py-2 text-left hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <Icon className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
+              <span>
+                <span className="block text-[13px] font-semibold">Export {label}</span>
+                <span className="block text-[11.5px] text-muted-foreground">{hint}</span>
+              </span>
+            </button>
+          ))}
+        </div>
+      )}
       {failed && (
-        <span role="alert" className="text-[12px] text-critical">
+        <p role="alert" className="absolute right-0 mt-1 w-64 text-right text-[12px] text-critical">
           The map could not be exported. Try again.
-        </span>
+        </p>
       )}
     </div>
   )

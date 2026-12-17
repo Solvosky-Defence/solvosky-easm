@@ -124,8 +124,12 @@ export function WatchListPage() {
     },
   ]
 
+  // Search, columns and filters sit in the header row next to Export (the table renders them there).
+  const [toolbarHost, setToolbarHost] = useState<HTMLDivElement | null>(null)
+
   // Tabs shared by the identifier tabs and the Subdomains tab (every subdomain found under all main domains).
   const panel = {
+    toolbarTarget: toolbarHost,
     tabs: (
       <GroupTabs
         active={group}
@@ -146,13 +150,21 @@ export function WatchListPage() {
           .filter(Boolean)
           .join(' · ')}
         actions={
-          can(me, PERMISSIONS.reportsGenerate) && (
-            <ExportControls
-              key={group}
-              params={group === 'subdomains' ? {} : table.params}
-              initialView={group === 'subdomains' ? 'subdomains' : 'identifiers'}
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            <div
+              ref={setToolbarHost}
+              className="flex flex-wrap items-center justify-end gap-2"
+              aria-label="Search and filters"
+              role="group"
             />
-          )
+            {can(me, PERMISSIONS.reportsGenerate) && (
+              <ExportControls
+                key={group}
+                params={group === 'subdomains' ? {} : table.params}
+                initialView={group === 'subdomains' ? 'subdomains' : 'identifiers'}
+              />
+            )}
+          </div>
         }
       />
 

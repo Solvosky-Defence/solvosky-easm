@@ -53,7 +53,14 @@ const columns: AdminColumn<WatchListFoundSubdomain>[] = [
  * Subdomains tab: every subdomain found under all the organisation's domains, each with the main domain it is
  * under. Inactive ones (no longer resolving) stay listed with their label.
  */
-export function FoundSubdomainsTable({ tabs }: { tabs: ReactNode }) {
+export function FoundSubdomainsTable({
+  tabs,
+  toolbarTarget,
+}: {
+  tabs: ReactNode
+  /** Where search, columns and filters go (the page header next to Export). */
+  toolbarTarget?: HTMLElement | null
+}) {
   const table = useTableState()
   const { data, isLoading, isFetching, error, refetch } = useFoundSubdomains(table.params)
 
@@ -69,6 +76,7 @@ export function FoundSubdomainsTable({ tabs }: { tabs: ReactNode }) {
       rowKey={(s) => s.name}
       tabs={tabs}
       toolbarInPanel
+      toolbarTarget={toolbarTarget}
       searchPlaceholder="Search subdomain or main domain…"
       filters={[
         {

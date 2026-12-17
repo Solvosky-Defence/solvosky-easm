@@ -49,20 +49,13 @@ export function ActivityLog({ scope, canExport }: { scope: ActivityScope; canExp
 
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <p className="text-[13px] text-muted-foreground">
-          {scope === 'users'
-            ? 'What your Analysts did: sign-ins, pages opened, findings work and exports.'
-            : 'What your Org Admins did, and changes made by SolvoSky support or the system.'}
-        </p>
-        {canExport && <ActivityExport params={query} />}
-      </div>
       <ActivityFilters
         values={filters}
         onChange={change}
         actors={actorsFor(options?.actors ?? [], scope)}
         categories={options?.categories ?? []}
         resources={options?.resources ?? []}
+        actions={canExport && <ActivityExport params={query} />}
       />
       <AdminTable
         rows={data?.items}

@@ -1,6 +1,8 @@
 import { Search, X } from 'lucide-react'
+import type { ReactNode } from 'react'
 import type { ActivityActor } from './api'
 import { ActorMultiSelect } from './ActorMultiSelect'
+import { DateRangePicker } from './DateRangePicker'
 import { CATEGORY_LABELS, RESOURCE_LABELS, labelOf } from './labels'
 
 const FIELD =
@@ -27,30 +29,82 @@ export const EMPTY_FILTERS: ActivityFilterValues = {
 export const hasFilters = (v: ActivityFilterValues) =>
   v.search.trim() !== '' || v.actor.length > 0 || !!v.category || !!v.resource || !!v.from || !!v.to
 
-/** Search, people, action type, resource type and the date range (India dates, both days included). */
+/** One row: people, action type, resource type and Clear on the left; dates, search and the actions (Export) on the right. */
 export function ActivityFilters({
   values,
   onChange,
   actors,
   categories,
   resources,
+  actions,
 }: {
   values: ActivityFilterValues
   onChange: (values: ActivityFilterValues) => void
   actors: ActivityActor[]
   categories: string[]
   resources: string[]
+  /** Buttons at the end of the row, e.g. Export. */
+  actions?: ReactNode
 }) {
   const set = <K extends keyof ActivityFilterValues>(key: K, value: ActivityFilterValues[K]) =>
     onChange({ ...values, [key]: value })
 
   return (
-    <div className="space-y-2" aria-label="Activity filters" role="search">
-      <div className="grid gap-2 md:grid-cols-[minmax(14rem,2fr)_1fr_1fr_1fr]">
-        <label className="relative block">
+    <div className="flex flex-wrap items-center gap-2" aria-label="Activity filters" role="search">
+      <div className="min-w-44 flex-1 sm:max-w-56">
+        <ActorMultiSelect
+          actors={actors}
+          selected={values.actor}
+          onChange={(ids) => set('actor', ids)}
+        />
+      </div>
+      <select
+        aria-label="Action type"
+        value={values.category}
+        onChange={(e) => set('category', e.target.value)}
+        className={`${FIELD} min-w-40`}
+      >
+        <option value="">All actions</option>
+        {categories.map((c) => (
+          <option key={c} value={c}>
+            {labelOf(CATEGORY_LABELS, c)}
+          </option>
+        ))}
+      </select>
+      <select
+        aria-label="Resource type"
+        value={values.resource}
+        onChange={(e) => set('resource', e.target.value)}
+        className={`${FIELD} min-w-44`}
+      >
+        <option value="">All resource types</option>
+        {resources.map((r) => (
+          <option key={r} value={r}>
+            {labelOf(RESOURCE_LABELS, r)}
+          </option>
+        ))}
+      </select>
+      {hasFilters(values) && (
+        <button
+          type="button"
+          onClick={() => onChange(EMPTY_FILTERS)}
+          className="inline-flex h-10 items-center gap-1.5 whitespace-nowrap rounded-lg border border-border px-3 text-[12.5px] font-medium hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <X className="size-3.5" aria-hidden="true" />
+          Clear filters
+        </button>
+      )}
+
+      {/* Dates, search and Export sit together at the end of the row. */}
+      <div className="ml-auto flex w-full flex-wrap items-center gap-2 sm:w-auto sm:flex-nowrap">
+        <DateRangePicker
+          value={{ from: values.from, to: values.to }}
+          onChange={(range) => onChange({ ...values, from: range.from, to: range.to })}
+        />
+        <label className="relative block w-full sm:w-64">
           <span className="sr-only">Search activity</span>
           <Search
-            className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+            className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
             aria-hidden="true"
           />
           <input
@@ -58,70 +112,11 @@ export function ActivityFilters({
             value={values.search}
             maxLength={100}
             onChange={(e) => set('search', e.target.value)}
-            placeholder="Search actor, action, page, details…"
-            className={`${FIELD} w-full pl-9`}
+            placeholder="Search actor, action, page…"
+            className="h-10 w-full rounded-full border border-input bg-surface pl-10 pr-4 text-[13px] shadow-xs outline-none transition-[border-color,box-shadow] hover:border-primary/40 focus:border-primary focus:ring-4 focus:ring-primary/10"
           />
         </label>
-        <ActorMultiSelect
-          actors={actors}
-          selected={values.actor}
-          onChange={(ids) => set('actor', ids)}
-        />
-        <select
-          aria-label="Action type"
-          value={values.category}
-          onChange={(e) => set('category', e.target.value)}
-          className={FIELD}
-        >
-          <option value="">All actions</option>
-          {categories.map((c) => (
-            <option key={c} value={c}>
-              {labelOf(CATEGORY_LABELS, c)}
-            </option>
-          ))}
-        </select>
-        <select
-          aria-label="Resource type"
-          value={values.resource}
-          onChange={(e) => set('resource', e.target.value)}
-          className={FIELD}
-        >
-          <option value="">All resource types</option>
-          {resources.map((r) => (
-            <option key={r} value={r}>
-              {labelOf(RESOURCE_LABELS, r)}
-            </option>
-          ))}
-        </select>
-      </div>
-      <div className="flex flex-wrap items-center gap-2">
-        <input
-          type="date"
-          aria-label="From date"
-          value={values.from}
-          max={values.to || undefined}
-          onChange={(e) => set('from', e.target.value)}
-          className={FIELD}
-        />
-        <span className="text-[12.5px] text-muted-foreground">to</span>
-        <input
-          type="date"
-          aria-label="To date"
-          value={values.to}
-          min={values.from || undefined}
-          onChange={(e) => set('to', e.target.value)}
-          className={FIELD}
-        />
-        {hasFilters(values) && (
-          <button
-            type="button"
-            onClick={() => onChange(EMPTY_FILTERS)}
-            className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-border px-3 text-[12.5px] font-medium hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            <X className="size-3.5" aria-hidden="true" />
-            Clear filters
-          </button>
-        )}
+        {actions}
       </div>
     </div>
   )

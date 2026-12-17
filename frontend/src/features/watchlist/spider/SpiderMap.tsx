@@ -21,7 +21,14 @@ const LEGEND: Risk[] = ['critical', 'high', 'medium', 'low', 'none']
  * the hosts found under it, from a host to its public IPs, and from an IP to its network (ASN). Everything comes
  * from the latest scans and refreshes while the map is open; each opened identifier's branch loads when opened.
  */
-export function SpiderMap({ canExport = false }: { canExport?: boolean }) {
+export function SpiderMap({
+  canExport = false,
+  headerTarget,
+}: {
+  canExport?: boolean
+  /** Page header row where search and export are shown (see SpiderToolbar). */
+  headerTarget?: HTMLElement | null
+}) {
   const map = useSpiderMap()
   const svgRef = useRef<SVGSVGElement>(null)
   const navigate = useNavigate()
@@ -86,6 +93,7 @@ export function SpiderMap({ canExport = false }: { canExport?: boolean }) {
             onMotion={map.setMotion}
             canExport={canExport}
             svgRef={svgRef}
+            headerTarget={headerTarget}
           />
 
           <SpiderDetails

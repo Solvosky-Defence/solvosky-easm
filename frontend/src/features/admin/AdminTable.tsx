@@ -1,6 +1,7 @@
 import { ChevronLeft, ChevronRight, Eye, Filter, Search } from 'lucide-react'
 import { Fragment, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { EmptyState, ErrorState } from '../../components/feedback/States'
 import { SkeletonRows, SkeletonStatusRow } from '../../components/ui/Skeleton'
 import { IconPopover } from '../../components/ui/Popover'
@@ -62,6 +63,7 @@ export function AdminTable<T>({
   expandedRow,
   tabs,
   toolbarInPanel = false,
+  toolbarTarget,
 }: {
   rows: T[] | undefined
   columns: AdminColumn<T>[]
@@ -89,6 +91,11 @@ export function AdminTable<T>({
   tabs?: ReactNode
   /** Shows search, columns and filters inside the panel, on the same row as the tabs, instead of above it. */
   toolbarInPanel?: boolean
+  /**
+   * Element (e.g. in the page header, next to Export) where search, columns and filters are shown instead. Until it
+   * exists (first render) the controls are not shown anywhere.
+   */
+  toolbarTarget?: HTMLElement | null
 }) {
   const server = table !== undefined
   const [localQuery, setLocalQuery] = useState('')
@@ -159,7 +166,12 @@ export function AdminTable<T>({
 
   const toolbarControls = (
     <>
-      <label className={cn('relative w-full max-w-[290px]', toolbarInPanel && 'sm:w-64')}>
+      <label
+        className={cn(
+          'relative w-full max-w-[290px]',
+          (toolbarInPanel || toolbarTarget !== undefined) && 'sm:w-64',
+        )}
+      >
         <span className="sr-only">{searchPlaceholder ?? 'Search'}</span>
         <Search
           className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
@@ -241,9 +253,13 @@ export function AdminTable<T>({
     </>
   )
 
+  const elsewhere = toolbarTarget !== undefined
+  const inPanel = toolbarInPanel && !elsewhere
+
   return (
     <div>
-      {toolbar && !toolbarInPanel && (
+      {toolbar && elsewhere && toolbarTarget && createPortal(toolbarControls, toolbarTarget)}
+      {toolbar && !toolbarInPanel && !elsewhere && (
         <div className="mb-3 flex flex-wrap items-center justify-end gap-2">{toolbarControls}</div>
       )}
 
@@ -261,10 +277,10 @@ export function AdminTable<T>({
         )}
 
         {toolbarInPanel
-          ? (tabs || toolbar) && (
+          ? (tabs || (toolbar && inPanel)) && (
               <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-border px-4 py-2.5">
                 <div className="min-w-0 flex-1">{tabs}</div>
-                {toolbar && (
+                {toolbar && inPanel && (
                   <div className="ml-auto flex w-full items-center justify-end gap-2 sm:w-auto">
                     {toolbarControls}
                   </div>
