@@ -26,7 +26,7 @@ internal enum SiteKind
     /// <summary>Redirects to the customer's own domain: most likely a defensive registration.</summary>
     RedirectToYou,
 
-    /// <summary>Has an address but no web server answered.</summary>
+    /// <summary>Has an address but no working site: nothing answered, a server error, or a bare "not found" / "not connected" page.</summary>
     Unreachable,
 
     /// <summary>No public address: nothing to visit.</summary>
@@ -48,7 +48,8 @@ internal sealed record SiteCheck(
     bool LoginForm,
     IReadOnlyList<string> BrandHits,
     string? ParkingMarker,
-    string? Error)
+    string? Error,
+    string? CertificateProblem = null)
 {
     public static readonly SiteCheck NoWebsite = new(SiteKind.NoWebsite, null, null, null, null, null, null, false, [], null, null);
     public static readonly SiteCheck NotChecked = new(SiteKind.NotChecked, null, null, null, null, null, null, false, [], null, null);
@@ -80,6 +81,21 @@ internal static partial class SiteClassifier
         "expireddomain", "expired-domain", "dns-expired", "expired.com",
     ];
 
+    /// <summary>Bot checks in front of a real site (Cloudflare, DDoS-Guard, Sucuri, Imperva …).</summary>
+    private static readonly string[] BotCheckText =
+    [
+        "just a moment", "attention required", "checking your browser", "ddos-guard", "sucuri website firewall",
+        "incapsula incident", "_cf_chl_opt",
+    ];
+
+    /// <summary>Hosting pages shown for a name that has no site yet (Wix, Firebase, Shopify, Heroku, GitHub Pages …).</summary>
+    private static readonly string[] NotConnectedText =
+    [
+        "connectyourdomain", "isn't live yet", "is not live yet", "store unavailable", "no such app", "site not found",
+        "domain not found", "dead end", "there isn't a github pages site here", "web server is down", "origin is unreachable",
+        "default web site page", "domain is not configured", "website is not configured",
+    ];
+
     public static SiteCheck Classify(PageResult page, string lookalike, string lookalikeUnicode, DomainParts original, string customerHost, IReadOnlyList<string> nameServers)
     {
         ArgumentNullException.ThrowIfNull(page);
@@ -90,7 +106,7 @@ internal static partial class SiteClassifier
 
         if (page.Status is null && page.RedirectsTo is null)
         {
-            return new SiteCheck(SiteKind.Unreachable, null, page.Url?.ToString(), null, null, null, page.CertificateIssuer, false, [], null, page.Error);
+            return new SiteCheck(SiteKind.Unreachable, null, page.Url?.ToString(), null, null, null, page.CertificateIssuer, false, [], null, page.Error, page.CertificateProblem);
         }
 
         var redirectHost = RedirectHost(page.RedirectsTo);
@@ -109,7 +125,8 @@ internal static partial class SiteClassifier
                 false,
                 [],
                 null,
-                null);
+                null,
+                page.CertificateProblem);
         }
 
         var html = page.Html.ToLowerInvariant();
@@ -140,10 +157,35 @@ internal static partial class SiteClassifier
             (_, true, false) => SiteKind.BrandContent,
             (true, false, false) => SiteKind.Live, // a login form without the brand: shown in the evidence
             (_, _, true) => SiteKind.Parked,
-            _ => page.Status is >= 200 and < 400 ? SiteKind.Live : SiteKind.Unreachable,
+            _ => ServerAnswered(page.Status, title, html) ? SiteKind.Live : SiteKind.Unreachable,
         };
 
-        return new SiteCheck(kind, page.Status, page.Url?.ToString(), title, null, server, page.CertificateIssuer, login, hits, parking, page.Error);
+        return new SiteCheck(kind, page.Status, page.Url?.ToString(), title, null, server, page.CertificateIssuer, login, hits, parking, page.Error, page.CertificateProblem);
+    }
+
+    /// <summary>
+    /// Whether a web server really serves a site here, also when it answered with an error code: a bot check (Cloudflare
+    /// "Just a moment…"), "403 Forbidden" or a sign-in prompt is a site that turns automated visitors away, and an error
+    /// code on a page with its own title is a site too. Not a site: server errors (5xx, Cloudflare 52x "origin down") and
+    /// bare "not found" or hosting "not connected yet" pages.
+    /// </summary>
+    internal static bool ServerAnswered(int? status, string? title, string html)
+    {
+        var lowerTitle = title?.ToLowerInvariant() ?? string.Empty;
+        if (BotCheckText.Any(t => lowerTitle.Contains(t, StringComparison.Ordinal) || html.Contains(t, StringComparison.Ordinal)))
+        {
+            return true;
+        }
+
+        return status switch
+        {
+            >= 200 and < 400 => !NotConnectedText.Any(t => lowerTitle.Contains(t, StringComparison.Ordinal)),
+            401 or 403 or 407 or 429 => true,
+            >= 400 and < 500 => lowerTitle.Length > 0
+                && !NotConnectedText.Any(t => lowerTitle.Contains(t, StringComparison.Ordinal))
+                && !GenericErrorTitle().IsMatch(lowerTitle),
+            _ => false,
+        };
     }
 
     /// <summary>The page title, decoded and cut to 120 characters; null without one.</summary>
@@ -217,4 +259,8 @@ internal static partial class SiteClassifier
 
     [GeneratedRegex(@"\s+", RegexOptions.CultureInvariant, 200)]
     private static partial Regex Spaces();
+
+    /// <summary>A bare error title ("404", "Not Found", "Error", "410 Gone", "400 Bad Request").</summary>
+    [GeneratedRegex(@"^\s*(error\b|\d{3}\b|.*\bnot found\b|.*\bbad request\b|.*\bgone\s*$)", RegexOptions.CultureInvariant, 200)]
+    private static partial Regex GenericErrorTitle();
 }

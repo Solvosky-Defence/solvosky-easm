@@ -152,7 +152,7 @@ public sealed class DomainImpersonationTests
         var outcome = ImpersonationRules.Evaluate(Facts(registration: new RegistrationCheck(WhoisOutcome.Found, Whois(Now.AddDays(-400)))));
 
         outcome.Evidence.Columns["site"].ShouldBe(new CellValue("No", "bad"));
-        outcome.Evidence.Checks.Select(c => c.Status).ShouldBe(["94% similar", "Resolves", "No MX record", "Registered", "No website", "Not listed"]);
+        outcome.Evidence.Checks.Select(c => c.Status).ShouldBe(["94% similar", "Resolves", "No MX record", "Registered", "No website"]);
     }
 
     [Fact]
@@ -174,6 +174,46 @@ public sealed class DomainImpersonationTests
     [Fact]
     public void Site_NoAnswerIsUnreachable() =>
         Classify(PageResult.Failed("timeout"), "varachha.com").Kind.ShouldBe(SiteKind.Unreachable);
+
+    [Theory] // pages seen in a live scan: the server answered with an error code, yet a browser shows a site
+    [InlineData(403, "<title>Just a moment...</title>")] // Cloudflare bot check
+    [InlineData(403, "<title>Attention Required! | Cloudflare</title>")]
+    [InlineData(403, "<title>403 Forbidden</title>")]
+    [InlineData(401, "")]
+    [InlineData(503, "<title>Just a moment...</title>")]
+    [InlineData(410, "<title>体育直播导航 · 绿茵赛场</title>")] // besbl.com: a real page sent as 410
+    [InlineData(200, "<title>Grupa Pino</title>")]
+    public void Site_ErrorCodeFromARealSiteIsAWebsite(int status, string html)
+    {
+        var site = Classify(Page(status, html), "lookalike.example");
+
+        site.Kind.ShouldBe(SiteKind.Live);
+        ImpersonationRules.Evaluate(Facts(site: site)).Evidence.Columns["site"].ShouldBe(new CellValue("Yes", "good"));
+    }
+
+    [Theory] // no working site: server errors, bare "not found" and hosting "not connected" pages
+    [InlineData(404, "<title>Not Found</title>")]
+    [InlineData(404, "")]
+    [InlineData(404, "<title>ConnectYourDomain Error | Wix.com</title>")]
+    [InlineData(404, "<title>This app isn't live yet</title>")]
+    [InlineData(404, "<title>Dead End</title>")]
+    [InlineData(402, "<title>Store unavailable</title>")]
+    [InlineData(521, "<title>bxsbl.com | 521: Web server is down</title>")]
+    [InlineData(503, "")]
+    [InlineData(500, "<title>Welcome</title>")]
+    public void Site_ServerErrorOrNotConnectedPageIsNoWebsite(int status, string html) =>
+        Classify(Page(status, html), "lookalike.example").Kind.ShouldBe(SiteKind.Unreachable);
+
+    [Fact]
+    public void Site_InvalidCertificateIsShownInTheWebsiteCard()
+    {
+        var page = Page(200, "<title>Grupa Pino</title>") with { CertificateProblem = "not trusted (self-signed, expired or unknown issuer)" };
+        var site = Classify(page, "lookalike.example");
+
+        site.Kind.ShouldBe(SiteKind.Live);
+        ImpersonationRules.Evaluate(Facts(site: site)).Evidence.Checks.Single(c => c.Name == "Website").Lines
+            .ShouldContain("Certificate: not trusted (self-signed, expired or unknown issuer) (browsers show a warning)");
+    }
 
     [Fact]
     public void Rules_PhishingListAndLoginPagesAreCritical()
@@ -222,7 +262,7 @@ public sealed class DomainImpersonationTests
         outcome.Evidence.Columns["site"].ShouldBe(new CellValue("Yes", "good"));
         outcome.Evidence.Checks.Single(c => c.Name == "Website").Status.ShouldBe("Parked");
         outcome.Evidence.Columns["lookalike"].Text.ShouldBe("varachha.com");
-        outcome.Evidence.Checks.Select(c => c.Name).ShouldBe(["Look-alike", "DNS", "Mail (MX)", "Registration", "Website", "Threat lists"]);
+        outcome.Evidence.Checks.Select(c => c.Name).ShouldBe(["Look-alike", "DNS", "Mail (MX)", "Registration", "Website"]);
     }
 
     private static SiteCheck Classify(PageResult page, string lookalike) =>
