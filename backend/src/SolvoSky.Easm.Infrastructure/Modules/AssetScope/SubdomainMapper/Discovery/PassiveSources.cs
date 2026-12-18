@@ -3,6 +3,8 @@ using System.Net;
 using System.Text;
 using System.Text.RegularExpressions;
 
+using SolvoSky.Easm.Infrastructure.Scanning;
+
 namespace SolvoSky.Easm.Infrastructure.Modules.AssetScope.SubdomainMapper.Discovery;
 
 /// <summary>
@@ -27,8 +29,21 @@ internal abstract class TextSubdomainSource(IHttpClientFactory httpClientFactory
     /// <summary>A body that is a refusal in disguise (HTTP 200 with "API count exceeded" …) → error code.</summary>
     protected virtual string? RefusalCode(string body) => null;
 
+    /// <summary>Adds an API key or other header to each request (none by default).</summary>
+    protected virtual void AddHeaders(HttpRequestMessage request)
+    {
+    }
+
+    /// <summary>A source that needs a key it does not have is skipped (recorded, not counted as a failure).</summary>
+    protected virtual bool CanRun => true;
+
     public async Task<SourceResult> FindAsync(string rootDomain, int maxNames, CancellationToken cancellationToken)
     {
+        if (!CanRun)
+        {
+            return new SourceResult(Name, [], false, "no_api_key", Optional: true);
+        }
+
         string? lastError = null;
         for (var attempt = 1; attempt <= 2; attempt++)
         {
@@ -36,8 +51,10 @@ internal abstract class TextSubdomainSource(IHttpClientFactory httpClientFactory
             timeout.CancelAfter(RequestTimeout);
             try
             {
+                using var request = new HttpRequestMessage(HttpMethod.Get, BuildUrl(rootDomain));
+                AddHeaders(request);
                 using var response = await httpClientFactory.CreateClient(HttpClientName)
-                    .GetAsync(BuildUrl(rootDomain), HttpCompletionOption.ResponseHeadersRead, timeout.Token)
+                    .SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token)
                     .ConfigureAwait(false);
                 if (response.StatusCode == HttpStatusCode.TooManyRequests)
                 {
@@ -155,22 +172,31 @@ internal sealed class HackerTargetSource(IHttpClientFactory httpClientFactory) :
         : null;
 }
 
-/// <summary>AlienVault OTX passive DNS (free, no key needed for this endpoint).</summary>
-internal sealed class AlienVaultSource(IHttpClientFactory httpClientFactory) : TextSubdomainSource(httpClientFactory)
+/// <summary>
+/// AlienVault OTX passive DNS. OTX now answers 403 "Authentication required" without a key, so the source runs only
+/// with a free OTX key (<c>Scanning:OtxApiKey</c>, secret store only) and is skipped otherwise.
+/// </summary>
+internal sealed class AlienVaultSource(IHttpClientFactory httpClientFactory, Microsoft.Extensions.Options.IOptions<ScanningOptions> options)
+    : TextSubdomainSource(httpClientFactory)
 {
     public override string Name => "alienvault";
+
+    protected override bool CanRun => !string.IsNullOrWhiteSpace(options.Value.OtxApiKey);
+
+    protected override void AddHeaders(HttpRequestMessage request) =>
+        request.Headers.TryAddWithoutValidation("X-OTX-API-KEY", options.Value.OtxApiKey!.Trim());
 
     protected override Uri BuildUrl(string rootDomain) =>
         new($"https://otx.alienvault.com/api/v1/indicators/domain/{Uri.EscapeDataString(rootDomain)}/passive_dns");
 }
 
-/// <summary>Anubis (jldc.me) subdomain index – a JSON list of names.</summary>
-internal sealed class AnubisSource(IHttpClientFactory httpClientFactory) : TextSubdomainSource(httpClientFactory)
+/// <summary>RapidDNS: a free passive DNS index (an HTML page listing the domain's known host names).</summary>
+internal sealed class RapidDnsSource(IHttpClientFactory httpClientFactory) : TextSubdomainSource(httpClientFactory)
 {
-    public override string Name => "anubis";
+    public override string Name => "rapiddns";
 
     protected override Uri BuildUrl(string rootDomain) =>
-        new($"https://jldc.me/anubis/subdomains/{Uri.EscapeDataString(rootDomain)}");
+        new($"https://rapiddns.io/subdomain/{Uri.EscapeDataString(rootDomain)}?full=1");
 }
 
 /// <summary>Internet Archive (Wayback Machine) CDX index: every host of the domain ever archived.</summary>

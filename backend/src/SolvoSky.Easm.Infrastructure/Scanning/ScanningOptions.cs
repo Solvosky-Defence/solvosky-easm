@@ -67,6 +67,9 @@ public sealed class ScanningOptions
     /// <summary>Optional Cert Spotter API key for higher limits. Secret store / user-secrets only, never appsettings.</summary>
     public string? CertSpotterApiKey { get; set; }
 
+    /// <summary>Optional free AlienVault OTX key; without it the OTX passive DNS source is skipped. Secret store only.</summary>
+    public string? OtxApiKey { get; set; }
+
     /// <summary>
     /// Also try a built-in list of common host names (www, mail, vpn, api, uat …) through the two DoH resolvers.
     /// Finds hosts no public source knows; a few hundred DNS lookups per domain, paced like every other lookup.

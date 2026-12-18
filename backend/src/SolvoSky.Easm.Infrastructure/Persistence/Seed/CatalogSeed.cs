@@ -181,7 +181,8 @@ internal static class CatalogSeed
         ["assetscope/subdomain-mapper"] =
         [
             AlertId, new("subdomain", "Subdomain", ColumnKind.Domain), new("ip", "IP", ColumnKind.Mono),
-            new("issuedBy", "Issued by", ColumnKind.Text, Optional: true), new("state", "State", ColumnKind.Muted, Optional: true),
+            new("issuedBy", "Issued by", ColumnKind.Text, Optional: true, Hidden: true), // kept for export, not shown in the table
+            new("state", "State", ColumnKind.Muted, Optional: true),
             SeverityCol(), StatusCol, Detected(), ActionsCol,
         ],
         ["assetscope/whois-watchguard"] =

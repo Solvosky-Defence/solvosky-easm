@@ -378,9 +378,18 @@ internal sealed partial class SubdomainMapperScanner(
         await findings.PreloadAsync(ModuleCode, SubModuleCode, FindingType, seen.Concat(gone), cancellationToken).ConfigureAwait(false);
         var opened = 0;
         var resolved = 0;
+        // Only running hosts get a finding (resolving now and answering on HTTP or HTTPS). A host that resolves but
+        // does not answer stays an asset (other modules still use it) and its earlier finding resolves like a gone one.
         foreach (var asset in seen)
         {
-            opened += await findings.UpsertAsync(ModuleCode, SubModuleCode, FindingType, asset, asset.Value, SubdomainRules.Evaluate(asset), cancellationToken).ConfigureAwait(false);
+            if (probe is null || IsRunning(asset))
+            {
+                opened += await findings.UpsertAsync(ModuleCode, SubModuleCode, FindingType, asset, asset.Value, SubdomainRules.Evaluate(asset), cancellationToken).ConfigureAwait(false);
+            }
+            else
+            {
+                resolved += await findings.MissingAsync(ModuleCode, SubModuleCode, FindingType, asset, cancellationToken).ConfigureAwait(false);
+            }
         }
 
         foreach (var asset in gone)
@@ -442,6 +451,9 @@ internal sealed partial class SubdomainMapperScanner(
         ResolutionKind.Resolved => resolution.Addresses.Count > 0 || string.Equals(name, root, StringComparison.Ordinal),
         _ => false,
     };
+
+    /// <summary>A running host: our own probe got an HTTP or HTTPS answer from it (any status code).</summary>
+    internal static bool IsRunning(Asset asset) => asset.HttpStatus is not null || asset.HttpsStatus is not null;
 
     private static bool IsWildcardMatch(Resolution resolution, Wildcard? wildcard)
     {
