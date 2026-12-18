@@ -191,7 +191,7 @@ internal static class CatalogSeed
             new("registeredAt", "Registered date", ColumnKind.Date, Optional: true),
             new("location", "Location", ColumnKind.Muted, Optional: true, Sortable: false),
             new("expiresAt", "Expiry date", ColumnKind.Expiry), new("privacy", "WHOIS privacy", ColumnKind.Privacy, Optional: true),
-            SeverityCol(), StatusCol, Detected(), ActionsCol,
+            SeverityCol() with { Hidden = true }, StatusCol with { Hidden = true }, Detected(), ActionsCol, // no severity or status here
         ],
         ["surfacewatch/open-ports"] =
         [
@@ -341,8 +341,9 @@ internal static class CatalogSeed
     {
         string[] endKeys = ["severity", "status", "detected", "actions"];
         var severity = columns.FirstOrDefault(c => c.Key == "severity") ?? SeverityCol();
+        var status = columns.FirstOrDefault(c => c.Key == "status") ?? StatusCol; // a sub-module may hide it
         var detected = columns.FirstOrDefault(c => c.Key == "detected") ?? Detected();
-        return [.. columns.Where(c => !endKeys.Contains(c.Key)), severity, StatusCol, detected, ActionsCol];
+        return [.. columns.Where(c => !endKeys.Contains(c.Key)), severity, status, detected, ActionsCol];
     }
 
     /// <summary>Every column seed row; sub-modules without an entry get no columns (generic table).</summary>
