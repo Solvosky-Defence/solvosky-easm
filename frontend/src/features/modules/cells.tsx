@@ -4,8 +4,10 @@ import {
   ExternalLink,
   Eye,
   EyeOff,
+  Globe,
   Lock,
   LockOpen,
+  Mail,
   MessageSquare,
   ShieldAlert,
   ShieldCheck,
@@ -139,7 +141,7 @@ export function Cell({
   const main = renderMain()
 
   // Optional second line (description, full URL) under text-like values.
-  if (subText && ['text', 'domain', 'mono', 'monoStrong', 'muted'].includes(kind)) {
+  if (subText && ['text', 'domain', 'mono', 'monoStrong', 'muted', 'lookalike'].includes(kind)) {
     return (
       <span className="flex min-w-0 flex-col">
         {main}
@@ -474,6 +476,58 @@ export function Cell({
         return <LiveStateIcon state={text} />
       case 'privacy':
         return <PrivacyIcon value={text} />
+      case 'indicator':
+        return <IndicatorIcon field={field} text={text} tone={asText(row[`${field}Tone`])} />
+      case 'similarity': {
+        // Look-alike similarity: the higher, the more dangerous (red), unlike a trust score.
+        if (value === null || value === undefined || value === '') return <span>—</span>
+        const similarity = Math.max(0, Math.min(100, Number(value) || 0))
+        const color =
+          similarity >= 85
+            ? 'var(--critical)'
+            : similarity >= 70
+              ? 'var(--amber)'
+              : 'var(--muted-foreground)'
+        return (
+          <span className="flex min-w-28 items-center gap-2" title={`${similarity}% similar`}>
+            <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-surface-2">
+              <span
+                className="block h-full rounded-full"
+                style={{ width: `${similarity}%`, background: color }}
+              />
+            </span>
+            <span className="font-mono text-[11px] tabular-nums">{similarity}%</span>
+          </span>
+        )
+      }
+      case 'lookalike': {
+        // A look-alike domain, opened in a new tab on purpose (it may be a phishing site): no referrer, no handle
+        // back to this page, and the warning in the tooltip. Unicode names link to their punycode form.
+        const href = hostLink(/\((xn--[^)\s]+)\)$/.exec(text)?.[1] ?? text)
+        return href ? (
+          <a
+            href={href}
+            target="_blank"
+            rel="noopener noreferrer nofollow"
+            title={`Open ${href} in a new tab – it may be a phishing site`}
+            aria-label={`${text} (opens the look-alike site in a new tab)`}
+            className="group inline-flex items-center gap-1 font-sans text-[13px] font-bold tracking-tight text-foreground underline-offset-2 hover:underline"
+          >
+            {text}
+            <ExternalLink
+              className="size-3 shrink-0 opacity-60 group-hover:opacity-100"
+              aria-hidden="true"
+            />
+          </a>
+        ) : (
+          <span
+            className="font-sans text-[13px] font-bold tracking-tight text-foreground"
+            title={text}
+          >
+            {text}
+          </span>
+        )
+      }
       case 'verdict':
         return <VerdictBadge text={text} tone={asText(row[`${field}Tone`])} />
       case 'check':
@@ -542,7 +596,7 @@ export function CheckPill({ text, tone }: { text: string; tone: string }) {
   return (
     <span
       className={cn(
-        'inline-block max-w-[16rem] truncate whitespace-nowrap rounded-full border px-2 py-0.5 align-middle text-[11px] font-semibold',
+        'inline-block max-w-[min(16rem,100%)] truncate whitespace-nowrap rounded-full border px-2 py-0.5 align-middle text-[11px] font-semibold',
         checkToneClass[tone] ?? checkToneClass.neutral,
       )}
       title={text}
@@ -589,6 +643,44 @@ function StatusIcon({
       <Icon className={cn('size-5 shrink-0', color)} aria-hidden="true" />
       <span
         className="pointer-events-none absolute bottom-full left-1/2 z-20 mb-1.5 -translate-x-1/2 whitespace-nowrap rounded-md border border-border bg-popover px-2 py-1 text-[11px] font-semibold text-popover-foreground opacity-0 shadow-lg transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100"
+        aria-hidden="true"
+      >
+        <span className={color}>●</span> {label}
+      </span>
+    </span>
+  )
+}
+
+const indicatorIcons: Record<string, LucideIcon> = { mx: Mail, site: Globe }
+const indicatorNames: Record<string, string> = { mx: 'MX record', site: 'Website' }
+
+/**
+ * One check as a symbol (Domain Impersonation MX, Site): the icon comes from the column, the colour from the tone
+ * (green = found, red = not found, grey = unknown) and the tooltip says only Yes or No (details are in the evidence).
+ */
+export function IndicatorIcon({
+  field,
+  text,
+  tone,
+}: {
+  field: string
+  text: string
+  tone: string
+}) {
+  const Icon = indicatorIcons[field] ?? CircleHelp
+  const color = tone ? toneTextClass(tone) : 'text-muted-foreground'
+  const answer = text && text !== '—' ? text : 'Unknown'
+  const label = indicatorNames[field] ? `${indicatorNames[field]}: ${answer}` : answer
+  return (
+    <span
+      className="group relative inline-flex rounded outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      tabIndex={0}
+      role="img"
+      aria-label={label}
+    >
+      <Icon className={cn('size-5 shrink-0', color)} aria-hidden="true" />
+      <span
+        className="pointer-events-none absolute bottom-full left-1/2 z-20 mb-1.5 w-max max-w-xs -translate-x-1/2 rounded-md border border-border bg-popover px-2 py-1 text-[11px] font-semibold text-popover-foreground opacity-0 shadow-lg transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100"
         aria-hidden="true"
       >
         <span className={color}>●</span> {label}

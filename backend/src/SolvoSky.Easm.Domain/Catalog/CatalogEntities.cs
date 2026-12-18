@@ -105,6 +105,12 @@ public enum ColumnKind
 
     /// <summary>WHOIS privacy shown as an icon (Enabled / Disabled / Unknown) with a tooltip.</summary>
     Privacy,
+
+    /// <summary>
+    /// One check as a symbol (e.g. MX configured, registrar known, website live); the icon comes from the column key,
+    /// the colour from the row data's tone and the text is the tooltip.
+    /// </summary>
+    Indicator,
 }
 
 /// <summary>

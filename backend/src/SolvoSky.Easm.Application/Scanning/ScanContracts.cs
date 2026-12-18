@@ -36,6 +36,10 @@ public static class ScanModules
     public const string LibraryScanner = "library-scanner";
     public const string AdminPortal = "admin-portal";
 
+    /// <summary>Shown as "Brand Defense"; only Domain Impersonation has a scanner so far.</summary>
+    public const string BrandGuard = "brandguard";
+    public const string DomainImpersonation = "domain-impersonation";
+
     /// <summary>Former module, merged into Asset Radar (hidden in the catalogue; no scans).</summary>
     public const string InfraSight = "infrasight";
     public const string TechStack = "tech-stack";
@@ -68,6 +72,9 @@ public static class ScanModules
             // Vulnerabilities works on the software Tech Stack and Open Ports found on the identifiers' servers;
             // Library Scanner checks the live web sites of domains and subdomains.
             [VulnIntel] = new HashSet<string>(StringComparer.Ordinal) { DomainType, SubdomainType, IpAddressType },
+
+            // Domain Impersonation looks for look-alikes of the registered domain behind each domain or subdomain.
+            [BrandGuard] = new HashSet<string>(StringComparer.Ordinal) { DomainType, SubdomainType },
         };
 
     public static IReadOnlyList<string> SubModulesOf(string moduleCode) => moduleCode switch
@@ -77,6 +84,7 @@ public static class ScanModules
         SurfaceWatch => [HeaderHealth, CertPulse, OpenPorts, SubdomainTakeover, Waflyzer, AdminPortal],
         RepuTrac => [IpReputation, DomainReputation],
         VulnIntel => [Vulnerabilities, LibraryScanner],
+        BrandGuard => [DomainImpersonation],
         _ => [],
     };
 
@@ -106,6 +114,7 @@ public static class ScanModules
         DomainReputation => "TR-DR",
         Vulnerabilities => "VR-VU",
         LibraryScanner => "VR-VL",
+        DomainImpersonation => "BD-DI",
         _ => throw new ArgumentOutOfRangeException(nameof(subModuleCode), "No reference prefix for this sub-module."),
     };
 

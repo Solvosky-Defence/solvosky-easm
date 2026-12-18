@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 
 using SolvoSky.Easm.Application.Common.Paging;
 using SolvoSky.Easm.Application.Findings;
+using SolvoSky.Easm.Application.Modules.BrandGuard;
 using SolvoSky.Easm.Application.Modules.InfraSight;
 using SolvoSky.Easm.Application.Modules.MailShield;
 using SolvoSky.Easm.Application.Modules.RepuTrac;
@@ -209,6 +210,10 @@ internal sealed class FindingQueries(EasmDbContext db) : IFindingQueries
 
             case ScanModules.AdminPortal:
                 await AddEvidenceGroupsAsync(groups, findings, AdminPortalColumns.Groups, cancellationToken).ConfigureAwait(false);
+                break;
+
+            case ScanModules.DomainImpersonation:
+                await AddEvidenceGroupsAsync(groups, findings, DomainImpersonationColumns.Groups, cancellationToken).ConfigureAwait(false);
                 break;
         }
 
@@ -549,6 +554,7 @@ internal sealed class FindingQueries(EasmDbContext db) : IFindingQueries
             Evidence = s.Finding.ModuleCode == ScanModules.MailShield || s.Finding.SubModuleCode == ScanModules.TechStack
                 || s.Finding.SubModuleCode == ScanModules.HistoricIp || s.Finding.ModuleCode == ScanModules.SurfaceWatch
                 || s.Finding.ModuleCode == ScanModules.RepuTrac || s.Finding.ModuleCode == ScanModules.VulnIntel
+                || s.Finding.ModuleCode == ScanModules.BrandGuard
                 ? s.Finding.Evidence
                 : null,
         });

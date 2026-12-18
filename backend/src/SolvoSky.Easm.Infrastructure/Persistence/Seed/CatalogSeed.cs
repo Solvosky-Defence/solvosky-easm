@@ -45,14 +45,15 @@ internal static class CatalogSeed
     /// </summary>
     private static readonly Module[] ModuleData =
     [
-        new("brandguard", "Brand Defense", "Brand impersonation, rogue apps, code exposure and brand mentions.", CatalogStatus.ComingSoon,
+        // Domain Impersonation scans (migration 20261231000021); the other sub-modules are still Coming soon.
+        new("brandguard", "Brand Defense", "Brand impersonation, rogue apps, code exposure and brand mentions.", CatalogStatus.Active,
         [
-            new("social-presence", "Social Surveillance"),
-            new("rogue-app-detection", "Rogue Apps"),
+            new("social-presence", "Social Surveillance", CatalogStatus.ComingSoon),
+            new("rogue-app-detection", "Rogue Apps", CatalogStatus.ComingSoon),
             new("domain-impersonation", "Domain Impersonation"),
-            new("fake-website-detection", "Web Impersonation"),
-            new("code-exposure", "Code Exposure"),
-            new("brandmention-radar", "Brand Mentions"),
+            new("fake-website-detection", "Web Impersonation", CatalogStatus.ComingSoon),
+            new("code-exposure", "Code Exposure", CatalogStatus.ComingSoon),
+            new("brandmention-radar", "Brand Mentions", CatalogStatus.ComingSoon),
             new("brand-visibility", "Brand Visibility", CatalogStatus.Hidden),
         ]),
         new("assetscope", "Asset Radar", "Subdomain discovery, domain registration, IP history and technology fingerprints.", CatalogStatus.Active,
@@ -291,11 +292,21 @@ internal static class CatalogSeed
         ],
         ["brandguard/social-presence"] = Brand("Profile name", "Platform"),
         ["brandguard/rogue-app-detection"] = Brand("Application", "Platform", new Col("indicators", "Threat indicators", ColumnKind.Tags, Optional: true)),
+        // One row per registered look-alike; MX, Registrar and Site are symbols (tooltip = details). The hidden columns
+        // can be shown from the Columns menu; every detail is also in the row's evidence cards.
         ["brandguard/domain-impersonation"] =
         [
-            new("domain", "Domain", ColumnKind.Domain), new("ip", "IP", ColumnKind.Mono),
-            new("location", "Location", ColumnKind.Text, Optional: true), new("favicon", "Favicon check", ColumnKind.Muted, Optional: true),
-            new("mx", "MX record", ColumnKind.Muted), SeverityCol("Risk"), StatusCol, Detected("Detected date"), ActionsCol,
+            AlertId, new("domain", "Domain", ColumnKind.Domain, Sortable: false),
+            new("similarity", "Similarity", ColumnKind.Score, Sortable: false),
+            new("mx", "MX", ColumnKind.Indicator, Sortable: false),
+            new("site", "Site", ColumnKind.Indicator, Sortable: false),
+            new("ip", "IP", ColumnKind.Mono, Optional: true, Sortable: false, Hidden: true),
+            new("location", "Location", ColumnKind.Text, Optional: true, Sortable: false, Hidden: true),
+            new("registered", "Registered on", ColumnKind.Mono, Optional: true, Sortable: false, Hidden: true),
+            new("technique", "Technique", ColumnKind.Muted, Optional: true, Sortable: false, Hidden: true),
+            new("nameservers", "Name servers", ColumnKind.Muted, Optional: true, Sortable: false, Hidden: true),
+            new("title", "Page title", ColumnKind.LongText, Optional: true, Sortable: false, Hidden: true),
+            SeverityCol(), StatusCol, Detected("Detection date"), ActionsCol,
         ],
         ["brandguard/fake-website-detection"] = Brand("Website", "Site type"),
         ["brandguard/code-exposure"] = Brand("Repository", "Leak type"),

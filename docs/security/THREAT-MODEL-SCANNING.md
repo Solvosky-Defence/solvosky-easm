@@ -24,6 +24,7 @@ Method: STRIDE per element; each control is mapped to the code or test that enfo
 | T9 | CSV / formula injection in exports (Tampering) | Cells starting with `= + - @ TAB CR` are prefixed with `'`; export rate limit | `ExportFindingsHandler.Cell`; `FindingLifecycleTests.CsvCells_CannotRunFormulas` |
 | T10 | Third-party API keys leaking (Information disclosure) | Optional keys (Cert Spotter) only in user-secrets / the secret store, never in appsettings or git; gitleaks in CI | `ScanningOptions.CertSpotterApiKey`, `.gitleaks.toml` |
 | T11 | A crashed Worker leaves scans stuck (DoS) | Leases expire after 5 minutes and another Worker continues; at most 3 attempts, then Failed | `ScanJobRunner.ClaimNextAsync`, `ScanJob.Fail` |
+| T12 | Brand Defense contacts domains that are **not** the customer's (look-alikes, possibly phishing sites run by attackers) (Elevation, Tampering) | Only names generated from a verified domain or seen in public certificate logs / newly registered domain lists for its brand (only the brand word is sent to crt.sh; the WhoisDS lists are downloaded whole, nothing is sent); DNS questions go to Google / Cloudflare, never to the look-alike's servers; the look-alike itself gets at most one GET of its home page per scan through `SafeHttpProbe` (pinned public addresses, ports 80/443, valid certificates, no cookies, size-capped, off-site redirects not followed) – no form is sent, no login tried, no file downloaded; page text is stored clipped and shown as plain text; the UI opens a look-alike only when the user clicks it, in a new tab with no referrer and no handle back to the app (`noopener noreferrer`), and warns in the tooltip that it may be a phishing site | `DomainImpersonationScanner`, `SiteClassifier`, `cells.tsx` (`lookalike`); `DomainImpersonationTests` |
 
 ## Accepted risks / follow-ups
 - Ownership is no longer checked per identifier (decision 2026-12-02): we rely on the Super Admin entering only
@@ -31,7 +32,10 @@ Method: STRIDE per element; each control is mapped to the code or test that enfo
   follow-up: automatic proof of control (DNS TXT record) before Active scanning modules are added.
 - IP geolocation (ipapi.co) receives only public IP addresses found by scans – never host names, organisation names or
   user data; results are cached so each address is sent at most once a month.
-- Passive sources are third parties (crt.sh, Cert Spotter, HackerTarget, AlienVault OTX, Anubis, Wayback Machine, urlscan.io): they learn which domains we look up. Acceptable because
+- Passive sources are third parties (crt.sh, Cert Spotter, HackerTarget, AlienVault OTX, Anubis, Wayback Machine, urlscan.io): they learn which domains we look up. Brand Defense sends crt.sh only the brand word of a verified domain (`kalupur%`); the WhoisDS lists are downloaded whole, so WhoisDS learns nothing about customers. Acceptable because
   certificate transparency data is public; revisit if a customer objects.
+- Domain Impersonation: the operators of look-alike sites see one request from the scanner's address and User-Agent
+  per scan; they may learn that the brand is being watched. Accepted (the same as any brand-protection service);
+  a proxy or rotating egress can be added later if a customer objects.
 - Scanners run inside the Worker process, not in separate containers. T2/T3 controls are in code; container isolation
   (no route to internal networks) is required for production hosting (Phase K).

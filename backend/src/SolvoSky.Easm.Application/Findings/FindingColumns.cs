@@ -2,6 +2,7 @@ using System.Globalization;
 
 using SolvoSky.Easm.Application.Admin;
 using SolvoSky.Easm.Application.Modules.AssetScope;
+using SolvoSky.Easm.Application.Modules.BrandGuard;
 using SolvoSky.Easm.Application.Modules.InfraSight;
 using SolvoSky.Easm.Application.Modules.MailShield;
 using SolvoSky.Easm.Application.Modules.RepuTrac;
@@ -110,6 +111,10 @@ public static class FindingColumns
 
             case ScanModules.AdminPortal:
                 AdminPortalColumns.Fill(data, row);
+                break;
+
+            case ScanModules.DomainImpersonation:
+                DomainImpersonationColumns.Fill(data, row);
                 break;
 
             default:
