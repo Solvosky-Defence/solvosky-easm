@@ -104,6 +104,9 @@ internal sealed partial class SafeHttpProbe : IDisposable
     /// Only <see cref="FetchPanelAsync"/> connects to them, and only for an address our own code builds.
     /// </summary>
     public static readonly IReadOnlySet<int> PanelPorts = new HashSet<int> { 2082, 2083, 2086, 2087, 2096, 2222, 8443, 8880, 9090, 10000 };
+
+    /// <summary>Ports the certificate-tolerant client may connect to: the panel ports and HTTPS (<see cref="FetchHomeAnyCertificateAsync"/>).</summary>
+    private static readonly IReadOnlySet<int> AnyCertificatePorts = new HashSet<int>(PanelPorts) { 443 };
     private static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(8);
 
     private readonly ConcurrentDictionary<string, IReadOnlyList<IPAddress>> pinned = new(StringComparer.Ordinal);
@@ -179,7 +182,7 @@ internal sealed partial class SafeHttpProbe : IDisposable
             MaxResponseHeadersLength = 32,
             ConnectCallback = (context, cancellationToken) =>
                 pinned.TryGetValue(PinKey(context.DnsEndPoint.Host), out var addresses)
-                    ? OutboundSafety.ConnectPublicAsync(context.DnsEndPoint, PanelPorts, addresses, cancellationToken)
+                    ? OutboundSafety.ConnectPublicAsync(context.DnsEndPoint, AnyCertificatePorts, addresses, cancellationToken)
                     : throw new HttpRequestException(HttpRequestError.ConnectionError, "Host was not proven by the scanner."),
             SslOptions = new SslClientAuthenticationOptions
             {
@@ -405,6 +408,38 @@ internal sealed partial class SafeHttpProbe : IDisposable
 
             var plain = await SendOnceAsync(new Uri($"http://{host}:{port.ToString(CultureInfo.InvariantCulture)}{pathAndQuery}"), host, cancellationToken, panelClient).ConfigureAwait(false);
             return plain.Status is not null ? plain : page;
+        }
+        finally
+        {
+            pinned.TryRemove(key, out _);
+        }
+    }
+
+    /// <summary>
+    /// One GET of https://host/ that accepts a certificate that is not valid (expired, self-signed, issued for another
+    /// name) and reports its problem in <see cref="PageResult.CertificateProblem"/>: a browser shows such a site after a
+    /// warning, so it is a website. Used only after <see cref="FetchPageAsync(string, IReadOnlyList{IPAddress}, CancellationToken)"/>
+    /// failed with <c>tls_invalid</c>. Same safety as <see cref="FetchPanelAsync"/>: pinned public addresses, port 443, the page
+    /// is only read (nothing sent, no cookies), no redirect followed, 64 KB.
+    /// </summary>
+    public async Task<PageResult> FetchHomeAnyCertificateAsync(string host, IReadOnlyList<IPAddress> addresses, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(host);
+        ArgumentNullException.ThrowIfNull(addresses);
+        var publicAddresses = addresses.Where(IpRanges.IsPublic).ToList();
+        if (publicAddresses.Count == 0)
+        {
+            return PageResult.Failed("no_public_address");
+        }
+
+        var key = PinKey(host);
+        host = UriHost(host);
+        pinned[key] = publicAddresses;
+        try
+        {
+            panelCertificates.TryRemove(key, out _);
+            var page = await SendOnceAsync(new Uri($"https://{host}/"), host, cancellationToken, panelClient).ConfigureAwait(false);
+            return page with { CertificateProblem = panelCertificates.GetValueOrDefault(key) };
         }
         finally
         {

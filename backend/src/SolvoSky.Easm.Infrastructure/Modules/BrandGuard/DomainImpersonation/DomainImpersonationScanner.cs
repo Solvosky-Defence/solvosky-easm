@@ -412,6 +412,16 @@ internal sealed partial class DomainImpersonationScanner(
                     if (addresses.Any(IpRanges.IsPublic))
                     {
                         var page = await probe.FetchPageAsync(name, addresses, ct).ConfigureAwait(false);
+                        if (page.Status is null && page.RedirectsTo is null && page.Error == "tls_invalid")
+                        {
+                            // A browser still shows the site after a certificate warning (expired, self-signed): read it once more.
+                            var anyCertificate = await probe.FetchHomeAnyCertificateAsync(name, addresses, ct).ConfigureAwait(false);
+                            if (anyCertificate.Status is not null)
+                            {
+                                page = anyCertificate;
+                            }
+                        }
+
                         site = SiteClassifier.Classify(page, name, candidate.Display, original, customerHost, nameServers);
                     }
 
