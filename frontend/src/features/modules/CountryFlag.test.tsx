@@ -1,6 +1,6 @@
 import { render, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
-import { moduleViews } from './view-specs'
+import { moduleView, moduleViews } from './view-specs'
 import { CountryFlag } from './CountryFlag'
 import { ScoreGauge } from './cells'
 
@@ -58,5 +58,16 @@ describe('AI Score gauge', () => {
   ])('labels %i as %s', (value, level) => {
     render(<ScoreGauge value={value} />)
     expect(screen.getByRole('img', { name: `AI Score ${value}% · ${level} match` })).toBeTruthy()
+  })
+})
+
+describe('WHOIS Discovery columns', () => {
+  it('has no Severity or Status columns and shows Location as a flag', () => {
+    const view = moduleView('assetscope', 'whois-watchguard', undefined)
+    const keys = view.table.columns.map((c) => c.key)
+    expect(keys).not.toContain('severity')
+    expect(keys).not.toContain('status')
+    expect(keys).toContain('detected')
+    expect(view.table.columns.find((c) => c.key === 'location')?.look).toBe('flag')
   })
 })
