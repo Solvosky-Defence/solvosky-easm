@@ -44,7 +44,13 @@ export function QueueQuickFilters({
               <UserX className="size-3.5" aria-hidden="true" />
             )}
             {label}
-            {count !== undefined && <span className="tabular-nums"> · {count} open</span>}
+            {/* The space stays outside the span: a span's leading space is dropped from the button's accessible name. */}
+            {count !== undefined && (
+              <>
+                {' · '}
+                <span className="tabular-nums">{count} open</span>
+              </>
+            )}
           </button>
         )
       })}

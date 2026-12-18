@@ -109,7 +109,7 @@ public sealed class TeamActivityTests
     public void Clicks_ComeInSmallBatches_FromWorkspacePages_WithVisibleLabelsOnly()
     {
         var validator = new ClickBatchRequestValidator();
-        ClickEvent Click(string path = "/app/findings", string label = "Export CSV") => new(path, "Findings", label);
+        static ClickEvent Click(string path = "/app/findings", string label = "Export CSV") => new(path, "Findings", label);
 
         validator.Validate(new ClickBatchRequest([Click(), Click(label: "Assigned to me")])).IsValid.ShouldBeTrue();
         validator.Validate(new ClickBatchRequest([])).IsValid.ShouldBeFalse();

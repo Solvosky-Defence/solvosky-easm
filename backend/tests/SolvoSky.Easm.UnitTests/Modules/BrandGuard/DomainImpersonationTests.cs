@@ -1,8 +1,8 @@
 using SolvoSky.Easm.Domain.Results;
 using SolvoSky.Easm.Infrastructure.Modules.AssetScope.WhoisWatchGuard.Lookup;
 using SolvoSky.Easm.Infrastructure.Modules.BrandGuard.DomainImpersonation;
-using SolvoSky.Easm.Infrastructure.Scanning.Evidence;
 using SolvoSky.Easm.Infrastructure.Scanning.Dns;
+using SolvoSky.Easm.Infrastructure.Scanning.Evidence;
 using SolvoSky.Easm.Infrastructure.Scanning.Http;
 
 namespace SolvoSky.Easm.UnitTests.Modules.BrandGuard;

@@ -40,7 +40,7 @@ public sealed class WatchListInsightsTests
     public void Discovery_CountsNewSubdomainsPerIndiaDay_ForThirtyDays()
     {
         var today = new DateOnly(2026, 12, 15);
-        WatchListHostRow Host(string name, DateTimeOffset firstSeen) =>
+        static WatchListHostRow Host(string name, DateTimeOffset firstSeen) =>
             new("bank.in", AssetKind.Subdomain, name, AssetState.Active, [], firstSeen, firstSeen);
 
         var trend = WatchListInsights.Discovery(
