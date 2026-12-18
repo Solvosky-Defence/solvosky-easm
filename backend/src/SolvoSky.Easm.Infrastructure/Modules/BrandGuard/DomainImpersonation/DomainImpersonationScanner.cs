@@ -19,6 +19,7 @@ using SolvoSky.Easm.Infrastructure.Modules.RepuTrac.DomainReputation;
 using SolvoSky.Easm.Infrastructure.Persistence;
 using SolvoSky.Easm.Infrastructure.Scanning;
 using SolvoSky.Easm.Infrastructure.Scanning.Dns;
+using SolvoSky.Easm.Infrastructure.Scanning.Geo;
 using SolvoSky.Easm.Infrastructure.Scanning.Http;
 
 namespace SolvoSky.Easm.Infrastructure.Modules.BrandGuard.DomainImpersonation;
@@ -47,6 +48,7 @@ internal sealed partial class DomainImpersonationScanner(
     PhishingDomainList phishingList,
     CertificateLogSearch certificateLogs,
     NewDomainFeed newDomains,
+    IIpGeolocator geolocator,
     FindingWriter findings,
     IOptions<ScanningOptions> options,
     IClock clock,
@@ -55,6 +57,9 @@ internal sealed partial class DomainImpersonationScanner(
     private const string FindingType = "domain-impersonation";
     private const int SweepParallelism = 16;
     private const int DeepParallelism = 6;
+
+    /// <summary>Addresses located per scan (free services, paced); the rest wait for the next scan or the hourly refresh.</summary>
+    private const int MaxGeoLookups = 100;
 
     public const string SameDomainCode = "same_registered_domain";
     public const string NotRegistrableCode = "not_registrable";
@@ -148,12 +153,13 @@ internal sealed partial class DomainImpersonationScanner(
             var facts = await CheckAsync(deep, original, target.Domain, dns, phishing, settings, now, cancellationToken).ConfigureAwait(false);
 
             var asset = existing ?? await AssetAsync(run, target, original, now, cancellationToken).ConfigureAwait(false);
+            var countries = await CountriesAsync([.. facts.Select(f => f.Addresses.FirstOrDefault()).OfType<string>()], settings, cancellationToken).ConfigureAwait(false);
             var opened = 0;
             foreach (var fact in facts)
             {
                 var located = fact with
                 {
-                    Location = await LocationAsync(fact.Addresses, cancellationToken).ConfigureAwait(false),
+                    Country = fact.Addresses.FirstOrDefault() is { } firstIp ? countries.GetValueOrDefault(firstIp) : null,
                     CustomerAddresses = ownAddresses,
                 };
                 var outcome = ImpersonationRules.Evaluate(located);
@@ -469,29 +475,86 @@ internal sealed partial class DomainImpersonationScanner(
         };
     }
 
-    /// <summary>City, country and network of the first address, from the IP locations already looked up (no new lookup).</summary>
-    private async Task<string?> LocationAsync(IReadOnlyList<string> addresses, CancellationToken cancellationToken)
+    /// <summary>
+    /// Country of each address: from results.ip_locations (shared with the other modules, refreshed after 30 days), the
+    /// ones never located are looked up now (at most <see cref="MaxGeoLookups"/>, 2 a second; only the IP address is sent).
+    /// New locations are saved at once; one another scan saved first is simply not saved again.
+    /// </summary>
+    private async Task<IReadOnlyDictionary<string, HostCountry>> CountriesAsync(IReadOnlyList<string> addresses, ScanningOptions settings, CancellationToken cancellationToken)
     {
-        if (addresses.Count == 0)
+        var ips = addresses.Distinct(StringComparer.Ordinal).ToList();
+        var countries = new Dictionary<string, HostCountry>(StringComparer.Ordinal);
+        if (ips.Count == 0)
         {
-            return null;
+            return countries;
         }
 
-        var ips = addresses.Take(4).ToList();
         var known = await db.IpLocations.AsNoTracking()
-            .Where(l => ips.Contains(l.Ip) && !l.Failed)
+            .Where(l => ips.Contains(l.Ip))
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
-        var location = ips.Select(ip => known.FirstOrDefault(k => k.Ip == ip)).FirstOrDefault(k => k is not null);
-        if (location is null)
+        foreach (var location in known)
         {
-            return null;
+            if (Country(location.CountryCode, location.Country) is { } country)
+            {
+                countries[location.Ip] = country;
+            }
         }
 
-        var place = string.Join(", ", new[] { location.City, location.Country }.Where(p => !string.IsNullOrWhiteSpace(p)));
-        var network = location.Asn ?? location.Network;
-        return string.IsNullOrWhiteSpace(network) ? (place.Length == 0 ? null : place) : place.Length == 0 ? network : $"{place} · {network}";
+        var unknown = ips.Where(ip => known.All(k => k.Ip != ip) && IPAddress.TryParse(ip, out var a) && IpRanges.IsPublic(a)).Take(MaxGeoLookups).ToList();
+        if (!settings.GeoLocation || unknown.Count == 0)
+        {
+            return countries;
+        }
+
+        var added = new List<IpLocation>();
+        using var pacer = new Pacer(2);
+        foreach (var ip in unknown)
+        {
+            await pacer.WaitAsync(cancellationToken).ConfigureAwait(false);
+            var result = await geolocator.LookupAsync(IPAddress.Parse(ip), cancellationToken).ConfigureAwait(false);
+            if (result.RateLimited)
+            {
+                break; // every service is busy: the rest are located on a later scan
+            }
+
+            var location = IpLocation.For(ip);
+            if (result.Found)
+            {
+                location.Apply(result.Source ?? geolocator.Source, result.CountryCode, result.Country, result.Region, result.City, result.Latitude, result.Longitude, result.Asn, result.Network, clock.UtcNow);
+                if (Country(result.CountryCode, result.Country) is { } country)
+                {
+                    countries[ip] = country;
+                }
+            }
+            else
+            {
+                location.MarkFailed(geolocator.Source, clock.UtcNow);
+            }
+
+            added.Add(location);
+        }
+
+        db.IpLocations.AddRange(added);
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (DbUpdateException e) when (e.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+        {
+            foreach (var location in added)
+            {
+                db.Entry(location).State = EntityState.Detached;
+            }
+        }
+
+        return countries;
     }
+
+    private static HostCountry? Country(string? code, string? name) =>
+        code is { Length: 2 } && code.All(char.IsAsciiLetter)
+            ? new HostCountry(code.ToUpperInvariant(), string.IsNullOrWhiteSpace(name) ? code.ToUpperInvariant() : name.Trim())
+            : null;
 
     private static string SuffixOf(string domain) => DomainSuffixes.Registrable(domain)?.Suffix ?? domain[(domain.IndexOf('.', StringComparison.Ordinal) + 1)..];
 

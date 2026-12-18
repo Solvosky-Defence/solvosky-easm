@@ -47,6 +47,10 @@ public static class EvidenceColumns
         }
     }
 
+    /// <summary>Text of one evidence column, or null.</summary>
+    public static string? ColumnText(string? evidenceJson, string key) =>
+        Read(evidenceJson).Columns.TryGetValue(key, out var cell) ? cell.Text : null;
+
     /// <summary>Status line of a finding (Spoofable, BIMI ready …), for the KPI cards.</summary>
     public static string Summary(string? evidenceJson) => Read(evidenceJson).Summary;
 

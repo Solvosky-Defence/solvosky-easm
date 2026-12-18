@@ -31,9 +31,12 @@ internal sealed record LookalikeFacts(
     SiteCheck Site,
     string? PhishingListed,
     bool PhishingListChecked,
-    string? Location,
+    HostCountry? Country,
     DateTimeOffset Now,
     IReadOnlyList<string>? CustomerAddresses = null);
+
+/// <summary>Country the look-alike's first address is hosted in (ISO 3166 alpha-2 code and name).</summary>
+internal sealed record HostCountry(string Code, string Name);
 
 /// <summary>Severity, table values and evidence cards of one look-alike.</summary>
 internal sealed record ImpersonationOutcome(RuleResult Rule, FindingEvidence Evidence);
@@ -94,9 +97,10 @@ internal static class ImpersonationRules
             columns["ip"] = new(string.Join(", ", facts.Addresses.Take(4)), Tone.Neutral);
         }
 
-        if (facts.Location is { } location)
+        if (facts.Country is { } country)
         {
-            columns["location"] = new(location, Tone.Neutral);
+            columns["location"] = new(country.Code, Tone.Neutral); // shown as the flag
+            columns["country"] = new(country.Name, Tone.Neutral); // the flag's tooltip
         }
 
         if (facts.Registration.Snapshot?.RegisteredAt is { } registeredAt)
@@ -289,7 +293,7 @@ internal static class ImpersonationRules
                 [
                     $"Addresses: {(facts.Addresses.Count > 0 ? string.Join(", ", facts.Addresses) : "none")}",
                     $"Name servers: {(facts.NameServers.Count > 0 ? string.Join(", ", facts.NameServers) : "none")}",
-                    .. facts.Location is { } location ? new[] { $"Hosted in: {location}" } : [],
+                    .. facts.Country is { } hostCountry ? new[] { $"Hosted in: {hostCountry.Name}" } : [],
                 ],
                 [.. facts.Addresses, .. facts.NameServers.Select(ns => $"NS {ns}")],
                 string.Empty),

@@ -1,3 +1,5 @@
+using SolvoSky.Easm.Application.Findings;
+using SolvoSky.Easm.Application.Modules.BrandGuard;
 using SolvoSky.Easm.Domain.Results;
 using SolvoSky.Easm.Infrastructure.Modules.AssetScope.WhoisWatchGuard.Lookup;
 using SolvoSky.Easm.Infrastructure.Modules.BrandGuard.DomainImpersonation;
@@ -275,6 +277,55 @@ public sealed class DomainImpersonationTests
 
     private static WhoisSnapshot Whois(DateTimeOffset registered) =>
         new(WhoisSource.Rdap, "rdap.example", "Example Registrar", "9999", registered, registered, registered.AddYears(1), ["active"], ["ns1.host.example"], true, false);
+
+    [Fact]
+    public void Rules_LocationIsTheHostingCountryCodeWithItsNameForTheTooltip()
+    {
+        var outcome = ImpersonationRules.Evaluate(Facts() with { Country = new HostCountry("IN", "India") });
+
+        outcome.Evidence.Columns["ip"].Text.ShouldBe("203.0.113.10");
+        outcome.Evidence.Columns["location"].Text.ShouldBe("IN");
+        outcome.Evidence.Columns["country"].Text.ShouldBe("India");
+        ImpersonationRules.Evaluate(Facts()).Evidence.Columns.ShouldNotContainKey("location");
+    }
+
+    [Theory] // rows scanned before the country was looked up get it from the stored IP locations
+    [InlineData(null)]
+    [InlineData("Mumbai, India · AS18229")] // the old free-text location
+    public void Columns_LocationFallsBackToTheStoredCountryOfTheIp(string? storedLocation)
+    {
+        var location = storedLocation is null ? string.Empty : $", \"location\": {{\"text\": \"{storedLocation}\", \"tone\": \"neutral\"}}";
+        var evidence = $"{{\"columns\": {{\"ip\": {{\"text\": \"162.255.119.27, 1.1.1.1\", \"tone\": \"neutral\"}}{location}}}}}";
+        var row = new FindingRawRow(
+            Guid.NewGuid(), "BD-DI-2612-0001", "brandguard", "domain-impersonation", FindingSeverity.High, FindingStatus.Open,
+            "vbsbl.com", null, Now, Now, 0, "bsbl.bank.in", AssetState.Active, [], null, null, null, null)
+        { Evidence = evidence, CountryCode = "us", CountryName = "United States" };
+        var data = new Dictionary<string, object?>(StringComparer.Ordinal);
+
+        DomainImpersonationColumns.Fill(data, row);
+
+        data["location"].ShouldBe("US");
+        data["country"].ShouldBe("United States");
+        DomainImpersonationColumns.FirstAddress(EvidenceColumns.ColumnText(evidence, "ip")).ShouldBe("162.255.119.27");
+    }
+
+    [Fact]
+    public void Columns_AScannedCountryCodeIsKept()
+    {
+        var row = new FindingRawRow(
+            Guid.NewGuid(), "BD-DI-2612-0001", "brandguard", "domain-impersonation", FindingSeverity.High, FindingStatus.Open,
+            "vbsbl.com", null, Now, Now, 0, "bsbl.bank.in", AssetState.Active, [], null, null, null, null)
+        {
+            Evidence = "{\"columns\": {\"location\": {\"text\": \"IN\", \"tone\": \"neutral\"}, \"country\": {\"text\": \"India\", \"tone\": \"neutral\"}}}",
+            CountryCode = "US",
+        };
+        var data = new Dictionary<string, object?>(StringComparer.Ordinal);
+
+        DomainImpersonationColumns.Fill(data, row);
+
+        data["location"].ShouldBe("IN");
+        data["country"].ShouldBe("India");
+    }
 
     private static LookalikeFacts Facts(
         int similarity = 94,

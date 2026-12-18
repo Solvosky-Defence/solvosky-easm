@@ -458,8 +458,42 @@ internal sealed class FindingQueries(EasmDbContext db) : IFindingQueries
     /// address (resolved by WHOIS WatchGuard), else the apex host proven by the Subdomain Mapper. While an address is
     /// not located yet the column says so instead of staying blank. One query per page, not one per row.
     /// </summary>
+    /// <summary>
+    /// Domain Impersonation rows without a country in their evidence (scanned before it was looked up): the country of
+    /// their first address from results.ip_locations, if it is located by now (the Worker locates them every 15 minutes).
+    /// </summary>
+    private async Task<List<FindingRawRow>> WithCountriesAsync(List<FindingRawRow> rows, CancellationToken cancellationToken)
+    {
+        var ipOf = new Dictionary<Guid, string>();
+        foreach (var row in rows.Where(r => r.SubModuleCode == ScanModules.DomainImpersonation))
+        {
+            if (!DomainImpersonationColumns.IsCountryCode(EvidenceColumns.ColumnText(row.Evidence, "location"))
+                && IpGeolocationRefresher.Canonical(DomainImpersonationColumns.FirstAddress(EvidenceColumns.ColumnText(row.Evidence, "ip")) ?? string.Empty) is { } ip)
+            {
+                ipOf[row.FindingId] = ip;
+            }
+        }
+
+        if (ipOf.Count == 0)
+        {
+            return rows;
+        }
+
+        var ips = ipOf.Values.Distinct(StringComparer.Ordinal).ToList();
+        var countries = await db.IpLocations.AsNoTracking()
+            .Where(l => ips.Contains(l.Ip) && !l.Failed && l.CountryCode != null)
+            .Select(l => new { l.Ip, l.CountryCode, l.Country })
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+        var byIp = countries.ToDictionary(c => c.Ip, StringComparer.Ordinal);
+        return rows.Select(r => ipOf.TryGetValue(r.FindingId, out var ip) && byIp.TryGetValue(ip, out var c)
+            ? r with { CountryCode = c.CountryCode, CountryName = c.Country }
+            : r).ToList();
+    }
+
     private async Task<List<FindingRawRow>> WithLocationsAsync(List<FindingRawRow> rows, CancellationToken cancellationToken)
     {
+        rows = await WithCountriesAsync(rows, cancellationToken).ConfigureAwait(false);
         var whoisRows = rows.Where(r => r.SubModuleCode == ScanModules.WhoisWatchGuard).ToList();
         if (whoisRows.Count == 0)
         {
