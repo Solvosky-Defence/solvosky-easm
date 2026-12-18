@@ -102,7 +102,8 @@ internal sealed class FindingQueries(EasmDbContext db) : IFindingQueries
         var namesOnly = subModuleCode == ScanModules.SubdomainMapper;
         var findings = db.Findings.AsNoTracking().Where(f => f.ModuleCode == moduleCode && f.SubModuleCode == subModuleCode
             && (!oneRowPerHost || f.Key == string.Empty)
-            && (!namesOnly || db.Assets.Any(a => a.Id == f.AssetId && a.Kind != AssetKind.IpAddress)));
+            && (!namesOnly || db.Assets.Any(a => a.Id == f.AssetId && a.Kind != AssetKind.IpAddress
+                && a.State != AssetState.Inactive && (a.HttpStatus != null || a.HttpsStatus != null))));
         var groups = new Dictionary<string, IReadOnlyList<CountDto>>(StringComparer.Ordinal);
 
         // Vulnerabilities: the cards say what is left to fix, so a fixed or accepted CVE no longer counts as Critical.
@@ -377,12 +378,14 @@ internal sealed class FindingQueries(EasmDbContext db) : IFindingQueries
     private IQueryable<FindingSource> Filtered(string moduleCode, string subModuleCode, FindingListQuery query, DateOnly today)
     {
         // IP Tracking shows one row per host (no key); per-address rows of the earlier layout are history only.
-        // Subdomain Mapper lists host names only (an IP address row from an earlier version is not shown).
+        // Subdomain Mapper lists running host names only: resolving now and answering on HTTP or HTTPS (an IP address
+        // row from an earlier version, a name that stopped resolving or a host that does not answer is not shown).
         var oneRowPerHost = subModuleCode == ScanModules.HistoricIp;
         var namesOnly = subModuleCode == ScanModules.SubdomainMapper;
         var source = Joined().Where(s => s.Finding.ModuleCode == moduleCode && s.Finding.SubModuleCode == subModuleCode
             && (!oneRowPerHost || s.Finding.Key == string.Empty)
-            && (!namesOnly || s.Asset.Kind != AssetKind.IpAddress));
+            && (!namesOnly || (s.Asset.Kind != AssetKind.IpAddress && s.Asset.State != AssetState.Inactive
+                && (s.Asset.HttpStatus != null || s.Asset.HttpsStatus != null))));
 
         if (query.Ids is { Length: > 0 } selected)
         {

@@ -107,7 +107,6 @@ export const moduleViews: Record<string, ModuleViewSpec> = {
         alertId,
         { ...col('subdomain', 'Subdomain', 'domain'), subKey: 'parentDomain' },
         col('ip', 'IP', 'mono'),
-        col('issuedBy', 'Issued by', 'text', true),
         { ...col('state', 'State', 'muted', true), look: 'liveState' },
         severity(),
         status,
