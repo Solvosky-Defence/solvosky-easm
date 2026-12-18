@@ -4,7 +4,7 @@ import { PageHeader, PlannedPanel } from '../PageHeader'
 
 const operationsPages: Record<string, { title: string; phase: string; summary: string }> = {
   'watch-list': {
-    title: 'AssetScope',
+    title: 'Asset Radar',
     phase: 'Phase D',
     summary:
       'Monitored identifiers and their verification status (read-only for organisation users).',

@@ -31,7 +31,7 @@ public sealed class ExportWatchListHandler(WorkspaceContext context, IWatchListQ
     {
         var items = await queries.ExportIdentifiersAsync(query, ReportExporter.MaxRows, cancellationToken);
         return new ReportTable(
-            "AssetScope – identifiers",
+            "Asset Radar – identifiers",
             Details(organization, query.Search),
             ["Type", "Identifier", "Status", "Subdomains found", "IPs found", "Added on (IST)", "Last scanned (IST)"],
             items.Select(i => (IReadOnlyList<string>)
@@ -71,7 +71,7 @@ public sealed class ExportWatchListHandler(WorkspaceContext context, IWatchListQ
             .ToList();
 
         return new ReportTable(
-            "AssetScope – subdomains found",
+            "Asset Radar – subdomains found",
             Details(organization, search),
             ["Subdomain", "Identifier", "State", "IP addresses", "First seen (IST)", "Last seen (IST)"],
             rows);
@@ -85,7 +85,7 @@ public sealed class ExportWatchListHandler(WorkspaceContext context, IWatchListQ
         var locations = await queries.GetLocationsAsync(shown.Select(g => g.Ip).ToList(), cancellationToken);
 
         return new ReportTable(
-            "AssetScope – IP addresses found",
+            "Asset Radar – IP addresses found",
             Details(organization, query.Search),
             ["IP address", "Version", "Hosts", "Host names", "ASN", "Network", "Location", "Last seen (IST)"],
             shown.Select(g =>

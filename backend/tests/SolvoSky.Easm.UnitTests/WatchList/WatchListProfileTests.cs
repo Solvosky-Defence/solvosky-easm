@@ -73,7 +73,7 @@ public sealed class WatchListProfileTests
         history[0].Text.ShouldBe("Asset Radar scan completed");
         history[1].Text.ShouldBe("2 new subdomains found");
         history[2].Text.ShouldBe("New subdomain found: old.bank.in");
-        history[^1].Text.ShouldBe("bank.in added to AssetScope");
+        history[^1].Text.ShouldBe("bank.in added to Asset Radar");
         WatchListProfileRules.History(Item(status: VerificationStatus.Pending), [], [], c => c).Select(e => e.Kind).ShouldBe(new[] { "added" });
     }
 

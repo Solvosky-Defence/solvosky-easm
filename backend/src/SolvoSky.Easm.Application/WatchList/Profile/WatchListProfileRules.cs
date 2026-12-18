@@ -52,7 +52,7 @@ public static class WatchListProfileRules
         ArgumentNullException.ThrowIfNull(hosts);
         ArgumentNullException.ThrowIfNull(moduleName);
 
-        var events = new List<WatchListEventDto> { new(item.SubmittedAt, "added", $"{item.Value} added to AssetScope") };
+        var events = new List<WatchListEventDto> { new(item.SubmittedAt, "added", $"{item.Value} added to Asset Radar") };
         if (item.ReviewedAt is { } reviewed && item.Status == VerificationStatus.Verified)
         {
             events.Add(new WatchListEventDto(reviewed, "verified", "Verified – monitoring started"));

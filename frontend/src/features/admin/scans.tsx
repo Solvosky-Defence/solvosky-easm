@@ -115,8 +115,28 @@ function statusLabel(scan: ScanListItem): string {
   return scan.status
 }
 
-export function moduleLabel(scan: Pick<ScanListItem, 'moduleCode' | 'subModuleCode'>): string {
-  return scan.subModuleCode ? `${scan.moduleCode} / ${scan.subModuleCode}` : scan.moduleCode
+type Names = { nameOf: (code: string) => string; subNameOf: (code: string) => string }
+
+/** "Surface Intelligence / SSL Certificates": the catalogue's current names, not the internal codes. */
+export function moduleLabel(
+  scan: Pick<ScanListItem, 'moduleCode' | 'subModuleCode'>,
+  { nameOf, subNameOf }: Names,
+): string {
+  const module = nameOf(scan.moduleCode)
+  return scan.subModuleCode ? `${module} / ${subNameOf(scan.subModuleCode)}` : module
+}
+
+const STEP_NAMES: Record<string, string> = {
+  resolve: 'DNS resolution',
+  probe: 'Web probe',
+  whois: 'WHOIS lookup',
+  address: 'IP lookup',
+}
+
+/** A scan step in plain words: a sub-module's current name, "Discovery · crt.sh", or the step's own name. */
+export function stepLabel(step: string, subNameOf: (code: string) => string): string {
+  if (step.startsWith('discover:')) return `Discovery · ${step.slice('discover:'.length)}`
+  return STEP_NAMES[step] ?? subNameOf(step)
 }
 
 function Progress({ scan }: { scan: ScanListItem }) {
@@ -151,7 +171,7 @@ export function ScansTable({
   const table = useTableState(fixed)
   const { data, isLoading, error, refetch } = useScans(table.params)
   const { data: organizations } = useOrganizations({ pageSize: 100, sort: 'name' })
-  const { options: modules } = useModuleOptions()
+  const { options: modules, nameOf, subNameOf } = useModuleOptions()
   const cancel = useCancelScan()
   const [openId, setOpenId] = useState<string | null>(null)
   const [confirm, setConfirm] = useState<ScanListItem | null>(null)
@@ -185,7 +205,7 @@ export function ScansTable({
       header: 'Module',
       render: (s) => (
         <Stacked
-          main={moduleLabel(s)}
+          main={moduleLabel(s, { nameOf, subNameOf })}
           sub={`${s.trigger}${s.requestedByName ? ` · ${s.requestedByName}` : ''}`}
         />
       ),
@@ -306,12 +326,13 @@ export function ScansTable({
 
 export function ScanStepsDialog({ id, onClose }: { id: string; onClose: () => void }) {
   const { data, isLoading, error } = useScan(id)
+  const { nameOf, subNameOf } = useModuleOptions()
   const scan = data?.scan
 
   return (
     <Modal
       wide
-      title={scan ? `Scan · ${moduleLabel(scan)}` : 'Scan'}
+      title={scan ? `Scan · ${moduleLabel(scan, { nameOf, subNameOf })}` : 'Scan'}
       description={
         scan
           ? `${scan.organizationName ?? ''} · ${scan.status} · ${scan.progressPercent}% · requested ${formatDateTime(scan.createdAt)}`
@@ -354,7 +375,9 @@ export function ScanStepsDialog({ id, onClose }: { id: string; onClose: () => vo
                 <td className="py-1.5 pr-3 tabular-nums text-muted-foreground">
                   {formatDateTime(step.at)}
                 </td>
-                <td className="py-1.5 pr-3 font-mono">{step.step}</td>
+                <td className="py-1.5 pr-3" title={step.step}>
+                  {stepLabel(step.step, subNameOf)}
+                </td>
                 <td className="py-1.5 pr-3 font-mono">{step.target}</td>
                 <td className="py-1.5 pr-3">
                   <StatusBadge status={step.status} />

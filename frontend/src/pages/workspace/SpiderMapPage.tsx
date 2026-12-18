@@ -19,7 +19,7 @@ export function SpiderMapPage() {
     <div>
       <PageHeader
         title="SpiderMap"
-        breadcrumbs={[{ label: 'AssetScope' }, { label: 'SpiderMap' }]}
+        breadcrumbs={[{ label: 'Asset Radar' }, { label: 'SpiderMap' }]}
         icon={Network}
         accent="cyan"
         description={['Operations', organization?.name, organization?.rootDomain]
