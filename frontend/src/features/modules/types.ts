@@ -51,6 +51,9 @@ export const CELL_KINDS = [
   'hostList',
   'portalPath',
   'liveState',
+  'indicator',
+  'similarity',
+  'lookalike',
 ] as const
 
 export type CellKind = (typeof CELL_KINDS)[number]

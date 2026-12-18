@@ -565,6 +565,7 @@ const EVIDENCE_VIEWS: Record<string, string> = {
   'reputrac/domain-reputation': 'Reputation evidence',
   'vulnintel/library-scanner': 'Library evidence',
   'surfacewatch/admin-portal': 'Portal evidence',
+  'brandguard/domain-impersonation': 'Look-alike evidence',
 }
 
 /** Informational sub-modules: the table row says it all, rows do not open detail cards. */
