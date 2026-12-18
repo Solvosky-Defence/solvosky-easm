@@ -371,8 +371,9 @@ export const moduleViews: Record<string, ModuleViewSpec> = {
       columns: [
         alertId,
         col('domain', 'Asset', 'domain'),
-        { ...col('technology', 'Technologies', 'tags'), sortable: false },
+        { ...col('technology', 'Technologies', 'tags'), look: 'techTags', sortable: false }, // 2 shown, +N; the row lists all
         { ...col('category', 'Category', 'muted'), sortable: false },
+        { ...col('lifecycle', 'Lifecycle', 'tags'), look: 'lifecycle', sortable: false }, // 2 EOL · 3 Outdated · All supported
         severity(),
         status,
         detected(),
