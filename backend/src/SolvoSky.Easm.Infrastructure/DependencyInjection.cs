@@ -30,6 +30,7 @@ using SolvoSky.Easm.Infrastructure.Dashboard;
 using SolvoSky.Easm.Infrastructure.Findings;
 using SolvoSky.Easm.Infrastructure.Identity;
 using SolvoSky.Easm.Infrastructure.Modules.AssetScope;
+using SolvoSky.Easm.Infrastructure.Modules.BrandGuard;
 using SolvoSky.Easm.Infrastructure.Modules.InfraSight;
 using SolvoSky.Easm.Infrastructure.Modules.MailShield;
 using SolvoSky.Easm.Infrastructure.Modules.RepuTrac;
@@ -118,6 +119,7 @@ public static class DependencyInjection
         services.AddSurfaceWatchModule();
         services.AddRepuTracModule();
         services.AddVulnIntelModule();
+        services.AddBrandGuardModule();
         return services;
     }
 

@@ -23,6 +23,29 @@ public sealed class ScanningOptions
 
     public int HttpProbesPerSecond { get; set; } = 20;
 
+    /// <summary>
+    /// Brand Defense › Domain Impersonation: look-alike names generated per verified domain and checked in DNS (one
+    /// question each to one resolver).
+    /// </summary>
+    public int LookalikeCandidatesPerDomain { get; set; } = 3000;
+
+    /// <summary>
+    /// Registered look-alikes (most similar first) per domain that get the full check: both resolvers, MX, registry
+    /// (RDAP, one call per second) and one visit of the home page. The rest are counted in the scan step.
+    /// </summary>
+    public int LookalikeDeepChecksPerDomain { get; set; } = 100;
+
+    /// <summary>
+    /// Domain Impersonation also searches Certificate Transparency logs (crt.sh) for names that start with the brand
+    /// (only the brand word is sent). Finds look-alikes with any ending under any TLD that have a certificate.
+    /// </summary>
+    public bool LookalikeCertificateLogs { get; set; } = true;
+
+    /// <summary>
+    /// Days of the free WhoisDS newly registered domains lists (downloaded, nothing sent) searched for the brand; 0 = off.
+    /// </summary>
+    public int LookalikeNewDomainDays { get; set; } = 7;
+
     /// <summary>HTTP/HTTPS probe of resolved subdomains (ports 80 and 443 only).</summary>
     public bool ProbeHttp { get; set; } = true;
 
@@ -155,6 +178,12 @@ public sealed class ScanningOptions
     internal int SafeDnsRate => Math.Clamp(DnsQueriesPerSecond, 1, 200);
 
     internal int SafeHttpRate => Math.Clamp(HttpProbesPerSecond, 1, 50);
+
+    internal int SafeLookalikeCandidates => Math.Clamp(LookalikeCandidatesPerDomain, 50, 10_000);
+
+    internal int SafeLookalikeDeepChecks => Math.Clamp(LookalikeDeepChecksPerDomain, 5, 500);
+
+    internal int SafeLookalikeNewDomainDays => Math.Clamp(LookalikeNewDomainDays, 0, 30);
 
     internal int SafeParallelScans => Math.Clamp(MaxParallelScans, 1, 8);
 

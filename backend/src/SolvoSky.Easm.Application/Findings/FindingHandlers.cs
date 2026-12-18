@@ -302,6 +302,14 @@ public sealed class ExportFindingsHandler(FindingAccess access, IFindingQueries 
         "issuedBy" => "Certificate issued by",
         "location" => "Hosting location",
         "registeredAt" => "Registered on",
+        "target" => "Imitates",
+        "similarity" => "Similarity %",
+        "mx" => "MX record",
+        "site" => "Website",
+        "registered" => "Registered on",
+        "technique" => "Technique",
+        "nameservers" => "Name servers",
+        "title" => "Page title",
         _ => key,
     };
 }
