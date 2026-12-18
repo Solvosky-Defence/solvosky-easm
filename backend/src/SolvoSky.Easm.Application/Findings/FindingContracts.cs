@@ -109,6 +109,12 @@ public sealed record FindingRawRow(
     /// <summary>Hosting location ("City, Country") of the domain's own address (WHOIS WatchGuard).</summary>
     public string? Location { get; init; }
 
+    /// <summary>Country (ISO 3166 alpha-2 code and name) of the first address in the evidence, from the stored IP locations (Domain Impersonation rows scanned before their country was known).</summary>
+    public string? CountryCode { get; init; }
+
+    /// <summary>Name of <see cref="CountryCode"/>, for the flag's tooltip.</summary>
+    public string? CountryName { get; init; }
+
     /// <summary>Evidence JSON of the last scan (Email Security: column values and detail cards).</summary>
     public string? Evidence { get; init; }
 }

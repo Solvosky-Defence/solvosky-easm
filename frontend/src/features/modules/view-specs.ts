@@ -663,7 +663,8 @@ export const moduleViews: Record<string, ModuleViewSpec> = {
     [col('indicators', 'Threat indicators', 'tags', true)],
   ),
   // Registered look-alikes of each verified domain (typos, look-alike letters, other TLDs, brand + word), from DNS,
-  // the registries (RDAP), one visit of the home page and the phishunt.io phishing list. Rows open the evidence cards.
+  // the registries (RDAP), one visit of the home page and the phishunt.io phishing list. One line per look-alike: no
+  // charts and no row details, every result is a column.
   'brandguard/domain-impersonation': {
     idPrefix: 'BD-DI',
     kpis: [
@@ -672,11 +673,7 @@ export const moduleViews: Record<string, ModuleViewSpec> = {
       where('Can send email', 'mx', 'Yes', 'high', 'MX configured – spoofed mail possible'),
       fixed('Taken down'),
     ],
-    charts: [
-      { title: 'What the sites show', subtitle: 'Website check', kind: 'donut', groupBy: 'site' },
-      { title: 'How they were made', subtitle: 'Technique', kind: 'bar', groupBy: 'technique' },
-      timeline('Threat Detection Timeline', 'Look-alike domains detected per day'),
-    ],
+    charts: [], // the counts are in the KPI cards
     table: {
       takedown: true,
       title: 'Suspicious Domains',
@@ -691,9 +688,12 @@ export const moduleViews: Record<string, ModuleViewSpec> = {
           subKey: 'target',
           sortable: false,
         },
-        { ...col('similarity', 'Similarity', 'score'), look: 'similarity', sortable: false },
+        { ...col('ip', 'IP address', 'mono'), look: 'ipList', sortable: false }, // one address per line
+        { ...col('similarity', 'AI Score', 'score'), look: 'similarity', sortable: false },
         { ...col('mx', 'MX', 'indicator'), sortable: false },
         { ...col('site', 'Site', 'indicator'), sortable: false },
+        // The flag of the country the look-alike is hosted in; the country's name is the tooltip.
+        { ...col('location', 'Location', 'text'), look: 'flag', sortable: false },
         severity(),
         status,
         detected('Detection date'),

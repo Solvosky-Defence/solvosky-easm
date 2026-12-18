@@ -20,6 +20,7 @@ import type { LucideIcon } from 'lucide-react'
 import { Badge, severityTone } from '../../components/ui/Badge'
 import { cn } from '../../lib/cn'
 import { LiveStateIcon } from './LiveStateIcon'
+import { CountryFlag } from './CountryFlag'
 import { asText, hostLink, portalLink } from './text'
 import { FINDING_STATUSES } from './types'
 import type { CellKind, FindingStatus, ResultRow } from './types'
@@ -476,29 +477,29 @@ export function Cell({
         return <LiveStateIcon state={text} />
       case 'privacy':
         return <PrivacyIcon value={text} />
+      case 'ipList': {
+        // Several addresses: one per line, so the column stays narrow.
+        const ips = text
+          .split(',')
+          .map((ip) => ip.trim())
+          .filter((ip) => ip && ip !== '—')
+        if (ips.length === 0) return <span>—</span>
+        return (
+          <span className="flex flex-col items-start gap-0.5 font-mono text-[11px] tabular-nums">
+            {ips.map((ip) => (
+              <span key={ip}>{ip}</span>
+            ))}
+          </span>
+        )
+      }
+      case 'flag':
+        return <CountryFlag code={text} name={asText(row.country)} />
       case 'indicator':
         return <IndicatorIcon field={field} text={text} tone={asText(row[`${field}Tone`])} />
       case 'similarity': {
         // Look-alike similarity: the higher, the more dangerous (red), unlike a trust score.
         if (value === null || value === undefined || value === '') return <span>—</span>
-        const similarity = Math.max(0, Math.min(100, Number(value) || 0))
-        const color =
-          similarity >= 85
-            ? 'var(--critical)'
-            : similarity >= 70
-              ? 'var(--amber)'
-              : 'var(--muted-foreground)'
-        return (
-          <span className="flex min-w-28 items-center gap-2" title={`${similarity}% similar`}>
-            <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-surface-2">
-              <span
-                className="block h-full rounded-full"
-                style={{ width: `${similarity}%`, background: color }}
-              />
-            </span>
-            <span className="font-mono text-[11px] tabular-nums">{similarity}%</span>
-          </span>
-        )
+        return <ScoreGauge value={Math.max(0, Math.min(100, Number(value) || 0))} />
       }
       case 'lookalike': {
         // A look-alike domain, opened in a new tab on purpose (it may be a phishing site): no referrer, no handle
@@ -717,5 +718,60 @@ export function PrivacyIcon({ value }: { value: string }) {
   }
   return (
     <StatusIcon icon={CircleHelp} color="text-muted-foreground" label="WHOIS privacy unknown" />
+  )
+}
+
+/** Match level of an AI Score: 85+ critical, 70+ high, 50+ medium, below that low. */
+function scoreLevel(value: number): { label: string; color: string } {
+  if (value >= 85) return { label: 'Critical match', color: 'var(--critical)' }
+  if (value >= 70) return { label: 'High match', color: 'var(--high)' }
+  if (value >= 50) return { label: 'Medium match', color: 'var(--amber)' }
+  return { label: 'Low match', color: 'var(--muted-foreground)' }
+}
+
+/**
+ * AI Score of a look-alike as a ring gauge only (the arc fills to the score, coloured by the match level), the score in
+ * the middle; the match level is in the hover tooltip.
+ */
+export function ScoreGauge({ value }: { value: number }) {
+  const { label, color } = scoreLevel(value)
+  const radius = 15
+  const circumference = 2 * Math.PI * radius
+  const tooltip = `AI Score ${value}% · ${label}`
+  return (
+    <span
+      className="group relative inline-flex items-center gap-2 rounded outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      tabIndex={0}
+      role="img"
+      aria-label={tooltip}
+    >
+      <span
+        className="relative inline-flex size-9 shrink-0 items-center justify-center"
+        aria-hidden="true"
+      >
+        <svg viewBox="0 0 36 36" className="absolute inset-0 size-9 -rotate-90">
+          <circle cx="18" cy="18" r={radius} fill="none" stroke="var(--border)" strokeWidth="3" />
+          <circle
+            cx="18"
+            cy="18"
+            r={radius}
+            fill="none"
+            stroke={color}
+            strokeWidth="3"
+            strokeLinecap="round"
+            strokeDasharray={`${(value / 100) * circumference} ${circumference}`}
+          />
+        </svg>
+        <span className="font-mono text-[10.5px] font-bold tabular-nums" style={{ color }}>
+          {value}
+        </span>
+      </span>
+      <span
+        className="pointer-events-none absolute bottom-full left-1/2 z-20 mb-1.5 w-max max-w-xs -translate-x-1/2 rounded-md border border-border bg-popover px-2 py-1 text-[11px] font-semibold text-popover-foreground opacity-0 shadow-lg transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100"
+        aria-hidden="true"
+      >
+        {tooltip}
+      </span>
+    </span>
   )
 }
