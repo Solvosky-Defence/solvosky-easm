@@ -166,7 +166,7 @@ export function WorkspaceLayout() {
         <NavSection title="Operations">
           {can(me, PERMISSIONS.watchListView) && (
             <NavGroup
-              label="AssetScope"
+              label="Asset Radar"
               icon={Radar}
               accent="cyan"
               open={assetScopeOpen}

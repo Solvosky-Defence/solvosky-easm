@@ -22,7 +22,7 @@ namespace SolvoSky.Easm.Api.Controllers;
 public sealed class WatchListController : ApiControllerBase
 {
     [HttpGet("summary")]
-    [EndpointSummary("AssetScope cards: identifiers by status, subdomains and IP addresses found")]
+    [EndpointSummary("Asset Radar cards: identifiers by status, subdomains and IP addresses found")]
     [ProducesResponseType<WatchListSummaryDto>(StatusCodes.Status200OK)]
     public async Task<ActionResult<WatchListSummaryDto>> Summary(
         [FromServices] GetWatchListSummaryHandler handler,
@@ -30,7 +30,7 @@ public sealed class WatchListController : ApiControllerBase
         Ok(await handler.HandleAsync(cancellationToken));
 
     [HttpGet("trends")]
-    [EndpointSummary("Day-by-day totals behind the AssetScope cards (7, 30 or 90 days)")]
+    [EndpointSummary("Day-by-day totals behind the Asset Radar cards (7, 30 or 90 days)")]
     [ProducesResponseType<WatchListTrendsDto>(StatusCodes.Status200OK)]
     public async Task<ActionResult<WatchListTrendsDto>> Trends(
         [FromQuery] WatchListTrendsQuery query,

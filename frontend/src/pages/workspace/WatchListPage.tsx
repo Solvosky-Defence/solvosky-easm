@@ -143,7 +143,7 @@ export function WatchListPage() {
     <div>
       <PageHeader
         title="Watchlist"
-        breadcrumbs={[{ label: 'AssetScope' }, { label: 'Watchlist' }]}
+        breadcrumbs={[{ label: 'Asset Radar' }, { label: 'Watchlist' }]}
         icon={Database}
         accent="primary"
         description={['Operations', organization?.name, organization?.rootDomain]

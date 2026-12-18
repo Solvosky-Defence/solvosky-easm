@@ -45,7 +45,7 @@ export function AssetHeader({
         className="mb-4 inline-flex items-center gap-1.5 text-[12.5px] text-muted-foreground hover:text-foreground"
       >
         <ArrowLeft className="size-4" aria-hidden="true" />
-        Back to AssetScope
+        Back to Asset Radar
       </Link>
       <div className="flex items-start gap-4">
         <span className="grid size-14 shrink-0 place-items-center rounded-2xl border border-border bg-surface-2 text-primary">

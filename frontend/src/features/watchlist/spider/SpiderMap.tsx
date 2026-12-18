@@ -77,7 +77,7 @@ export function SpiderMap({
       ) : map.all.length === 0 ? (
         <EmptyState
           title="No identifiers yet"
-          description="Identifiers appear here once SolvoSky adds them to your AssetScope."
+          description="Identifiers appear here once SolvoSky adds them to your Asset Radar."
         />
       ) : (
         <div className="space-y-3 p-5">
