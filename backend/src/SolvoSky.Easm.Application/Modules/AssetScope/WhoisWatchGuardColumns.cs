@@ -13,7 +13,10 @@ public static class WhoisWatchGuardColumns
         data["domain"] = row.AssetValue;
         data["note"] = row.Note ?? string.Empty;
         data["registrar"] = row.Registrar ?? "Unknown";
-        data["location"] = row.Location ?? "—";
+        // Location is the hosting country's flag (its ISO code); the tooltip shows "City, Country" or why it is empty.
+        data["location"] = row.CountryCode ?? "—";
+        data["country"] = row.Location ?? row.CountryName ?? "—";
+        data["locationText"] = row.Location ?? "—"; // kept for search and export
         data["registeredAt"] = row.RegisteredAt is { } registered ? FindingColumns.IstDate(registered) : "—";
         data["expiresAt"] = row.ExpiresAt is { } expires ? FindingColumns.IstDate(expires) : "—";
         data["remainingDays"] = remaining; // shown under the expiry date

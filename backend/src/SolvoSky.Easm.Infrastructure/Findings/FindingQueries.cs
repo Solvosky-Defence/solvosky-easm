@@ -534,11 +534,12 @@ internal sealed class FindingQueries(EasmDbContext db) : IFindingQueries
 
         var ips = addressOf.Values.Distinct(StringComparer.Ordinal).ToList();
         var placeByIp = new Dictionary<string, string>(StringComparer.Ordinal);
+        var countryByIp = new Dictionary<string, (string Code, string? Name)>(StringComparer.Ordinal);
         if (ips.Count > 0)
         {
             var places = await db.IpLocations.AsNoTracking()
                 .Where(l => ips.Contains(l.Ip))
-                .Select(l => new { l.Ip, l.City, l.Country, l.Failed })
+                .Select(l => new { l.Ip, l.City, l.Country, l.CountryCode, l.Failed })
                 .ToListAsync(cancellationToken)
                 .ConfigureAwait(false);
             foreach (var p in places)
@@ -546,6 +547,10 @@ internal sealed class FindingQueries(EasmDbContext db) : IFindingQueries
                 placeByIp[p.Ip] = p.Failed
                     ? "Location unknown"
                     : string.Join(", ", new[] { p.City, p.Country }.Where(x => !string.IsNullOrWhiteSpace(x)));
+                if (!p.Failed && p.CountryCode is { Length: 2 } code)
+                {
+                    countryByIp[p.Ip] = (code.ToUpperInvariant(), p.Country);
+                }
             }
         }
 
@@ -559,7 +564,9 @@ internal sealed class FindingQueries(EasmDbContext db) : IFindingQueries
             var location = !addressOf.TryGetValue(r.AssetValue, out var ip)
                 ? "No public website"
                 : placeByIp.TryGetValue(ip, out var place) && place.Length > 0 ? place : "Locating…";
-            return r with { Location = location };
+            return ip is not null && countryByIp.TryGetValue(ip, out var country)
+                ? r with { Location = location, CountryCode = country.Code, CountryName = country.Name }
+                : r with { Location = location };
         }).ToList();
     }
 
