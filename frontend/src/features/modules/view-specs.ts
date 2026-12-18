@@ -405,18 +405,18 @@ export const moduleViews: Record<string, ModuleViewSpec> = {
     ],
     table: {
       title: 'Tracked Domains',
-      subtitle: 'Current IP, network and location of each host – click a row for its IP history',
+      subtitle:
+        'Current IP, network and location of each host – click a row for its change history',
       searchPlaceholder: 'Search asset…',
+      omitEnd: ['severity', 'status'], // no Severity or Status columns here
       columns: [
         alertId,
-        { ...col('domain', 'Asset', 'domain'), subKey: 'summary' },
-        { ...col('ip', 'IP address', 'mono'), sortable: false },
-        { ...col('ipVersion', 'IP version', 'text'), sortable: false },
+        col('domain', 'Asset', 'domain'), // no line under the name
+        { ...col('ip', 'IP address', 'mono'), sortable: false, subKey: 'ipVersion' }, // IPv4 / IPv6 under the address
         { ...col('asn', 'ASN', 'mono'), sortable: false },
         { ...col('provider', 'Network', 'text'), sortable: false },
-        { ...col('location', 'Location', 'text'), sortable: false, subKey: 'previousLocation' },
-        severity(),
-        status,
+        { ...col('location', 'Location', 'text'), look: 'flag', sortable: false }, // country flag; place in the tooltip
+        { ...col('changes', 'Changes', 'text'), look: 'changes', sortable: false }, // IP + location changes recorded
         detected(),
         actions,
       ],

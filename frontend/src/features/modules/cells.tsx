@@ -492,6 +492,22 @@ export function Cell({
           </span>
         )
       }
+      case 'changes': {
+        // "3 changes" (IP and location changes recorded) as a badge; none or not counted yet stays muted.
+        const count = Number.parseInt(text, 10)
+        if (!Number.isFinite(count) || count <= 0) {
+          return (
+            <span className="text-[11px] text-muted-foreground">
+              {text === '—' ? '—' : 'No changes'}
+            </span>
+          )
+        }
+        return (
+          <span className="rounded-full border border-amber/30 bg-amber/10 px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap text-amber">
+            {count} {count === 1 ? 'Change' : 'Changes'}
+          </span>
+        )
+      }
       case 'flag':
         return <CountryFlag code={text} name={asText(row.country)} />
       case 'indicator':

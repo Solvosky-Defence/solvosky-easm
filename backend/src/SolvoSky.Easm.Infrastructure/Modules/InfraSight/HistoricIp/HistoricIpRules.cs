@@ -77,7 +77,8 @@ internal sealed record IpTrackingEvidence(
     IpTrackingProfile Profile,
     IReadOnlyList<IpTrackingAddress> Addresses,
     string Kind = "host",
-    IReadOnlyList<IpTrackingHostname>? Hostnames = null);
+    IReadOnlyList<IpTrackingHostname>? Hostnames = null,
+    IReadOnlyList<IpTrackingChange>? Changes = null);
 
 internal sealed record HostOutcome(RuleResult Rule, IpTrackingEvidence Evidence);
 
@@ -214,6 +215,16 @@ internal static partial class HistoricIpRules
             ["location"] = new(place?.Location ?? "Unknown", Tone.Neutral),
         };
         AddPreviousLocation(columns, previousLocation);
+        var changes = ChangeLog.Next(
+            earlier,
+            primary?.Ip,
+            place?.Location,
+            lastPrevious?.Ip,
+            lastChanged,
+            previousLocation,
+            locationChanged,
+            DateOnly.FromDateTime(now.UtcDateTime));
+        AddChanges(columns, changes, place?.CountryCode);
 
         var countries = current.Select(a => CountryOf(facts.Places.GetValueOrDefault(a.Ip))).Distinct(StringComparer.Ordinal).ToList();
         var networks = current.Select(a => facts.Places.GetValueOrDefault(a.Ip)?.Network ?? "Unknown").Distinct(StringComparer.Ordinal).ToList();
@@ -263,7 +274,7 @@ internal static partial class HistoricIpRules
             previousLocation,
             locationChanged);
 
-        return new HostOutcome(rule, new IpTrackingEvidence(summary, null, columns, cards, facets, profile, history));
+        return new HostOutcome(rule, new IpTrackingEvidence(summary, null, columns, cards, facets, profile, history, Changes: changes));
     }
 
     private static IpTrackingAddress Row(IpHistory address, HostFacts facts, IReadOnlyDictionary<string, string> exposed, DateTimeOffset now)
@@ -334,6 +345,10 @@ internal static partial class HistoricIpRules
         };
         var (previousLocation, locationChanged) = LocationTracking.Track(place?.Location, earlier, null, null, DateOnly.FromDateTime(now.UtcDateTime));
         AddPreviousLocation(columns, previousLocation);
+
+        // An IP address identifier keeps its address: only location changes are recorded.
+        var changes = ChangeLog.Next(earlier, ip, place?.Location, null, null, previousLocation, locationChanged, DateOnly.FromDateTime(now.UtcDateTime));
+        AddChanges(columns, changes, place?.CountryCode);
         var facets = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal)
         {
             ["host"] = [ip],
@@ -356,7 +371,7 @@ internal static partial class HistoricIpRules
             place?.Location ?? "Unknown", firstSeen is { } first ? Date(first) : null, null, 1, null, previousLocation, locationChanged);
         var hosts = names.Select(h => new IpTrackingHostname(h.Host, h.First is { } a ? Date(a) : null, h.Last is { } b ? Date(b) : null)).ToList();
 
-        return new HostOutcome(rule, new IpTrackingEvidence(summary, null, columns, cards, facets, profile, [row], "address", hosts));
+        return new HostOutcome(rule, new IpTrackingEvidence(summary, null, columns, cards, facets, profile, [row], "address", hosts, changes));
     }
 
     /// <summary>"Hosting moved from Germany (Hetzner) to India (Amazon)" when the current addresses' country or network differ from an address used in the last 30 days.</summary>
@@ -390,6 +405,19 @@ internal static partial class HistoricIpRules
         if (previousLocation is not null)
         {
             columns["previousLocation"] = new($"Previously {OutboundSafety.CleanText(previousLocation, 80)}", Tone.Neutral);
+        }
+    }
+
+    /// <summary>
+    /// The Changes column ("2 changes": IP and location changes recorded so far) and the hosting country's ISO code
+    /// for the Location flag (the location text stays as the flag's tooltip).
+    /// </summary>
+    private static void AddChanges(Dictionary<string, CellValue> columns, IReadOnlyList<IpTrackingChange> changes, string? countryCode)
+    {
+        columns["changes"] = new(ChangeLog.Label(changes.Count), changes.Count == 0 ? Tone.Neutral : Tone.Warn);
+        if (countryCode is { Length: 2 } code && code.All(char.IsAsciiLetter))
+        {
+            columns["countryCode"] = new(code.ToUpperInvariant(), Tone.Neutral);
         }
     }
 

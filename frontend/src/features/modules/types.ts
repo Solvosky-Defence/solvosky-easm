@@ -56,6 +56,7 @@ export const CELL_KINDS = [
   'lookalike',
   'flag',
   'ipList',
+  'changes',
 ] as const
 
 export type CellKind = (typeof CELL_KINDS)[number]
