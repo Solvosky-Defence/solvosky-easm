@@ -24,9 +24,9 @@ internal static class AssetScopeModule
         services.AddScoped<ISubdomainSource, CertSpotterSource>();
         services.AddScoped<ISubdomainSource, HackerTargetSource>();
         services.AddScoped<ISubdomainSource, AlienVaultSource>();
-        services.AddScoped<ISubdomainSource, AnubisSource>();
         services.AddScoped<ISubdomainSource, WaybackSource>();
         services.AddScoped<ISubdomainSource, UrlscanSource>();
+        services.AddScoped<ISubdomainSource, RapidDnsSource>();
         services.AddScoped<IModuleScanner, SubdomainMapperScanner>();
 
         // WHOIS WatchGuard: registry lookups (RDAP, port-43 fallback).

@@ -155,10 +155,11 @@ free Cert Spotter key and store it: `dotnet user-secrets set "Scanning:CertSpott
 | `AutoScanIntervalHours` | 24 | 6–168 |
 | `AutoScans` | `true` | `false` = no scheduled scans (daily Auto scans, catch-up first scans); only Scan now and the first scans queued when an identifier is verified run |
 | `CertSpotterApiKey` | – | optional; **user-secrets / secret store only** |
+| `OtxApiKey` | – | optional free AlienVault OTX key (OTX refuses requests without one); without it that source is skipped. **user-secrets / secret store only** |
 
 **Discovery sources (Subdomain Mapper).** Certificate Transparency: crt.sh (full history; after two failures
 unexpired certificates only) and Cert Spotter. Passive DNS / archives / indexes (free, best effort – a failure is a
-failed step but does not make the scan Partial): HackerTarget, AlienVault OTX, Anubis, Wayback Machine, urlscan.io.
+failed step but does not make the scan Partial): HackerTarget, RapidDNS, AlienVault OTX (only with `OtxApiKey`), Wayback Machine, urlscan.io. The table lists only running subdomains: resolving now and answering on HTTP or HTTPS; a host that does not answer stays an asset for the other modules, but gets no finding (an earlier one auto-resolves).
 DNS: apex, www, MX/NS hosts and the common-names list. Every hint must resolve on BOTH resolvers to be stored;
 historical names that no longer resolve are not shown. A guessed common name answered by wildcard DNS is dropped.
 
@@ -183,7 +184,7 @@ switch the `IIpGeolocator` implementation, for production.
 
 **Severity.** Every module uses four levels: Critical, High, Medium, Low (no "Info"; older Info findings became Low).
 
-**Issued by (Subdomain Mapper).** The issuer of the certificate the host presents during the HTTPS check; for hosts
+**Issued by (Subdomain Mapper, stored but no longer a table column – migration 000025).** The issuer of the certificate the host presents during the HTTPS check; for hosts
 that do not answer on HTTPS, the issuer of the newest certificate the CT logs list for the name (or a wildcard
 certificate of its parent).
 
