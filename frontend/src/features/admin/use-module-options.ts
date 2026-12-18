@@ -15,6 +15,7 @@ export function useModuleOptions(): {
   options: ModuleOption[]
   isLoading: boolean
   nameOf: (code: string) => string
+  subNameOf: (code: string) => string
 } {
   const { data, isLoading } = useModuleRegistry()
   const options = (data ?? [])
@@ -23,5 +24,14 @@ export function useModuleOptions(): {
     .map((m) => ({ code: m.code, name: m.name, status: m.status }))
 
   const names = new Map((data ?? []).map((m) => [m.code, m.name]))
-  return { options, isLoading, nameOf: (code) => names.get(code) ?? code }
+  // Sub-module codes are unique across modules; the catalogue's current names replace the old code names.
+  const subNames = new Map(
+    (data ?? []).flatMap((m) => m.subModules.map((s) => [s.code, s.name] as const)),
+  )
+  return {
+    options,
+    isLoading,
+    nameOf: (code) => names.get(code) ?? code,
+    subNameOf: (code) => subNames.get(code) ?? code,
+  }
 }

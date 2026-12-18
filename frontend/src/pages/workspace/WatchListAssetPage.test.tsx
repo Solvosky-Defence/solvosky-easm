@@ -221,7 +221,7 @@ describe('WatchListAssetPage', () => {
     expect(screen.getByText('Example Registrar')).toBeTruthy()
     expect(screen.getByText('Reachable')).toBeTruthy()
     expect(screen.getByText('Successful')).toBeTruthy()
-    expect(screen.getByRole('link', { name: /Back to AssetScope/ })).toBeTruthy()
+    expect(screen.getByRole('link', { name: /Back to Asset Radar/ })).toBeTruthy()
     expect(screen.queryByText('Asset map')).toBeNull() // the charts were removed from the overview
   })
 

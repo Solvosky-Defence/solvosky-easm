@@ -31,9 +31,12 @@ internal sealed record LookalikeFacts(
     SiteCheck Site,
     string? PhishingListed,
     bool PhishingListChecked,
-    string? Location,
+    HostCountry? Country,
     DateTimeOffset Now,
     IReadOnlyList<string>? CustomerAddresses = null);
+
+/// <summary>Country the look-alike's first address is hosted in (ISO 3166 alpha-2 code and name).</summary>
+internal sealed record HostCountry(string Code, string Name);
 
 /// <summary>Severity, table values and evidence cards of one look-alike.</summary>
 internal sealed record ImpersonationOutcome(RuleResult Rule, FindingEvidence Evidence);
@@ -94,9 +97,10 @@ internal static class ImpersonationRules
             columns["ip"] = new(string.Join(", ", facts.Addresses.Take(4)), Tone.Neutral);
         }
 
-        if (facts.Location is { } location)
+        if (facts.Country is { } country)
         {
-            columns["location"] = new(location, Tone.Neutral);
+            columns["location"] = new(country.Code, Tone.Neutral); // shown as the flag
+            columns["country"] = new(country.Name, Tone.Neutral); // the flag's tooltip
         }
 
         if (facts.Registration.Snapshot?.RegisteredAt is { } registeredAt)
@@ -254,7 +258,7 @@ internal static class ImpersonationRules
             SiteKind.Redirect => new($"Redirects to {site.RedirectsTo}", Tone.Warn),
             SiteKind.Parked => new($"Parked or for sale{status}", Tone.Neutral),
             SiteKind.RedirectToYou => new($"Redirects to your site ({site.RedirectsTo})", Tone.Good),
-            SiteKind.Unreachable => new("Has an address, no web server answered", Tone.Neutral),
+            SiteKind.Unreachable => new("Has an address, no working site", Tone.Neutral),
             SiteKind.NoWebsite => new("No website (no address)", Tone.Good),
             _ => new("Website not checked", Tone.Neutral),
         };
@@ -289,7 +293,7 @@ internal static class ImpersonationRules
                 [
                     $"Addresses: {(facts.Addresses.Count > 0 ? string.Join(", ", facts.Addresses) : "none")}",
                     $"Name servers: {(facts.NameServers.Count > 0 ? string.Join(", ", facts.NameServers) : "none")}",
-                    .. facts.Location is { } location ? new[] { $"Hosted in: {location}" } : [],
+                    .. facts.Country is { } hostCountry ? new[] { $"Hosted in: {hostCountry.Name}" } : [],
                 ],
                 [.. facts.Addresses, .. facts.NameServers.Select(ns => $"NS {ns}")],
                 string.Empty),
@@ -329,12 +333,14 @@ internal static class ImpersonationRules
             facts.PhishingListed is not null ? "Phishing" : SiteLabel(page.Kind),
             site.Tone,
             [
+                .. facts.PhishingListed is { } listed ? new[] { $"On the phishunt.io phishing list: {listed}" } : [],
                 .. page.Url is { } url ? new[] { $"Checked: {url}" } : [],
                 .. page.Status is { } status ? new[] { $"HTTP status: {status}" } : [],
                 .. page.Title is { } pageTitle ? new[] { $"Title: {pageTitle}" } : [],
                 .. page.RedirectsTo is { } to ? new[] { $"Redirects to: {to}" } : [],
                 .. page.Server is { } server ? new[] { $"Server: {server}" } : [],
                 .. page.CertificateIssuer is { } issuer ? new[] { $"Certificate issued by: {issuer}" } : [],
+                .. page.CertificateProblem is { } problem ? new[] { $"Certificate: {problem} (browsers show a warning)" } : [],
                 .. page.LoginForm ? new[] { "Has a password field (login form)" } : [],
                 .. page.BrandHits.Select(h => $"Page {h}"),
                 .. page.ParkingMarker is { } marker ? new[] { $"Parking marker: {marker}" } : [],
@@ -342,14 +348,6 @@ internal static class ImpersonationRules
             ],
             [],
             page.Kind is SiteKind.LoginPage or SiteKind.BrandContent ? "Collect a screenshot and request a takedown from the host and registrar." : string.Empty));
-
-        cards.Add(new EvidenceCard(
-            "Threat lists",
-            facts.PhishingListed is not null ? "Listed as phishing" : facts.PhishingListChecked ? "Not listed" : "List not available",
-            facts.PhishingListed is not null ? Tone.Bad : facts.PhishingListChecked ? Tone.Good : Tone.Neutral,
-            [facts.PhishingListed is { } listed ? $"phishunt.io lists {listed}" : facts.PhishingListChecked ? "phishunt.io phishing domain list: not listed" : "phishunt.io phishing domain list could not be read"],
-            [],
-            string.Empty));
         return cards;
     }
 

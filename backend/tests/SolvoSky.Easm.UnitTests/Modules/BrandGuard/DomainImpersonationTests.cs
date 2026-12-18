@@ -1,8 +1,10 @@
+using SolvoSky.Easm.Application.Findings;
+using SolvoSky.Easm.Application.Modules.BrandGuard;
 using SolvoSky.Easm.Domain.Results;
 using SolvoSky.Easm.Infrastructure.Modules.AssetScope.WhoisWatchGuard.Lookup;
 using SolvoSky.Easm.Infrastructure.Modules.BrandGuard.DomainImpersonation;
-using SolvoSky.Easm.Infrastructure.Scanning.Evidence;
 using SolvoSky.Easm.Infrastructure.Scanning.Dns;
+using SolvoSky.Easm.Infrastructure.Scanning.Evidence;
 using SolvoSky.Easm.Infrastructure.Scanning.Http;
 
 namespace SolvoSky.Easm.UnitTests.Modules.BrandGuard;
@@ -152,7 +154,7 @@ public sealed class DomainImpersonationTests
         var outcome = ImpersonationRules.Evaluate(Facts(registration: new RegistrationCheck(WhoisOutcome.Found, Whois(Now.AddDays(-400)))));
 
         outcome.Evidence.Columns["site"].ShouldBe(new CellValue("No", "bad"));
-        outcome.Evidence.Checks.Select(c => c.Status).ShouldBe(["94% similar", "Resolves", "No MX record", "Registered", "No website", "Not listed"]);
+        outcome.Evidence.Checks.Select(c => c.Status).ShouldBe(["94% similar", "Resolves", "No MX record", "Registered", "No website"]);
     }
 
     [Fact]
@@ -174,6 +176,46 @@ public sealed class DomainImpersonationTests
     [Fact]
     public void Site_NoAnswerIsUnreachable() =>
         Classify(PageResult.Failed("timeout"), "varachha.com").Kind.ShouldBe(SiteKind.Unreachable);
+
+    [Theory] // pages seen in a live scan: the server answered with an error code, yet a browser shows a site
+    [InlineData(403, "<title>Just a moment...</title>")] // Cloudflare bot check
+    [InlineData(403, "<title>Attention Required! | Cloudflare</title>")]
+    [InlineData(403, "<title>403 Forbidden</title>")]
+    [InlineData(401, "")]
+    [InlineData(503, "<title>Just a moment...</title>")]
+    [InlineData(410, "<title>体育直播导航 · 绿茵赛场</title>")] // besbl.com: a real page sent as 410
+    [InlineData(200, "<title>Grupa Pino</title>")]
+    public void Site_ErrorCodeFromARealSiteIsAWebsite(int status, string html)
+    {
+        var site = Classify(Page(status, html), "lookalike.example");
+
+        site.Kind.ShouldBe(SiteKind.Live);
+        ImpersonationRules.Evaluate(Facts(site: site)).Evidence.Columns["site"].ShouldBe(new CellValue("Yes", "good"));
+    }
+
+    [Theory] // no working site: server errors, bare "not found" and hosting "not connected" pages
+    [InlineData(404, "<title>Not Found</title>")]
+    [InlineData(404, "")]
+    [InlineData(404, "<title>ConnectYourDomain Error | Wix.com</title>")]
+    [InlineData(404, "<title>This app isn't live yet</title>")]
+    [InlineData(404, "<title>Dead End</title>")]
+    [InlineData(402, "<title>Store unavailable</title>")]
+    [InlineData(521, "<title>bxsbl.com | 521: Web server is down</title>")]
+    [InlineData(503, "")]
+    [InlineData(500, "<title>Welcome</title>")]
+    public void Site_ServerErrorOrNotConnectedPageIsNoWebsite(int status, string html) =>
+        Classify(Page(status, html), "lookalike.example").Kind.ShouldBe(SiteKind.Unreachable);
+
+    [Fact]
+    public void Site_InvalidCertificateIsShownInTheWebsiteCard()
+    {
+        var page = Page(200, "<title>Grupa Pino</title>") with { CertificateProblem = "not trusted (self-signed, expired or unknown issuer)" };
+        var site = Classify(page, "lookalike.example");
+
+        site.Kind.ShouldBe(SiteKind.Live);
+        ImpersonationRules.Evaluate(Facts(site: site)).Evidence.Checks.Single(c => c.Name == "Website").Lines
+            .ShouldContain("Certificate: not trusted (self-signed, expired or unknown issuer) (browsers show a warning)");
+    }
 
     [Fact]
     public void Rules_PhishingListAndLoginPagesAreCritical()
@@ -222,7 +264,7 @@ public sealed class DomainImpersonationTests
         outcome.Evidence.Columns["site"].ShouldBe(new CellValue("Yes", "good"));
         outcome.Evidence.Checks.Single(c => c.Name == "Website").Status.ShouldBe("Parked");
         outcome.Evidence.Columns["lookalike"].Text.ShouldBe("varachha.com");
-        outcome.Evidence.Checks.Select(c => c.Name).ShouldBe(["Look-alike", "DNS", "Mail (MX)", "Registration", "Website", "Threat lists"]);
+        outcome.Evidence.Checks.Select(c => c.Name).ShouldBe(["Look-alike", "DNS", "Mail (MX)", "Registration", "Website"]);
     }
 
     private static SiteCheck Classify(PageResult page, string lookalike) =>
@@ -235,6 +277,55 @@ public sealed class DomainImpersonationTests
 
     private static WhoisSnapshot Whois(DateTimeOffset registered) =>
         new(WhoisSource.Rdap, "rdap.example", "Example Registrar", "9999", registered, registered, registered.AddYears(1), ["active"], ["ns1.host.example"], true, false);
+
+    [Fact]
+    public void Rules_LocationIsTheHostingCountryCodeWithItsNameForTheTooltip()
+    {
+        var outcome = ImpersonationRules.Evaluate(Facts() with { Country = new HostCountry("IN", "India") });
+
+        outcome.Evidence.Columns["ip"].Text.ShouldBe("203.0.113.10");
+        outcome.Evidence.Columns["location"].Text.ShouldBe("IN");
+        outcome.Evidence.Columns["country"].Text.ShouldBe("India");
+        ImpersonationRules.Evaluate(Facts()).Evidence.Columns.ShouldNotContainKey("location");
+    }
+
+    [Theory] // rows scanned before the country was looked up get it from the stored IP locations
+    [InlineData(null)]
+    [InlineData("Mumbai, India · AS18229")] // the old free-text location
+    public void Columns_LocationFallsBackToTheStoredCountryOfTheIp(string? storedLocation)
+    {
+        var location = storedLocation is null ? string.Empty : $", \"location\": {{\"text\": \"{storedLocation}\", \"tone\": \"neutral\"}}";
+        var evidence = $"{{\"columns\": {{\"ip\": {{\"text\": \"162.255.119.27, 1.1.1.1\", \"tone\": \"neutral\"}}{location}}}}}";
+        var row = new FindingRawRow(
+            Guid.NewGuid(), "BD-DI-2612-0001", "brandguard", "domain-impersonation", FindingSeverity.High, FindingStatus.Open,
+            "vbsbl.com", null, Now, Now, 0, "bsbl.bank.in", AssetState.Active, [], null, null, null, null)
+        { Evidence = evidence, CountryCode = "us", CountryName = "United States" };
+        var data = new Dictionary<string, object?>(StringComparer.Ordinal);
+
+        DomainImpersonationColumns.Fill(data, row);
+
+        data["location"].ShouldBe("US");
+        data["country"].ShouldBe("United States");
+        DomainImpersonationColumns.FirstAddress(EvidenceColumns.ColumnText(evidence, "ip")).ShouldBe("162.255.119.27");
+    }
+
+    [Fact]
+    public void Columns_AScannedCountryCodeIsKept()
+    {
+        var row = new FindingRawRow(
+            Guid.NewGuid(), "BD-DI-2612-0001", "brandguard", "domain-impersonation", FindingSeverity.High, FindingStatus.Open,
+            "vbsbl.com", null, Now, Now, 0, "bsbl.bank.in", AssetState.Active, [], null, null, null, null)
+        {
+            Evidence = "{\"columns\": {\"location\": {\"text\": \"IN\", \"tone\": \"neutral\"}, \"country\": {\"text\": \"India\", \"tone\": \"neutral\"}}}",
+            CountryCode = "US",
+        };
+        var data = new Dictionary<string, object?>(StringComparer.Ordinal);
+
+        DomainImpersonationColumns.Fill(data, row);
+
+        data["location"].ShouldBe("IN");
+        data["country"].ShouldBe("India");
+    }
 
     private static LookalikeFacts Facts(
         int similarity = 94,

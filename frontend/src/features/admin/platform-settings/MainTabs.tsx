@@ -346,7 +346,7 @@ export function ScanningSettingsTab() {
         />
         <SwitchRow
           label="WAF test request"
-          help="WAFlyzer sends one harmless test request per site to see whether a firewall blocks it. Off: it reads headers, cookies and DNS only."
+          help="WAF Status sends one harmless test request per site to see whether a firewall blocks it. Off: it reads headers, cookies and DNS only."
           checked={draft.wafProbe}
           onChange={(wafProbe) => set({ wafProbe })}
           serverDefault={isDefault('wafProbe')}

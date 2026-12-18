@@ -24,4 +24,6 @@ regexes = [
   '''another-quiet-river-71!''',
   '''violet-harbour-lamp-93!''',
   '''not-my-password-123''',
+  # Integration test: made-up shared secret of the trusted-proxy tests (FrontendProxyTests)
+  '''sharedSecret = "0123456789abcdef0123456789abcdef"''',
 ]

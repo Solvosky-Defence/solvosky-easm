@@ -113,10 +113,31 @@ internal static class LookalikeGenerator
     /// <summary>Unicode letters that look like Latin ones (Cyrillic, Greek, Latin with marks); registered as punycode.</summary>
     private static readonly Dictionary<char, string> UnicodeGlyphs = new()
     {
-        ['a'] = "аạàáâãäå", ['b'] = "ḃ", ['c'] = "сçċ", ['d'] = "ԁḍ", ['e'] = "еẹèéêë", ['g'] = "ġ", ['h'] = "һ",
-        ['i'] = "іíìîï", ['j'] = "ј", ['k'] = "κ", ['l'] = "ӏḷ", ['m'] = "ṃ", ['n'] = "ոñṅ", ['o'] = "оοọòóôõö",
-        ['p'] = "р", ['q'] = "ԛ", ['r'] = "ṛ", ['s'] = "ѕṣ", ['t'] = "ṭ", ['u'] = "υùúûü", ['v'] = "ѵ", ['w'] = "ԝẉ",
-        ['x'] = "х", ['y'] = "уýÿ", ['z'] = "ẓ",
+        ['a'] = "аạàáâãäå",
+        ['b'] = "ḃ",
+        ['c'] = "сçċ",
+        ['d'] = "ԁḍ",
+        ['e'] = "еẹèéêë",
+        ['g'] = "ġ",
+        ['h'] = "һ",
+        ['i'] = "іíìîï",
+        ['j'] = "ј",
+        ['k'] = "κ",
+        ['l'] = "ӏḷ",
+        ['m'] = "ṃ",
+        ['n'] = "ոñṅ",
+        ['o'] = "оοọòóôõö",
+        ['p'] = "р",
+        ['q'] = "ԛ",
+        ['r'] = "ṛ",
+        ['s'] = "ѕṣ",
+        ['t'] = "ṭ",
+        ['u'] = "υùúûü",
+        ['v'] = "ѵ",
+        ['w'] = "ԝẉ",
+        ['x'] = "х",
+        ['y'] = "уýÿ",
+        ['z'] = "ẓ",
     };
 
     private static readonly IdnMapping Idn = new() { AllowUnassigned = false, UseStd3AsciiRules = true };

@@ -8,6 +8,9 @@ using Microsoft.Extensions.Options;
 
 using SolvoSky.Easm.Application.Common.Time;
 using SolvoSky.Easm.Application.Common.Validation;
+using SolvoSky.Easm.Application.Findings;
+using SolvoSky.Easm.Application.Modules.BrandGuard;
+using SolvoSky.Easm.Application.Scanning;
 using SolvoSky.Easm.Domain.Results;
 using SolvoSky.Easm.Infrastructure.Persistence;
 
@@ -354,8 +357,19 @@ internal sealed partial class IpGeolocationRefresher(
 
         // Addresses of the monitored domains themselves (WHOIS WatchGuard "Location") are located first.
         var main = assets.Where(a => a.Main).SelectMany(a => a.Addresses).Select(Canonical).OfType<string>().ToHashSet(StringComparer.Ordinal);
+        // Also the first address of each open Domain Impersonation look-alike (the Location flag), for rows scanned
+        // before their country was looked up or past the scan's lookup cap.
+        var lookalikeEvidence = await db.Findings.IgnoreQueryFilters().AsNoTracking()
+            .Where(f => f.SubModuleCode == ScanModules.DomainImpersonation && f.Status == FindingStatus.Open && f.Evidence != null)
+            .Select(f => f.Evidence)
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+        var lookalikes = lookalikeEvidence
+            .Select(e => Canonical(DomainImpersonationColumns.FirstAddress(EvidenceColumns.ColumnText(e, "ip"))));
+
         var addresses = assets.SelectMany(a => a.Addresses)
             .Select(Canonical)
+            .Concat(lookalikes)
             .OfType<string>()
             .Distinct(StringComparer.Ordinal)
             .ToList();

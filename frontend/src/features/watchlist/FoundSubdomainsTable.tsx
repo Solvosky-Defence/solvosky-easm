@@ -16,7 +16,7 @@ const columns: AdminColumn<WatchListFoundSubdomain>[] = [
       <div className="min-w-0">
         <span className="block truncate font-mono text-[12.5px] text-primary">{s.name}</span>
         <span className="mt-0.5 block truncate text-[11px] text-muted-foreground">
-          {s.domain ? `Under ${s.domain}` : 'Main domain not in AssetScope'}
+          {s.domain ? `Under ${s.domain}` : 'Main domain not in Asset Radar'}
           {s.addedAsIdentifier && ' · Added identifier'}
         </span>
       </div>

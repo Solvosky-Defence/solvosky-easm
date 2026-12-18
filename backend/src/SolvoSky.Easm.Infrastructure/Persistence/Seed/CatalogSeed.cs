@@ -292,16 +292,16 @@ internal static class CatalogSeed
         ],
         ["brandguard/social-presence"] = Brand("Profile name", "Platform"),
         ["brandguard/rogue-app-detection"] = Brand("Application", "Platform", new Col("indicators", "Threat indicators", ColumnKind.Tags, Optional: true)),
-        // One row per registered look-alike; MX, Registrar and Site are symbols (tooltip = details). The hidden columns
-        // can be shown from the Columns menu; every detail is also in the row's evidence cards.
+        // One row per registered look-alike; MX and Site are symbols, Location the hosting country's flag. The hidden
+        // columns can be shown from the Columns menu.
         ["brandguard/domain-impersonation"] =
         [
             AlertId, new("domain", "Domain", ColumnKind.Domain, Sortable: false),
-            new("similarity", "Similarity", ColumnKind.Score, Sortable: false),
+            new("ip", "IP address", ColumnKind.Mono, Sortable: false),
+            new("similarity", "AI Score", ColumnKind.Score, Sortable: false),
             new("mx", "MX", ColumnKind.Indicator, Sortable: false),
             new("site", "Site", ColumnKind.Indicator, Sortable: false),
-            new("ip", "IP", ColumnKind.Mono, Optional: true, Sortable: false, Hidden: true),
-            new("location", "Location", ColumnKind.Text, Optional: true, Sortable: false, Hidden: true),
+            new("location", "Location", ColumnKind.Text, Sortable: false), // the country's flag; its name in the tooltip
             new("registered", "Registered on", ColumnKind.Mono, Optional: true, Sortable: false, Hidden: true),
             new("technique", "Technique", ColumnKind.Muted, Optional: true, Sortable: false, Hidden: true),
             new("nameservers", "Name servers", ColumnKind.Muted, Optional: true, Sortable: false, Hidden: true),

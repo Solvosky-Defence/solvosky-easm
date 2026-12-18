@@ -78,7 +78,7 @@ describe('WorkspaceLayout', () => {
     expect(screen.getByText('Surface Intelligence')).toBeTruthy()
     expect(screen.queryByText('Email Security')).toBeNull()
 
-    fireEvent.click(screen.getByRole('button', { name: /assetscope/i }))
+    fireEvent.click(screen.getByRole('button', { name: /^asset radar/i }))
     expect(screen.getByRole('link', { name: /watchlist/i }).getAttribute('href')).toBe(
       '/app/ops/watch-list',
     )
@@ -151,7 +151,7 @@ describe('WorkspaceLayout', () => {
 
     expect(screen.getByText('Organisation workspace')).toBeTruthy()
     expect(screen.getByRole('link', { name: /settings/i })).toBeTruthy()
-    expect(screen.queryByRole('button', { name: /assetscope/i })).toBeNull()
+    expect(screen.queryByRole('button', { name: /^asset radar/i })).toBeNull()
   })
 
   it('knows which pages belong to AssetScope', () => {

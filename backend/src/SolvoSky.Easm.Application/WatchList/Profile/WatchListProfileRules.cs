@@ -20,7 +20,7 @@ public static class WatchListProfileRules
     public static WatchListDnsDto Dns(WatchListHostDto? host, WatchListWhoisDto? whois)
     {
         var addresses = host?.Addresses ?? [];
-        bool IsV6(string ip) => IPAddress.TryParse(ip, out var a) && a.AddressFamily == AddressFamily.InterNetworkV6;
+        static bool IsV6(string ip) => IPAddress.TryParse(ip, out var a) && a.AddressFamily == AddressFamily.InterNetworkV6;
         return new WatchListDnsDto(
             addresses.Where(ip => !IsV6(ip)).ToList(),
             addresses.Where(IsV6).ToList(),
@@ -52,7 +52,7 @@ public static class WatchListProfileRules
         ArgumentNullException.ThrowIfNull(hosts);
         ArgumentNullException.ThrowIfNull(moduleName);
 
-        var events = new List<WatchListEventDto> { new(item.SubmittedAt, "added", $"{item.Value} added to AssetScope") };
+        var events = new List<WatchListEventDto> { new(item.SubmittedAt, "added", $"{item.Value} added to Asset Radar") };
         if (item.ReviewedAt is { } reviewed && item.Status == VerificationStatus.Verified)
         {
             events.Add(new WatchListEventDto(reviewed, "verified", "Verified – monitoring started"));

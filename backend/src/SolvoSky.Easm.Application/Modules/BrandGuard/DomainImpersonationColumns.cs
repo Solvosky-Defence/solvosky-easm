@@ -6,7 +6,8 @@ namespace SolvoSky.Easm.Application.Modules.BrandGuard;
 /// Table columns and KPI groups of Brand Defense › Domain Impersonation (keys match catalog.column_definitions and the
 /// frontend view spec). One row per registered look-alike of a verified domain: the look-alike itself in "domain" (the
 /// finding's asset is the customer's own domain, shown as "target" under it), how similar it is, and three symbols –
-/// MX (can receive and send mail), Registrar (registration found) and Site (what the web site shows).
+/// MX (can receive and send mail) and Site (a website answers), its IP address and the flag of the country it is hosted in
+/// ("location" = ISO code, "country" = the name for the tooltip).
 /// </summary>
 public static class DomainImpersonationColumns
 {
@@ -16,7 +17,7 @@ public static class DomainImpersonationColumns
     /// <summary>Columns this sub-module shows from its scan evidence.</summary>
     public static readonly IReadOnlySet<string> Columns = new HashSet<string>(StringComparer.Ordinal)
     {
-        LookalikeKey, "similarity", "mx", "registrar", "site", "ip", "location", "registered", "technique", "nameservers", "title",
+        LookalikeKey, "similarity", "mx", "site", "ip", "location", "country", "registered", "technique", "nameservers", "title",
     };
 
     /// <summary>
@@ -38,5 +39,24 @@ public static class DomainImpersonationColumns
 
         data.Remove(LookalikeKey);
         data.Remove(LookalikeKey + EvidenceColumns.ToneSuffix);
+
+        // "location" is the country code shown as a flag. Rows scanned before the country was looked up have no code
+        // (or an old "City, Country" text): the country of their IP from the stored IP locations is used instead.
+        if (!IsCountryCode(data.TryGetValue("location", out var location) ? location as string : null))
+        {
+            data.Remove("location");
+            data.Remove("country");
+            if (IsCountryCode(row.CountryCode))
+            {
+                data["location"] = row.CountryCode!.ToUpperInvariant();
+                data["country"] = row.CountryName ?? row.CountryCode;
+            }
+        }
     }
+
+    /// <summary>The first address in the row's "ip" text ("1.2.3.4, 5.6.7.8"), or null.</summary>
+    public static string? FirstAddress(string? ipText) =>
+        ipText?.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).FirstOrDefault();
+
+    public static bool IsCountryCode(string? code) => code is { Length: 2 } && code.All(char.IsAsciiLetter);
 }
