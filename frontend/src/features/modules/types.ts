@@ -37,6 +37,8 @@ export const CELL_KINDS = [
   'date',
   'score',
   'tags',
+  'techTags',
+  'lifecycle',
   'masked',
   'grade',
   'days',

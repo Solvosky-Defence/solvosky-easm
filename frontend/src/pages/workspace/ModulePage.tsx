@@ -19,6 +19,7 @@ import { FindingBulkActions } from '../../features/modules/FindingBulkActions'
 import { FindingDrawer } from '../../features/modules/FindingDrawer'
 import { FindingEvidence, FindingHistorySection } from '../../features/modules/FindingEvidence'
 import { IpTrackingDetails } from '../../features/modules/IpTrackingDetails'
+import { TechStackDetails } from '../../features/modules/TechStackDetails'
 import { OpenPortDetails } from '../../features/modules/OpenPortDetails'
 import { VulnerabilityDetails } from '../../features/modules/VulnerabilityDetails'
 import {
@@ -413,6 +414,8 @@ function ModuleView({
                     ? (row) =>
                         !row.findingId ? null : ipTracking ? (
                           <IpTrackingDetails findingId={String(row.findingId)} />
+                        ) : viewKey === TECH_STACK ? (
+                          <TechStackDetails findingId={String(row.findingId)} />
                         ) : (
                           <EvidenceDetails
                             findingId={String(row.findingId)}
@@ -572,6 +575,9 @@ const PLAIN_ROWS = new Set(['mailshield/bimi-records'])
 
 /** IP Tracking rows expand into the host's IP details and history instead of evidence cards. */
 const IP_TRACKING = 'assetscope/historic-ip'
+
+/** Tech Fingerprint rows expand into the Technology Breakdown table. */
+const TECH_STACK = 'assetscope/tech-stack'
 
 /** Open Ports rows expand into every domain on the IP address and the other ports open on it. */
 const OPEN_PORTS = 'surfacewatch/open-ports'
