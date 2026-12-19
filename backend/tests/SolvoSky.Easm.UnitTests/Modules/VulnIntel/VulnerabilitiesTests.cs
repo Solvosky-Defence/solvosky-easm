@@ -243,7 +243,7 @@ public sealed class VulnerabilitiesTests
     [Fact]
     public void Vulnerabilities_IsTheVulnIntelSubModule()
     {
-        ScanModules.SubModulesOf(ScanModules.VulnIntel).ShouldBe([ScanModules.Vulnerabilities, ScanModules.LibraryScanner]);
+        ScanModules.SubModulesOf(ScanModules.VulnIntel).ShouldBe([ScanModules.Vulnerabilities, ScanModules.LibraryScanner, ScanModules.AppMisconfig]);
         ScanModules.ReferencePrefix(ScanModules.Vulnerabilities).ShouldBe("VR-VU");
         ScanModules.IdentifierTypes[ScanModules.VulnIntel].ShouldContain(ScanModules.IpAddressType);
 

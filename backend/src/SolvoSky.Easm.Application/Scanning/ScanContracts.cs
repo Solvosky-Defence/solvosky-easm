@@ -36,6 +36,9 @@ public static class ScanModules
     public const string LibraryScanner = "library-scanner";
     public const string AdminPortal = "admin-portal";
 
+    /// <summary>Shown as "App Misconfiguration": headers, cookies, CORS, exposed files, error pages … of the live web sites (took over Security Headers).</summary>
+    public const string AppMisconfig = "app-misconfig";
+
     /// <summary>Shown as "Brand Defense"; only Domain Impersonation has a scanner so far.</summary>
     public const string BrandGuard = "brandguard";
     public const string DomainImpersonation = "domain-impersonation";
@@ -83,7 +86,7 @@ public static class ScanModules
         MailShield => [EmailSpoofing, MailSecurity, BimiRecords],
         SurfaceWatch => [HeaderHealth, CertPulse, OpenPorts, SubdomainTakeover, Waflyzer, AdminPortal],
         RepuTrac => [IpReputation, DomainReputation],
-        VulnIntel => [Vulnerabilities, LibraryScanner],
+        VulnIntel => [Vulnerabilities, LibraryScanner, AppMisconfig],
         BrandGuard => [DomainImpersonation],
         _ => [],
     };
@@ -114,6 +117,7 @@ public static class ScanModules
         DomainReputation => "TR-DR",
         Vulnerabilities => "VR-VU",
         LibraryScanner => "VR-VL",
+        AppMisconfig => "VR-AM",
         DomainImpersonation => "BD-DI",
         _ => throw new ArgumentOutOfRangeException(nameof(subModuleCode), "No reference prefix for this sub-module."),
     };

@@ -215,6 +215,10 @@ internal sealed class FindingQueries(EasmDbContext db) : IFindingQueries
                 await AddEvidenceGroupsAsync(groups, findings, AdminPortalColumns.Groups, cancellationToken).ConfigureAwait(false);
                 break;
 
+            case ScanModules.AppMisconfig:
+                await AddEvidenceGroupsAsync(groups, findings, AppMisconfigColumns.Groups, cancellationToken).ConfigureAwait(false);
+                break;
+
             case ScanModules.DomainImpersonation:
                 await AddEvidenceGroupsAsync(groups, findings, DomainImpersonationColumns.Groups, cancellationToken).ConfigureAwait(false);
                 break;

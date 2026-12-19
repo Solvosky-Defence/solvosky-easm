@@ -13,6 +13,9 @@ public sealed class ModuleRegroupingTests
 
     private static IEnumerable<string> AllSubModules => Scannable.SelectMany(ScanModules.SubModulesOf);
 
+    /// <summary>Sub-modules added after the renaming (migration 000014): they never had a former prefix.</summary>
+    private static readonly string[] AddedLater = [ScanModules.AppMisconfig];
+
     [Fact]
     public void AssetRadar_HoldsTheFormerInfraSightSubModules_AndScansAddresses()
     {
@@ -35,7 +38,7 @@ public sealed class ModuleRegroupingTests
         var current = AllSubModules.Select(ScanModules.ReferencePrefix).ToList();
         current.Distinct().Count().ShouldBe(current.Count);
 
-        ScanModules.FormerReferencePrefixes.Keys.ShouldBe(AllSubModules, ignoreOrder: true);
+        ScanModules.FormerReferencePrefixes.Keys.ShouldBe(AllSubModules.Except(AddedLater), ignoreOrder: true);
         ScanModules.FormerReferencePrefixes.Values.Distinct().Count().ShouldBe(ScanModules.FormerReferencePrefixes.Count);
 
         // Old and new prefixes are disjoint, so renaming references cannot clash with the unique Alert ID index.
@@ -54,6 +57,7 @@ public sealed class ModuleRegroupingTests
     [InlineData(ScanModules.AdminPortal, "SI-AE")]
     [InlineData(ScanModules.DomainReputation, "TR-DR")]
     [InlineData(ScanModules.LibraryScanner, "VR-VL")]
+    [InlineData(ScanModules.AppMisconfig, "VR-AM")]
     public void Prefix_FollowsTheShownNames(string subModule, string prefix) =>
         ScanModules.ReferencePrefix(subModule).ShouldBe(prefix);
 

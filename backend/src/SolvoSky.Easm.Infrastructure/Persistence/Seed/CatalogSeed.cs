@@ -69,11 +69,11 @@ internal static class CatalogSeed
             new("mail-security", "Mail Security"),
             new("bimi-records", "BIMI Records"),
         ]),
-        new("surfacewatch", "Surface Intelligence", "Exposed services, dead domains, security headers, certificates, WAF and admin exposure.", CatalogStatus.Active,
+        new("surfacewatch", "Surface Intelligence", "Exposed services, dead domains, certificates, WAF and admin exposure.", CatalogStatus.Active,
         [
             new("open-ports", "Port Exposure"),
             new("subdomain-takeover", "Dead Domain"),
-            new("header-health", "Security Headers"),
+            new("header-health", "Security Headers", CatalogStatus.Hidden), // moved into Vulnerability Radar › App Misconfiguration
             new("certpulse", "SSL Certificates"),
             new("waflyzer", "WAF Status"),
             new("admin-portal", "Admin Exposure", Home: "vulnintel"),
@@ -83,10 +83,11 @@ internal static class CatalogSeed
             new("ip-reputation", "IP Reputation"),
             new("domain-reputation", "Domain Reputation"),
         ]),
-        new("vulnintel", "Vulnerability Radar", "Known vulnerabilities and vulnerable JavaScript libraries.", CatalogStatus.Active,
+        new("vulnintel", "Vulnerability Radar", "Known vulnerabilities, vulnerable JavaScript libraries and application misconfigurations.", CatalogStatus.Active,
         [
             new("vulnerabilities", "Vulnerabilities"),
             new("library-scanner", "Vulnerable Libraries"),
+            new("app-misconfig", "App Misconfiguration"),
         ]),
         new("darkweb", "Dark Web & Leaks", "Leaked credentials, cards and employee data.", CatalogStatus.ComingSoon,
         [
@@ -278,6 +279,14 @@ internal static class CatalogSeed
         [
             AlertId, new("domain", "Asset", ColumnKind.Domain), new("library", "Library", ColumnKind.Text),
             new("version", "Version", ColumnKind.Mono), SeverityCol(), StatusCol, Detected("Detected at"), ActionsCol,
+        ],
+        // One row per web site and misconfiguration; the category is shown under the finding, the address in the row details.
+        ["vulnintel/app-misconfig"] =
+        [
+            AlertId, new("domain", "Domain", ColumnKind.Domain), new("finding", "Finding", ColumnKind.Text, Sortable: false),
+            new("category", "Category", ColumnKind.Muted, Sortable: false, Hidden: true),
+            new("url", "Affected URL", ColumnKind.Mono, Sortable: false, Hidden: true),
+            SeverityCol(), Detected("Detected at"), StatusCol, ActionsCol,
         ],
         ["vulnintel/admin-portal"] =
         [
