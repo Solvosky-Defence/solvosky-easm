@@ -6,9 +6,11 @@ using SolvoSky.Easm.Infrastructure.Scanning.Evidence;
 
 namespace SolvoSky.Easm.Infrastructure.Modules.MailShield.Bimi;
 
-internal sealed record LogoResult(string Status, string Tone, string Detail);
+/// <param name="Image">The SVG as a data: URI for the table (small SVG files only), else null.</param>
+internal sealed record LogoResult(string Status, string Tone, string Detail, string? Image = null);
 
-internal sealed record MarkCertificateResult(string Status, string Tone, string Detail);
+/// <param name="Kind">VMC (registered or government mark) or CMC (prior use or modified registered mark), from markType; null if unknown.</param>
+internal sealed record MarkCertificateResult(string Status, string Tone, string Detail, string? Kind = null);
 
 /// <summary>
 /// BIMI logo and mark certificate checks. Files are only parsed as text / certificates, never rendered or executed.
@@ -19,8 +21,57 @@ internal static class BimiChecks
     public const int MaxCertificateBytes = 256 * 1024;
     public const int RecommendedLogoBytes = 32 * 1024;
 
+    /// <summary>Largest logo kept with the finding to show in the table (base64 must fit in the evidence).</summary>
+    public const int MaxStoredLogoBytes = 36 * 1024;
+
+    /// <summary>
+    /// The logo as a data:image/svg+xml URI for an img element (where SVG never runs scripts or loads other files);
+    /// null when it is not an SVG, too large, or has script.
+    /// </summary>
+    public static string? StoredImage(byte[] body)
+    {
+        ArgumentNullException.ThrowIfNull(body);
+        if (body.Length == 0 || body.Length > MaxStoredLogoBytes)
+        {
+            return null;
+        }
+
+        var text = Encoding.UTF8.GetString(body);
+        return text.Contains("<svg", StringComparison.OrdinalIgnoreCase) && !text.Contains("<script", StringComparison.OrdinalIgnoreCase)
+            ? "data:image/svg+xml;base64," + Convert.ToBase64String(body)
+            : null;
+    }
+
     /// <summary>Verified Mark Certificate / Common Mark Certificate extended key usage (BIMI).</summary>
     public const string BimiKeyUsageOid = "1.3.6.1.5.5.7.3.31";
+
+    /// <summary>markType attribute of the certificate subject (BIMI Group mark certificate guidelines).</summary>
+    public const string MarkTypeOid = "1.3.6.1.4.1.53087.1.13";
+
+    /// <summary>VMC or CMC from the subject's markType; null when the attribute is missing or unknown.</summary>
+    public static string? MarkKind(X500DistinguishedName subject)
+    {
+        ArgumentNullException.ThrowIfNull(subject);
+        foreach (var name in subject.EnumerateRelativeDistinguishedNames())
+        {
+            if (name.HasMultipleElements || name.GetSingleElementType().Value != MarkTypeOid)
+            {
+                continue;
+            }
+
+            return MarkKind(name.GetSingleElementValue());
+        }
+
+        return null;
+    }
+
+    /// <summary>"Registered Mark" / "Government Mark" → VMC, "Prior Use Mark" / "Modified Registered Mark" → CMC.</summary>
+    public static string? MarkKind(string? markType) => markType?.Trim().ToUpperInvariant() switch
+    {
+        "REGISTERED MARK" or "GOVERNMENT MARK" => "VMC",
+        "PRIOR USE MARK" or "MODIFIED REGISTERED MARK" => "CMC",
+        _ => null,
+    };
 
     /// <summary>SVG Tiny Portable/Secure checks: SVG root with baseProfile="tiny-ps", no script, no external references.</summary>
     public static LogoResult CheckLogo(byte[] body)
@@ -87,19 +138,20 @@ internal static class BimiChecks
             var isMark = certificate.Extensions.OfType<X509EnhancedKeyUsageExtension>()
                 .Any(e => e.EnhancedKeyUsages.Cast<Oid>().Any(o => o.Value == BimiKeyUsageOid));
             var detail = $"{subject} · issued by {issuer} · valid until {expires:yyyy-MM-dd}.";
+            var kind = MarkKind(certificate.SubjectName);
             if (!isMark)
             {
-                return new MarkCertificateResult("Not a mark certificate", Tone.Bad, "The certificate has no BIMI key usage. " + detail);
+                return new MarkCertificateResult("Not a mark certificate", Tone.Bad, "The certificate has no BIMI key usage. " + detail, kind);
             }
 
             if (expires < now)
             {
-                return new MarkCertificateResult("Expired", Tone.Bad, detail);
+                return new MarkCertificateResult("Expired", Tone.Bad, detail, kind);
             }
 
             return certificate.NotBefore.ToUniversalTime() > now.UtcDateTime
-                ? new MarkCertificateResult("Not yet valid", Tone.Warn, detail)
-                : new MarkCertificateResult("Valid", Tone.Good, detail);
+                ? new MarkCertificateResult("Not yet valid", Tone.Warn, detail, kind)
+                : new MarkCertificateResult("Valid", Tone.Good, detail, kind);
         }
     }
 }

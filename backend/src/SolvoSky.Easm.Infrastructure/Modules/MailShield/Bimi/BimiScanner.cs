@@ -47,7 +47,7 @@ internal sealed class BimiScanner(
             if (logoUrl is not null)
             {
                 var file = await MailWeb.GetAsync(httpClients, logoUrl, BimiChecks.MaxLogoBytes, cancellationToken).ConfigureAwait(false);
-                logo = file.Ok ? BimiChecks.CheckLogo(file.Body) : new LogoResult("Unreachable", Tone.Bad, Unreachable(file.Error));
+                logo = file.Ok ? BimiChecks.CheckLogo(file.Body) with { Image = BimiChecks.StoredImage(file.Body) } : new LogoResult("Unreachable", Tone.Bad, Unreachable(file.Error));
             }
             else if (!string.IsNullOrWhiteSpace(rawLogo))
             {
@@ -146,7 +146,9 @@ internal static class BimiRules
         {
             ["bimiVersion"] = versionCell,
             ["logo"] = new(Clip(f.LogoUrl) ?? "—", f.Logo?.Tone ?? Tone.Neutral),
+            ["logoImage"] = new(f.Logo?.Image ?? "—", Tone.Neutral), // the logo itself, shown in the Logo column
             ["certificate"] = new(Clip(f.CertificateUrl) ?? "—", f.Certificate?.Tone ?? Tone.Neutral),
+            ["certificateKind"] = new(f.Certificate?.Kind ?? "—", Tone.Neutral), // VMC or CMC, shown under the badge
         };
 
         // Information only: the table row is the whole result (no detail cards).

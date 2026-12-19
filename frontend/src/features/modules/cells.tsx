@@ -15,8 +15,10 @@ import {
   ShieldOff,
   ShieldQuestion,
   X,
+  Image as ImageIcon,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
+import { useState } from 'react'
 import { Badge, severityTone } from '../../components/ui/Badge'
 import { cn } from '../../lib/cn'
 import { LiveStateIcon } from './LiveStateIcon'
@@ -361,6 +363,26 @@ export function Cell({
           </span>
         )
       }
+      case 'bimiLogo': {
+        const href = /^https:\/\/[^\s]+$/i.test(text) ? text : null
+        const image =
+          typeof row.logoImage === 'string' &&
+          row.logoImage.startsWith('data:image/svg+xml;base64,')
+            ? row.logoImage
+            : null
+        if (!href && !image) return <span className="text-muted-foreground">—</span>
+        return <BimiLogo href={href} image={image} domain={String(row.domain ?? '')} />
+      }
+      case 'bimiCert': {
+        const href = /^https:\/\/[^\s]+$/i.test(text) ? text : null
+        if (!href) return <span className="text-muted-foreground">—</span>
+        const tone = typeof row.certificateTone === 'string' ? row.certificateTone : 'neutral'
+        const kind =
+          row.certificateKind === 'VMC' || row.certificateKind === 'CMC'
+            ? row.certificateKind
+            : null
+        return <CertificateMedal href={href} problem={tone === 'bad'} kind={kind} />
+      }
       case 'portalPath': {
         // Admin address in blue (opens the real login page) and the portal's name as a violet chip.
         const href = portalLink(row)
@@ -669,6 +691,89 @@ const checkToneClass: Record<string, string> = {
 }
 
 /** Result of one check (SPF "Hard fail", MTA-STS "None" …) as a coloured pill. */
+/**
+ * BIMI logo in the table, like the country flag: the image itself, clicking it opens the logo file in a new tab.
+ * The scan stores small logos as an SVG data: URI (shown in an img, where SVG never runs script); rows scanned before
+ * that load the logo from its https address, with an image icon if it cannot be shown.
+ */
+function BimiLogo({
+  href,
+  image,
+  domain,
+}: {
+  href: string | null
+  image: string | null
+  domain: string
+}) {
+  const [failed, setFailed] = useState(false)
+  const src = image ?? href
+  const picture =
+    src && !failed ? (
+      <img
+        src={src}
+        alt={`BIMI logo of ${domain}`}
+        loading="lazy"
+        referrerPolicy="no-referrer"
+        onError={() => setFailed(true)}
+        className="size-10 rounded-md border border-border bg-white object-contain p-1 shadow-sm transition-transform group-hover:scale-110"
+      />
+    ) : (
+      <span
+        className="grid size-10 place-items-center rounded-md border border-border bg-surface-2 text-muted-foreground"
+        aria-label={`BIMI logo of ${domain}`}
+      >
+        <ImageIcon className="size-4" aria-hidden="true" />
+      </span>
+    )
+  return href ? (
+    <a
+      href={href}
+      target="_blank"
+      rel="noopener noreferrer"
+      title="Open the logo in a new tab"
+      onClick={(e) => e.stopPropagation()}
+      className="group inline-flex"
+    >
+      {picture}
+    </a>
+  ) : (
+    picture
+  )
+}
+
+/**
+ * BIMI mark certificate as a word button: "VMC Certificate" or "CMC Certificate" ("VMC / CMC Certificate" until
+ * the next scan reads the type); clicking downloads / opens the certificate file in a new tab.
+ */
+function CertificateMedal({
+  href,
+  problem,
+  kind,
+}: {
+  href: string
+  problem: boolean
+  kind: string | null
+}) {
+  const label = kind ? `${kind} Certificate` : 'VMC / CMC Certificate'
+  return (
+    <a
+      href={href}
+      target="_blank"
+      rel="noopener noreferrer"
+      title={
+        problem ? `${label} has a problem – open the certificate` : `Open / download the ${label}`
+      }
+      onClick={(e) => e.stopPropagation()}
+      className={cn(
+        'inline-flex whitespace-nowrap rounded-xl border border-border bg-card px-3.5 py-1.5 text-[12px] font-medium shadow-sm transition-all hover:-translate-y-px hover:border-primary/40 hover:shadow-md',
+        problem ? 'text-muted-foreground' : 'text-foreground',
+      )}
+    >
+      {label}
+    </a>
+  )
+}
+
 export function CheckPill({ text, tone }: { text: string; tone: string }) {
   return (
     <span

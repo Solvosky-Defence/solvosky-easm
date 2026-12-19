@@ -39,6 +39,8 @@ export const CELL_KINDS = [
   'tags',
   'techTags',
   'lifecycle',
+  'bimiLogo',
+  'bimiCert',
   'masked',
   'grade',
   'days',
