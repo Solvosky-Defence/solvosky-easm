@@ -100,8 +100,10 @@ internal sealed class FindingQueries(EasmDbContext db) : IFindingQueries
     {
         var oneRowPerHost = subModuleCode == ScanModules.HistoricIp;
         var namesOnly = subModuleCode == ScanModules.SubdomainMapper;
+        var unsafeOnly = subModuleCode == ScanModules.SubdomainTakeover;
         var findings = db.Findings.AsNoTracking().Where(f => f.ModuleCode == moduleCode && f.SubModuleCode == subModuleCode
             && (!oneRowPerHost || f.Key == string.Empty)
+            && (!unsafeOnly || f.Severity != FindingSeverity.Low)
             && (!namesOnly || db.Assets.Any(a => a.Id == f.AssetId && a.Kind != AssetKind.IpAddress
                 && a.State != AssetState.Inactive && (a.HttpStatus != null || a.HttpsStatus != null))));
         var groups = new Dictionary<string, IReadOnlyList<CountDto>>(StringComparer.Ordinal);
@@ -381,9 +383,12 @@ internal sealed class FindingQueries(EasmDbContext db) : IFindingQueries
         // Subdomain Mapper lists running host names only: resolving now and answering on HTTP or HTTPS (an IP address
         // row from an earlier version, a name that stopped resolving or a host that does not answer is not shown).
         var oneRowPerHost = subModuleCode == ScanModules.HistoricIp;
+        // Dead Domain lists unsafe hosts only (Vulnerable / Dangling); a Safe row of an earlier version is not shown.
         var namesOnly = subModuleCode == ScanModules.SubdomainMapper;
+        var unsafeOnly = subModuleCode == ScanModules.SubdomainTakeover;
         var source = Joined().Where(s => s.Finding.ModuleCode == moduleCode && s.Finding.SubModuleCode == subModuleCode
             && (!oneRowPerHost || s.Finding.Key == string.Empty)
+            && (!unsafeOnly || s.Finding.Severity != FindingSeverity.Low)
             && (!namesOnly || (s.Asset.Kind != AssetKind.IpAddress && s.Asset.State != AssetState.Inactive
                 && (s.Asset.HttpStatus != null || s.Asset.HttpsStatus != null))));
 

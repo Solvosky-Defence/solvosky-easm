@@ -148,13 +148,16 @@ internal sealed partial class SubdomainTakeoverScanner(
 
                 monitored++;
                 var outcome = TakeoverRules.Evaluate(new TakeoverObservation(asset.Value, resolution.CnameChain, dangling, unregistered, unclaimed), root);
-                if (outcome.State != TakeoverRules.Safe)
+                await HostScope.RecordAsync(db, observations, asset, SubModuleCode, new { cname = external[^1], outcome.State }, cancellationToken).ConfigureAwait(false);
+                if (outcome.State == TakeoverRules.Safe)
                 {
-                    vulnerable++;
+                    // Safe: checked, but only unsafe hosts are listed – an earlier finding for it resolves.
+                    resolved += await findings.MissingAsync(ModuleCode, SubModuleCode, FindingType, asset, cancellationToken).ConfigureAwait(false);
+                    continue;
                 }
 
+                vulnerable++;
                 opened += await findings.UpsertAsync(ModuleCode, SubModuleCode, FindingType, asset, key: null, asset.Value, outcome.Rule, outcome.Evidence, cancellationToken).ConfigureAwait(false);
-                await HostScope.RecordAsync(db, observations, asset, SubModuleCode, new { cname = external[^1], outcome.State }, cancellationToken).ConfigureAwait(false);
             }
 
             run.Job.Count(0, opened, resolved);

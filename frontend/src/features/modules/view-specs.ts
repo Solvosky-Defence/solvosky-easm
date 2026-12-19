@@ -198,7 +198,7 @@ export const moduleViews: Record<string, ModuleViewSpec> = {
       criticalHigh('Vulnerable subdomains', 'Takeover possible'),
       where('Dangling CNAMEs', 'state', 'Dangling', 'high', 'Point to unclaimed resources'),
       fixed('Fixed', 'Records removed or claimed'),
-      total('Total monitored', 'CNAME records checked'),
+      total('Unsafe subdomains', 'Vulnerable or dangling records'),
     ],
     charts: [
       {
