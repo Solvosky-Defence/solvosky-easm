@@ -361,6 +361,21 @@ export function Cell({
           </span>
         )
       }
+      case 'portProtocol': {
+        // Port number in bold with its protocol: "3306 / TCP".
+        const protocol =
+          typeof row.protocol === 'string' && row.protocol && row.protocol !== '—'
+            ? row.protocol.toUpperCase()
+            : null
+        return (
+          <span className="whitespace-nowrap">
+            <span className="font-mono text-[13px] font-bold tabular-nums text-foreground">
+              {text}
+            </span>
+            {protocol && <span className="text-muted-foreground"> / {protocol}</span>}
+          </span>
+        )
+      }
       case 'portalPath': {
         // Admin address in blue (opens the real login page) and the portal's name as a violet chip.
         const href = portalLink(row)
@@ -400,20 +415,24 @@ export function Cell({
           Array.isArray(value) ? value : text === '—' || text === '' ? [] : [text]
         ).map(String)
         if (hosts.length === 0) return <span className="italic text-muted-foreground">Unknown</span>
-        const shown = hosts.slice(0, 5)
+        // Two domains and "+N" so the row stays short; all of them in the tooltip and the row details.
+        const shown = hosts.slice(0, 2)
         return (
-          <span className="flex flex-col items-start gap-1">
+          <span
+            className="flex max-w-[22rem] flex-wrap items-center gap-1"
+            title={hosts.join('\n')}
+          >
             {shown.map((host) => (
               <span
                 key={host}
-                className="rounded border border-border bg-surface-2 px-1.5 py-0.5 font-mono text-[10.5px] text-muted-foreground"
+                className="max-w-[13rem] truncate rounded border border-border bg-surface-2 px-1.5 py-0.5 font-mono text-[10.5px] text-muted-foreground"
               >
                 {host}
               </span>
             ))}
             {hosts.length > shown.length && (
-              <span className="text-[10px] font-semibold text-primary">
-                +{hosts.length - shown.length} more
+              <span className="rounded border border-primary/30 px-1.5 py-0.5 text-[10px] font-semibold text-primary">
+                +{hosts.length - shown.length}
               </span>
             )}
           </span>

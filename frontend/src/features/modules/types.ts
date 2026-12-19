@@ -39,6 +39,7 @@ export const CELL_KINDS = [
   'tags',
   'techTags',
   'lifecycle',
+  'portProtocol',
   'masked',
   'grade',
   'days',

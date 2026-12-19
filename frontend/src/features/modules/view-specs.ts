@@ -183,9 +183,8 @@ export const moduleViews: Record<string, ModuleViewSpec> = {
         alertId,
         col('asset', 'Asset / IP', 'mono'),
         { ...col('hosts', 'Domain', 'hostList'), look: 'hostList', sortable: false },
-        { ...col('port', 'Port', 'monoStrong'), sortable: false },
+        { ...col('port', 'Port', 'monoStrong'), look: 'portProtocol', sortable: false }, // 3306 / TCP
         { ...col('service', 'Service', 'text'), sortable: false },
-        { ...col('protocol', 'Protocol', 'muted'), sortable: false },
         detected(),
         status,
         severity('Risk level'),
