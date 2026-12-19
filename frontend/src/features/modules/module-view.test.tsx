@@ -105,7 +105,7 @@ describe('moduleView', () => {
     const location = moduleViews['assetscope/historic-ip']!.table.columns.find(
       (c) => c.key === 'location',
     )!
-    expect(location.subKey).toBe('previousLocation')
+    expect(location.look).toBe('flag') // the change history replaces the "Previously …" line
   })
 
   it('every layout has an actions column', () => {

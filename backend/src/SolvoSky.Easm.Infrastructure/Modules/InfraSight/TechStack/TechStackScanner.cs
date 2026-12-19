@@ -173,7 +173,23 @@ internal sealed partial class TechStackScanner(
 }
 
 /// <summary>Result of one host: severity and note, and the evidence for the table and the detail cards.</summary>
-internal sealed record TechOutcome(RuleResult Rule, FindingEvidence Evidence);
+/// <summary>One technology of a host for the row's Technology Breakdown table.</summary>
+/// <param name="Version">Version seen, or null when the site does not disclose it.</param>
+/// <param name="Lifecycle">End-of-life, Outdated, Up to date, Supported, Version hidden, Detected or Unknown release.</param>
+/// <param name="Evidence">Where it was seen ("X-Powered-By header", "page HTML", "implied by WordPress").</param>
+/// <param name="SupportEnds">Last day of support of its release line, when known (for "EOL approaching").</param>
+internal sealed record TechRow(string Name, string Category, string? Version, string Lifecycle, string Tone, string Evidence, DateOnly? SupportEnds = null);
+
+/// <summary>Evidence of a Tech Fingerprint row: the shared columns / checks / facets plus every technology found.</summary>
+internal sealed record TechStackEvidence(
+    string Summary,
+    string? Grade,
+    IReadOnlyDictionary<string, CellValue> Columns,
+    IReadOnlyList<EvidenceCard> Checks,
+    IReadOnlyDictionary<string, IReadOnlyList<string>> Facets,
+    IReadOnlyList<TechRow> Technologies);
+
+internal sealed record TechOutcome(RuleResult Rule, TechStackEvidence Evidence);
 
 /// <summary>
 /// Severity of a host: two or more end-of-life components Critical, one High, an outdated version Medium, else
@@ -240,7 +256,10 @@ internal static class TechStackRules
         cards.AddRange(techs.Take(MaxCards).Select(t => TechCard(t.Tech, t.Verdict)));
 
         var note = endOfLife.Count > 0 ? summary : outdated.Count > 0 ? summary : null;
-        return new TechOutcome(new RuleResult(severity, note), new FindingEvidence(summary, null, columns, cards, facets));
+        var rows = techs
+            .Select(t => new TechRow(t.Tech.Name, t.Tech.Category, t.Tech.Version, t.Verdict.Status, t.Verdict.Tone, t.Tech.FoundIn, t.Verdict.EndOfLife))
+            .ToList();
+        return new TechOutcome(new RuleResult(severity, note), new TechStackEvidence(summary, null, columns, cards, facets, rows));
     }
 
     private static string Date(DateOnly date) => date.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);

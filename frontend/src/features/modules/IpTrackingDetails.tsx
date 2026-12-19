@@ -127,6 +127,76 @@ const statusClass: Record<string, string> = {
   neutral: 'text-muted-foreground',
 }
 
+/** Every address the host has used (current DNS, earlier scans, passive DNS): current and historical IPs. */
+function AddressHistory({ addresses }: { addresses: IpAddressRow[] }) {
+  return (
+    <section aria-label="IP address history" className="space-y-3">
+      <div className="flex items-baseline justify-between gap-3">
+        <h3 className="flex items-center gap-2 text-[12px] font-semibold uppercase tracking-wider text-foreground before:h-3.5 before:w-1 before:rounded-full before:bg-primary">
+          IP Address History
+        </h3>
+      </div>
+      <div className="overflow-x-auto rounded-lg border border-border bg-surface">
+        <table className="w-full min-w-[640px] text-left text-[13px]">
+          <thead>
+            <tr className="border-b border-border bg-surface-2/60 text-[12px] text-muted-foreground">
+              <th scope="col" className="px-4 py-2.5 font-medium">
+                IP address
+              </th>
+              <th scope="col" className="px-4 py-2.5 font-medium">
+                Location
+              </th>
+              <th scope="col" className="px-4 py-2.5 font-medium">
+                Network
+              </th>
+              <th scope="col" className="px-4 py-2.5 font-medium">
+                Date detected
+              </th>
+              <th scope="col" className="px-4 py-2.5 font-medium">
+                Status
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {addresses.map((a) => (
+              <tr
+                key={a.ip}
+                className={cn(
+                  'border-b border-border/60 last:border-b-0',
+                  a.status === 'Current' && 'bg-emerald/5',
+                )}
+                title={a.sources.length > 0 ? `Seen by: ${a.sources.join(', ')}` : undefined}
+              >
+                <td className="whitespace-nowrap px-4 py-2.5">
+                  <span className="font-mono text-foreground">{a.ip}</span>
+                </td>
+                <td className="px-4 py-2.5 text-foreground">{a.location}</td>
+                <td className="px-4 py-2.5">
+                  <div className="text-foreground">{a.network}</div>
+                  {a.asn && (
+                    <div className="font-mono text-[11px] text-muted-foreground">{a.asn}</div>
+                  )}
+                </td>
+                <td className="whitespace-nowrap px-4 py-2.5 text-foreground">
+                  {formatDay(a.firstSeen)}
+                </td>
+                <td
+                  className={cn(
+                    'whitespace-nowrap px-4 py-2.5 font-medium',
+                    statusClass[a.tone] ?? statusClass.neutral,
+                  )}
+                >
+                  {a.status}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  )
+}
+
 /**
  * IP Tracking: expanded row (like Tech Stack) with a host's current address and every address it has used
  * (current DNS, earlier scans, passive DNS) – or, for an IP address identifier, its network and host names.
@@ -253,74 +323,7 @@ export function IpTrackingDetails({ findingId }: { findingId: string }) {
                 )}
               </section>
             ) : (
-              <section aria-label="IP address history" className="space-y-3">
-                <div className="flex items-baseline justify-between gap-3">
-                  <h3 className="flex items-center gap-2 text-[12px] font-semibold uppercase tracking-wider text-foreground before:h-3.5 before:w-1 before:rounded-full before:bg-primary">
-                    IP Address History
-                  </h3>
-                </div>
-                <div className="overflow-x-auto rounded-lg border border-border bg-surface">
-                  <table className="w-full min-w-[640px] text-left text-[13px]">
-                    <thead>
-                      <tr className="border-b border-border bg-surface-2/60 text-[12px] text-muted-foreground">
-                        <th scope="col" className="px-4 py-2.5 font-medium">
-                          IP address
-                        </th>
-                        <th scope="col" className="px-4 py-2.5 font-medium">
-                          Location
-                        </th>
-                        <th scope="col" className="px-4 py-2.5 font-medium">
-                          Network
-                        </th>
-                        <th scope="col" className="px-4 py-2.5 font-medium">
-                          Date detected
-                        </th>
-                        <th scope="col" className="px-4 py-2.5 font-medium">
-                          Status
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {addresses.map((a) => (
-                        <tr
-                          key={a.ip}
-                          className={cn(
-                            'border-b border-border/60 last:border-b-0',
-                            a.status === 'Current' && 'bg-emerald/5',
-                          )}
-                          title={
-                            a.sources.length > 0 ? `Seen by: ${a.sources.join(', ')}` : undefined
-                          }
-                        >
-                          <td className="whitespace-nowrap px-4 py-2.5">
-                            <span className="font-mono text-foreground">{a.ip}</span>
-                          </td>
-                          <td className="px-4 py-2.5 text-foreground">{a.location}</td>
-                          <td className="px-4 py-2.5">
-                            <div className="text-foreground">{a.network}</div>
-                            {a.asn && (
-                              <div className="font-mono text-[11px] text-muted-foreground">
-                                {a.asn}
-                              </div>
-                            )}
-                          </td>
-                          <td className="whitespace-nowrap px-4 py-2.5 text-foreground">
-                            {formatDay(a.firstSeen)}
-                          </td>
-                          <td
-                            className={cn(
-                              'whitespace-nowrap px-4 py-2.5 font-medium',
-                              statusClass[a.tone] ?? statusClass.neutral,
-                            )}
-                          >
-                            {a.status}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </section>
+              <AddressHistory addresses={addresses} />
             )}
           </div>
         )}

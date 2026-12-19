@@ -301,6 +301,81 @@ export function Cell({
           </span>
         )
       }
+      case 'techTags': {
+        // Two technologies and "+N"; the row details list every one.
+        const tags = Array.isArray(value)
+          ? value.filter((t): t is string => typeof t === 'string')
+          : text === '—'
+            ? []
+            : [text]
+        const shown = tags.slice(0, 2)
+        return (
+          <span className="flex max-w-[18rem] flex-wrap items-center gap-1" title={tags.join(', ')}>
+            {shown.map((tag) => (
+              <span
+                key={tag}
+                className="whitespace-nowrap rounded border border-border bg-surface-2 px-1.5 py-0.5 text-[10px] text-muted-foreground"
+              >
+                {tag}
+              </span>
+            ))}
+            {tags.length > shown.length && (
+              <span className="rounded border border-primary/30 px-1.5 py-0.5 text-[10px] font-semibold text-primary">
+                +{tags.length - shown.length}
+              </span>
+            )}
+            {tags.length === 0 && <span className="text-muted-foreground">—</span>}
+          </span>
+        )
+      }
+      case 'lifecycle': {
+        // Lifecycle of the host's technologies: "2 EOL" red, "3 Outdated" / "1 EOL approaching" orange,
+        // "All supported" green, "Not verifiable" grey.
+        const badges = Array.isArray(value)
+          ? value.filter((b): b is string => typeof b === 'string')
+          : text === '—'
+            ? []
+            : [text]
+        if (badges.length === 0) return <span className="text-muted-foreground">—</span>
+        const tone = (b: string) =>
+          / EOL$/.test(b)
+            ? 'border-critical/30 bg-critical/12 text-critical'
+            : / (Outdated|EOL approaching)$/.test(b)
+              ? 'border-amber/30 bg-amber/12 text-amber'
+              : b === 'All supported'
+                ? 'border-emerald/30 bg-emerald/12 text-emerald'
+                : 'border-border bg-muted text-muted-foreground'
+        return (
+          <span className="flex flex-wrap items-center gap-1">
+            {badges.map((b) => (
+              <span
+                key={b}
+                className={cn(
+                  'whitespace-nowrap rounded-full border px-2 py-0.5 text-[11px] font-semibold',
+                  tone(b),
+                )}
+              >
+                {b}
+              </span>
+            ))}
+          </span>
+        )
+      }
+      case 'portProtocol': {
+        // Port number in bold with its protocol: "3306 / TCP".
+        const protocol =
+          typeof row.protocol === 'string' && row.protocol && row.protocol !== '—'
+            ? row.protocol.toUpperCase()
+            : null
+        return (
+          <span className="whitespace-nowrap">
+            <span className="font-mono text-[13px] font-bold tabular-nums text-foreground">
+              {text}
+            </span>
+            {protocol && <span className="text-muted-foreground"> / {protocol}</span>}
+          </span>
+        )
+      }
       case 'portalPath': {
         // Admin address in blue (opens the real login page) and the portal's name as a violet chip.
         const href = portalLink(row)
@@ -340,20 +415,24 @@ export function Cell({
           Array.isArray(value) ? value : text === '—' || text === '' ? [] : [text]
         ).map(String)
         if (hosts.length === 0) return <span className="italic text-muted-foreground">Unknown</span>
-        const shown = hosts.slice(0, 5)
+        // Two domains and "+N" so the row stays short; all of them in the tooltip and the row details.
+        const shown = hosts.slice(0, 2)
         return (
-          <span className="flex flex-col items-start gap-1">
+          <span
+            className="flex max-w-[22rem] flex-wrap items-center gap-1"
+            title={hosts.join('\n')}
+          >
             {shown.map((host) => (
               <span
                 key={host}
-                className="rounded border border-border bg-surface-2 px-1.5 py-0.5 font-mono text-[10.5px] text-muted-foreground"
+                className="max-w-[13rem] truncate rounded border border-border bg-surface-2 px-1.5 py-0.5 font-mono text-[10.5px] text-muted-foreground"
               >
                 {host}
               </span>
             ))}
             {hosts.length > shown.length && (
-              <span className="text-[10px] font-semibold text-primary">
-                +{hosts.length - shown.length} more
+              <span className="rounded border border-primary/30 px-1.5 py-0.5 text-[10px] font-semibold text-primary">
+                +{hosts.length - shown.length}
               </span>
             )}
           </span>
@@ -489,6 +568,22 @@ export function Cell({
             {ips.map((ip) => (
               <span key={ip}>{ip}</span>
             ))}
+          </span>
+        )
+      }
+      case 'changes': {
+        // "3 changes" (IP and location changes recorded) as a badge; none or not counted yet stays muted.
+        const count = Number.parseInt(text, 10)
+        if (!Number.isFinite(count) || count <= 0) {
+          return (
+            <span className="text-[11px] text-muted-foreground">
+              {text === '—' ? '—' : 'No changes'}
+            </span>
+          )
+        }
+        return (
+          <span className="rounded-full border border-amber/30 bg-amber/10 px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap text-amber">
+            {count} {count === 1 ? 'Change' : 'Changes'}
           </span>
         )
       }
