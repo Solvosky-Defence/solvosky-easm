@@ -19,6 +19,8 @@ import { FindingBulkActions } from '../../features/modules/FindingBulkActions'
 import { FindingDrawer } from '../../features/modules/FindingDrawer'
 import { FindingEvidence, FindingHistorySection } from '../../features/modules/FindingEvidence'
 import { IpTrackingDetails } from '../../features/modules/IpTrackingDetails'
+import { TechStackDetails } from '../../features/modules/TechStackDetails'
+import { EmailAuthDetails, TRANSPORT_PROTOCOLS } from '../../features/modules/EmailAuthDetails'
 import { OpenPortDetails } from '../../features/modules/OpenPortDetails'
 import { VulnerabilityDetails } from '../../features/modules/VulnerabilityDetails'
 import {
@@ -397,6 +399,7 @@ function ModuleView({
                 />
               ) : undefined
             }
+            smoothExpand={SMOOTH_DETAILS.has(moduleKey ?? '')}
             renderExpanded={
               openPorts
                 ? (row) =>
@@ -413,6 +416,23 @@ function ModuleView({
                     ? (row) =>
                         !row.findingId ? null : ipTracking ? (
                           <IpTrackingDetails findingId={String(row.findingId)} />
+                        ) : viewKey === TECH_STACK ? (
+                          <TechStackDetails findingId={String(row.findingId)} />
+                        ) : viewKey === MAIL_SECURITY ? (
+                          <EmailAuthDetails
+                            findingId={String(row.findingId)}
+                            domain={String(row.domain ?? '')}
+                            protocols={TRANSPORT_PROTOCOLS}
+                            title="Mail Security Details"
+                          />
+                        ) : viewKey === EMAIL_SPOOFING ? (
+                          <EmailAuthDetails
+                            findingId={String(row.findingId)}
+                            domain={String(row.domain ?? '')}
+                            verdict={
+                              typeof row.spoofStatus === 'string' ? row.spoofStatus : undefined
+                            }
+                          />
                         ) : (
                           <EvidenceDetails
                             findingId={String(row.findingId)}
@@ -572,6 +592,18 @@ const PLAIN_ROWS = new Set(['mailshield/bimi-records'])
 
 /** IP Tracking rows expand into the host's IP details and history instead of evidence cards. */
 const IP_TRACKING = 'assetscope/historic-ip'
+
+/** Tech Fingerprint rows expand into the Technology Breakdown table. */
+const TECH_STACK = 'assetscope/tech-stack'
+
+/** Email Spoofing rows expand into one SPF / DMARC / DKIM table. */
+const EMAIL_SPOOFING = 'mailshield/email-spoofing'
+
+/** Mail Security rows expand into one MX / STARTTLS / MTA-STS / TLS-RPT table. */
+const MAIL_SECURITY = 'mailshield/mail-security'
+
+/** Modules whose row details unfold smoothly: Asset Radar and Email Security. */
+const SMOOTH_DETAILS = new Set(['assetscope', 'mailshield'])
 
 /** Open Ports rows expand into every domain on the IP address and the other ports open on it. */
 const OPEN_PORTS = 'surfacewatch/open-ports'

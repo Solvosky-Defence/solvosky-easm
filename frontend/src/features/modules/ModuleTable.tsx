@@ -63,6 +63,7 @@ export function ModuleTable({
   server,
   loading = false,
   renderExpanded,
+  smoothExpand = false,
   selection,
   bulkActions,
 }: {
@@ -83,6 +84,8 @@ export function ModuleTable({
   loading?: boolean
   /** Details shown under a row when it is clicked (Email Security DNS evidence). Without it rows don't expand. */
   renderExpanded?: (row: ResultRow) => ReactNode
+  /** Row details unfold smoothly (height and fade), their rows appearing one after another. */
+  smoothExpand?: boolean
   /** Tick boxes before every row (by finding ID) for bulk actions. */
   selection?: RowSelection
   /** Shown left of the search box while rows are ticked (e.g. "Bulk actions (3)"). */
@@ -405,8 +408,19 @@ export function ModuleTable({
                   </tr>
                   {expanded && renderExpanded && (
                     <tr className="row-detail border-b border-border/50 bg-surface-2/40">
-                      <td colSpan={spanColumns} className="panel-in px-5 py-4">
-                        {renderExpanded(row)}
+                      <td
+                        colSpan={spanColumns}
+                        className={smoothExpand ? 'px-5 py-0' : 'panel-in px-5 py-4'}
+                      >
+                        {smoothExpand ? (
+                          <div className="details-expand">
+                            <div className="details-expand-inner">
+                              <div className="py-4">{renderExpanded(row)}</div>
+                            </div>
+                          </div>
+                        ) : (
+                          renderExpanded(row)
+                        )}
                       </td>
                     </tr>
                   )}

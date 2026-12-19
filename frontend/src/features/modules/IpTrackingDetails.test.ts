@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { formatDay, readAddresses, readHostnames, readKind, readProfile } from './IpTrackingDetails'
+import { moduleView } from './view-specs'
 
 describe('IP Tracking details', () => {
   const evidence = {
@@ -81,5 +82,16 @@ describe('IP Tracking details', () => {
     expect(readHostnames(address)).toEqual([
       { host: 'shop.example.com', firstSeen: '2026-01-02', lastSeen: null },
     ])
+  })
+})
+
+describe('IP History columns', () => {
+  it('shows a flag Location and a Changes column, without Severity or Status', () => {
+    const view = moduleView('assetscope', 'historic-ip', undefined)
+    const keys = view.table.columns.map((c) => c.key)
+    expect(keys).toContain('changes')
+    expect(keys).not.toContain('severity')
+    expect(keys).not.toContain('status')
+    expect(view.table.columns.find((c) => c.key === 'location')?.look).toBe('flag')
   })
 })

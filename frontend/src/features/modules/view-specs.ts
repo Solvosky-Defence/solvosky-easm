@@ -101,7 +101,7 @@ export const moduleViews: Record<string, ModuleViewSpec> = {
     ],
     table: {
       title: 'Subdomain Inventory',
-      subtitle: 'All subdomains discovered for your verified domains',
+      subtitle: 'All running subdomains of your verified domains',
       searchPlaceholder: 'Search subdomains…',
       columns: [
         alertId,
@@ -141,16 +141,15 @@ export const moduleViews: Record<string, ModuleViewSpec> = {
       title: 'Domain Registry Inventory',
       subtitle: 'Ownership changes, expiry dates and WHOIS privacy status',
       searchPlaceholder: 'Search asset…',
+      omitEnd: ['severity', 'status'], // no Severity or Status columns here
       columns: [
         alertId,
         col('domain', 'Asset', 'domain'),
         col('registrar', 'Registrar', 'text', true),
         col('registeredAt', 'Registered date', 'date', true),
-        { ...col('location', 'Location', 'muted', true), sortable: false },
+        { ...col('location', 'Location', 'muted', true), look: 'flag', sortable: false }, // country flag; city in the tooltip
         col('expiresAt', 'Expiry date', 'expiry'),
         col('privacy', 'WHOIS privacy', 'privacy', true),
-        severity(),
-        status,
         detected(),
         actions,
       ],
@@ -372,8 +371,9 @@ export const moduleViews: Record<string, ModuleViewSpec> = {
       columns: [
         alertId,
         col('domain', 'Asset', 'domain'),
-        { ...col('technology', 'Technologies', 'tags'), sortable: false },
+        { ...col('technology', 'Technologies', 'tags'), look: 'techTags', sortable: false }, // 2 shown, +N; the row lists all
         { ...col('category', 'Category', 'muted'), sortable: false },
+        { ...col('lifecycle', 'Lifecycle', 'tags'), look: 'lifecycle', sortable: false }, // 2 EOL · 3 Outdated · All supported
         severity(),
         status,
         detected(),
@@ -406,18 +406,18 @@ export const moduleViews: Record<string, ModuleViewSpec> = {
     ],
     table: {
       title: 'Tracked Domains',
-      subtitle: 'Current IP, network and location of each host – click a row for its IP history',
+      subtitle:
+        'Current IP, network and location of each host – click a row for its change history',
       searchPlaceholder: 'Search asset…',
+      omitEnd: ['severity', 'status'], // no Severity or Status columns here
       columns: [
         alertId,
-        { ...col('domain', 'Asset', 'domain'), subKey: 'summary' },
-        { ...col('ip', 'IP address', 'mono'), sortable: false },
-        { ...col('ipVersion', 'IP version', 'text'), sortable: false },
+        col('domain', 'Asset', 'domain'), // no line under the name
+        { ...col('ip', 'IP address', 'mono'), sortable: false, subKey: 'ipVersion' }, // IPv4 / IPv6 under the address
         { ...col('asn', 'ASN', 'mono'), sortable: false },
         { ...col('provider', 'Network', 'text'), sortable: false },
-        { ...col('location', 'Location', 'text'), sortable: false, subKey: 'previousLocation' },
-        severity(),
-        status,
+        { ...col('location', 'Location', 'text'), look: 'flag', sortable: false }, // country flag; place in the tooltip
+        { ...col('changes', 'Changes', 'text'), look: 'changes', sortable: false }, // IP + location changes recorded
         detected(),
         actions,
       ],
@@ -864,7 +864,8 @@ function emailSecurityViews(): Record<string, ModuleViewSpec> {
       ],
       table: {
         title: 'Email Spoofing',
-        subtitle: 'SPF, DMARC and DKIM of your verified domains – click a row for the DNS evidence',
+        subtitle:
+          'SPF, DMARC and DKIM of your verified domains – click a row for SPF, DMARC and DKIM details',
         searchPlaceholder: 'Search asset…',
         columns: [
           alertId,
@@ -906,7 +907,8 @@ function emailSecurityViews(): Record<string, ModuleViewSpec> {
       ],
       table: {
         title: 'Mail Security',
-        subtitle: 'MX, MTA-STS, TLS-RPT and STARTTLS – click a row for the DNS evidence',
+        subtitle:
+          'MX, MTA-STS, TLS-RPT and STARTTLS – click a row for the transport security details',
         searchPlaceholder: 'Search asset…',
         columns: [
           alertId,
@@ -948,8 +950,8 @@ function emailSecurityViews(): Record<string, ModuleViewSpec> {
           alertId,
           domain,
           check('bimiVersion', 'BIMI version'),
-          { ...col('logo', 'Logo URL', 'mono', true), sortable: false },
-          { ...col('certificate', 'Certificate URL', 'mono', true), sortable: false },
+          { ...col('logo', 'Logo', 'mono', true), look: 'bimiLogo', sortable: false }, // the logo image; click opens it
+          { ...col('certificate', 'Certificate', 'mono', true), look: 'bimiCert', sortable: false }, // medal; click downloads / opens the .pem
           severity(),
           status,
           detected(),
@@ -1105,7 +1107,7 @@ const END_KEYS = ['severity', 'status', 'detected', 'actions'] as const
  * Every results table in the tool ends the same way: … | Severity | Status | Date detected | Actions.
  * A table's own header wording is kept; a missing severity or date column is added.
  */
-export function withStandardEnd(columns: ColumnSpec[]): ColumnSpec[] {
+export function withStandardEnd(columns: ColumnSpec[], omit: readonly string[] = []): ColumnSpec[] {
   const own = (key: string) => columns.find((c) => c.key === key)
   return [
     ...columns.filter((c) => !(END_KEYS as readonly string[]).includes(c.key)),
@@ -1113,7 +1115,7 @@ export function withStandardEnd(columns: ColumnSpec[]): ColumnSpec[] {
     own('status') ?? status,
     own('detected') ?? detected(),
     own('actions') ?? actions,
-  ]
+  ].filter((c) => !omit.includes(c.key))
 }
 
 export function moduleView(
@@ -1124,7 +1126,10 @@ export function moduleView(
   const layout = (subKey ? moduleViews[`${moduleKey}/${subKey}`] : undefined) ?? defaultModuleView
   const base = {
     ...layout,
-    table: { ...layout.table, columns: withStandardEnd(layout.table.columns) },
+    table: {
+      ...layout.table,
+      columns: withStandardEnd(layout.table.columns, layout.table.omitEnd),
+    },
   }
   if (!apiColumns || apiColumns.length === 0) return base
 
@@ -1146,6 +1151,7 @@ export function moduleView(
           subKey: base.table.columns.find((b) => b.key === c.key)?.subKey,
           look: base.table.columns.find((b) => b.key === c.key)?.look,
         })),
+        base.table.omitEnd,
       ),
     },
   }

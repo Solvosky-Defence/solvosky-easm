@@ -251,6 +251,7 @@ internal static class CatalogSeed
             AlertId, new("domain", "Asset", ColumnKind.Domain),
             new("technology", "Technologies", ColumnKind.Tags, Sortable: false),
             new("category", "Category", ColumnKind.Muted, Sortable: false),
+            new("lifecycle", "Lifecycle", ColumnKind.Tags, Sortable: false), // 2 EOL · 3 Outdated · All supported
             new("versionState", "Version status", ColumnKind.Check, Optional: true, Sortable: false, Hidden: true),
             SeverityCol(), StatusCol, Detected(), ActionsCol,
         ],
@@ -258,11 +259,12 @@ internal static class CatalogSeed
         [
             AlertId, new("domain", "Asset", ColumnKind.Domain),
             new("ip", "IP address", ColumnKind.Mono, Sortable: false),
-            new("ipVersion", "IP version", ColumnKind.Text, Sortable: false),
+            new("ipVersion", "IP version", ColumnKind.Text, Sortable: false, Hidden: true), // shown under the IP address
             new("asn", "ASN", ColumnKind.Mono, Sortable: false),
             new("provider", "Network", ColumnKind.Text, Sortable: false),
-            new("location", "Location", ColumnKind.Text, Sortable: false),
-            SeverityCol(), StatusCol, Detected(), ActionsCol,
+            new("location", "Location", ColumnKind.Text, Sortable: false), // the hosting country's flag
+            new("changes", "Changes", ColumnKind.Text, Sortable: false), // IP and location changes recorded
+            SeverityCol() with { Hidden = true }, StatusCol with { Hidden = true }, Detected(), ActionsCol, // no severity or status here
         ],
         ["vulnintel/vulnerabilities"] =
         [

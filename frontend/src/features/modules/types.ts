@@ -37,6 +37,10 @@ export const CELL_KINDS = [
   'date',
   'score',
   'tags',
+  'techTags',
+  'lifecycle',
+  'bimiLogo',
+  'bimiCert',
   'masked',
   'grade',
   'days',
@@ -56,6 +60,7 @@ export const CELL_KINDS = [
   'lookalike',
   'flag',
   'ipList',
+  'changes',
 ] as const
 
 export type CellKind = (typeof CELL_KINDS)[number]
@@ -107,6 +112,8 @@ export interface ModuleViewSpec {
     subtitle?: string
     searchPlaceholder: string
     columns: ColumnSpec[]
+    /** Standard end columns this table leaves out (e.g. WHOIS Discovery has no Severity or Status). */
+    omitEnd?: ('severity' | 'status')[]
     /** Rows can be sent for takedown (impersonation, fake sites, rogue apps, social profiles). */
     takedown?: boolean
   }

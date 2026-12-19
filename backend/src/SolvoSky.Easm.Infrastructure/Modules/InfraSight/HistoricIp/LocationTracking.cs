@@ -7,7 +7,14 @@ namespace SolvoSky.Easm.Infrastructure.Modules.InfraSight.HistoricIp;
 /// What the previous scan stored about a row's location (evidence.profile): the location then, and the earlier location
 /// and change date it already carried. Dates are yyyy-MM-dd (UTC).
 /// </summary>
-internal sealed record LocationTrail(string? Location, string? PreviousLocation, string? ChangedOn);
+internal sealed record LocationTrail(string? Location, string? PreviousLocation, string? ChangedOn)
+{
+    /// <summary>Current address the previous scan stored (for the change log).</summary>
+    public string? CurrentIp { get; init; }
+
+    /// <summary>Change log the previous scan stored; null when it stored none (an earlier layout).</summary>
+    public IReadOnlyList<IpTrackingChange>? Changes { get; init; }
+}
 
 /// <summary>
 /// Location tracking for IP Tracking: when a host's (or address's) location changes – because it moved to another IP,
@@ -72,7 +79,11 @@ internal static class LocationTracking
                 return null;
             }
 
-            return new LocationTrail(Text(profile, "location"), Text(profile, "previousLocation"), Day(Text(profile, "locationChanged")));
+            return new LocationTrail(Text(profile, "location"), Text(profile, "previousLocation"), Day(Text(profile, "locationChanged")))
+            {
+                CurrentIp = Text(profile, "currentIp"),
+                Changes = ChangeLog.Read(document.RootElement),
+            };
         }
         catch (JsonException)
         {

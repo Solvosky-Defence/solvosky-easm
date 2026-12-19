@@ -15,8 +15,10 @@ import {
   ShieldOff,
   ShieldQuestion,
   X,
+  Image as ImageIcon,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
+import { useState } from 'react'
 import { Badge, severityTone } from '../../components/ui/Badge'
 import { cn } from '../../lib/cn'
 import { LiveStateIcon } from './LiveStateIcon'
@@ -301,6 +303,86 @@ export function Cell({
           </span>
         )
       }
+      case 'techTags': {
+        // Two technologies and "+N"; the row details list every one.
+        const tags = Array.isArray(value)
+          ? value.filter((t): t is string => typeof t === 'string')
+          : text === '—'
+            ? []
+            : [text]
+        const shown = tags.slice(0, 2)
+        return (
+          <span className="flex max-w-[18rem] flex-wrap items-center gap-1" title={tags.join(', ')}>
+            {shown.map((tag) => (
+              <span
+                key={tag}
+                className="whitespace-nowrap rounded border border-border bg-surface-2 px-1.5 py-0.5 text-[10px] text-muted-foreground"
+              >
+                {tag}
+              </span>
+            ))}
+            {tags.length > shown.length && (
+              <span className="rounded border border-primary/30 px-1.5 py-0.5 text-[10px] font-semibold text-primary">
+                +{tags.length - shown.length}
+              </span>
+            )}
+            {tags.length === 0 && <span className="text-muted-foreground">—</span>}
+          </span>
+        )
+      }
+      case 'lifecycle': {
+        // Lifecycle of the host's technologies: "2 EOL" red, "3 Outdated" / "1 EOL approaching" orange,
+        // "All supported" green, "Not verifiable" grey.
+        const badges = Array.isArray(value)
+          ? value.filter((b): b is string => typeof b === 'string')
+          : text === '—'
+            ? []
+            : [text]
+        if (badges.length === 0) return <span className="text-muted-foreground">—</span>
+        const tone = (b: string) =>
+          / EOL$/.test(b)
+            ? 'border-critical/30 bg-critical/12 text-critical'
+            : / (Outdated|EOL approaching)$/.test(b)
+              ? 'border-amber/30 bg-amber/12 text-amber'
+              : b === 'All supported'
+                ? 'border-emerald/30 bg-emerald/12 text-emerald'
+                : 'border-border bg-muted text-muted-foreground'
+        return (
+          <span className="flex flex-wrap items-center gap-1">
+            {badges.map((b) => (
+              <span
+                key={b}
+                className={cn(
+                  'whitespace-nowrap rounded-full border px-2 py-0.5 text-[11px] font-semibold',
+                  tone(b),
+                )}
+              >
+                {b}
+              </span>
+            ))}
+          </span>
+        )
+      }
+      case 'bimiLogo': {
+        const href = /^https:\/\/[^\s]+$/i.test(text) ? text : null
+        const image =
+          typeof row.logoImage === 'string' &&
+          row.logoImage.startsWith('data:image/svg+xml;base64,')
+            ? row.logoImage
+            : null
+        if (!href && !image) return <span className="text-muted-foreground">—</span>
+        return <BimiLogo href={href} image={image} domain={String(row.domain ?? '')} />
+      }
+      case 'bimiCert': {
+        const href = /^https:\/\/[^\s]+$/i.test(text) ? text : null
+        if (!href) return <span className="text-muted-foreground">—</span>
+        const tone = typeof row.certificateTone === 'string' ? row.certificateTone : 'neutral'
+        const kind =
+          row.certificateKind === 'VMC' || row.certificateKind === 'CMC'
+            ? row.certificateKind
+            : null
+        return <CertificateMedal href={href} problem={tone === 'bad'} kind={kind} />
+      }
       case 'portalPath': {
         // Admin address in blue (opens the real login page) and the portal's name as a violet chip.
         const href = portalLink(row)
@@ -492,6 +574,22 @@ export function Cell({
           </span>
         )
       }
+      case 'changes': {
+        // "3 changes" (IP and location changes recorded) as a badge; none or not counted yet stays muted.
+        const count = Number.parseInt(text, 10)
+        if (!Number.isFinite(count) || count <= 0) {
+          return (
+            <span className="text-[11px] text-muted-foreground">
+              {text === '—' ? '—' : 'No changes'}
+            </span>
+          )
+        }
+        return (
+          <span className="rounded-full border border-amber/30 bg-amber/10 px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap text-amber">
+            {count} {count === 1 ? 'Change' : 'Changes'}
+          </span>
+        )
+      }
       case 'flag':
         return <CountryFlag code={text} name={asText(row.country)} />
       case 'indicator':
@@ -593,6 +691,89 @@ const checkToneClass: Record<string, string> = {
 }
 
 /** Result of one check (SPF "Hard fail", MTA-STS "None" …) as a coloured pill. */
+/**
+ * BIMI logo in the table, like the country flag: the image itself, clicking it opens the logo file in a new tab.
+ * The scan stores small logos as an SVG data: URI (shown in an img, where SVG never runs script); rows scanned before
+ * that load the logo from its https address, with an image icon if it cannot be shown.
+ */
+function BimiLogo({
+  href,
+  image,
+  domain,
+}: {
+  href: string | null
+  image: string | null
+  domain: string
+}) {
+  const [failed, setFailed] = useState(false)
+  const src = image ?? href
+  const picture =
+    src && !failed ? (
+      <img
+        src={src}
+        alt={`BIMI logo of ${domain}`}
+        loading="lazy"
+        referrerPolicy="no-referrer"
+        onError={() => setFailed(true)}
+        className="size-10 rounded-md border border-border bg-white object-contain p-1 shadow-sm transition-transform group-hover:scale-110"
+      />
+    ) : (
+      <span
+        className="grid size-10 place-items-center rounded-md border border-border bg-surface-2 text-muted-foreground"
+        aria-label={`BIMI logo of ${domain}`}
+      >
+        <ImageIcon className="size-4" aria-hidden="true" />
+      </span>
+    )
+  return href ? (
+    <a
+      href={href}
+      target="_blank"
+      rel="noopener noreferrer"
+      title="Open the logo in a new tab"
+      onClick={(e) => e.stopPropagation()}
+      className="group inline-flex"
+    >
+      {picture}
+    </a>
+  ) : (
+    picture
+  )
+}
+
+/**
+ * BIMI mark certificate as a word button: "VMC Certificate" or "CMC Certificate" ("VMC / CMC Certificate" until
+ * the next scan reads the type); clicking downloads / opens the certificate file in a new tab.
+ */
+function CertificateMedal({
+  href,
+  problem,
+  kind,
+}: {
+  href: string
+  problem: boolean
+  kind: string | null
+}) {
+  const label = kind ? `${kind} Certificate` : 'VMC / CMC Certificate'
+  return (
+    <a
+      href={href}
+      target="_blank"
+      rel="noopener noreferrer"
+      title={
+        problem ? `${label} has a problem – open the certificate` : `Open / download the ${label}`
+      }
+      onClick={(e) => e.stopPropagation()}
+      className={cn(
+        'inline-flex whitespace-nowrap rounded-xl border border-border bg-card px-3.5 py-1.5 text-[12px] font-medium shadow-sm transition-all hover:-translate-y-px hover:border-primary/40 hover:shadow-md',
+        problem ? 'text-muted-foreground' : 'text-foreground',
+      )}
+    >
+      {label}
+    </a>
+  )
+}
+
 export function CheckPill({ text, tone }: { text: string; tone: string }) {
   return (
     <span

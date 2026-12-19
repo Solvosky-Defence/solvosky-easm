@@ -477,6 +477,16 @@ internal sealed class FindingQueries(EasmDbContext db) : IFindingQueries
             }
         }
 
+        // IP History rows scanned before the country code was stored: the country of their current address.
+        foreach (var row in rows.Where(r => r.SubModuleCode == ScanModules.HistoricIp))
+        {
+            if (!DomainImpersonationColumns.IsCountryCode(EvidenceColumns.ColumnText(row.Evidence, "countryCode"))
+                && IpGeolocationRefresher.Canonical(HistoricIpColumns.FirstAddress(EvidenceColumns.ColumnText(row.Evidence, "ip")) ?? string.Empty) is { } ip)
+            {
+                ipOf[row.FindingId] = ip;
+            }
+        }
+
         if (ipOf.Count == 0)
         {
             return rows;
