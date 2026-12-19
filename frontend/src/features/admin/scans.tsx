@@ -59,9 +59,6 @@ function oneReason(code: string): string {
   if (code.startsWith('cdn_addresses_skipped_')) {
     return `${counted(code, 'cdn_addresses_skipped_', 'CDN address', 'CDN addresses')} skipped (shared CDN edge, not your server)`
   }
-  if (code.startsWith('cdn_addresses_scanned_')) {
-    return `${counted(code, 'cdn_addresses_scanned_', 'CDN address', 'CDN addresses')} scanned (shared CDN edge servers)`
-  }
   if (code.startsWith('addresses_answer_all_ports_')) {
     return `${counted(code, 'addresses_answer_all_ports_', 'address', 'addresses')} skipped (answers on every port: firewall or proxy, not real services)`
   }
