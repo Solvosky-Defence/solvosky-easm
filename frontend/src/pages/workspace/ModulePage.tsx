@@ -572,7 +572,7 @@ const CARD_VIEWS: Record<string, string> = {
 
 /**
  * Sub-modules of other modules whose rows open evidence cards under the row, like Mail Defense and Tech Fingerprint:
- * Header Health (the value found and the value to publish), CertPulse (certificate details), Subdomain Takeover
+ * Header Health (the value found and the value to publish), Subdomain Takeover
  * (CNAME chain, provider, DNS and page result) and WAFlyzer (vendor markers and the blocking test). A long Impact or
  * Issue text opens the same row details instead of a popup.
  */
@@ -587,8 +587,8 @@ const EVIDENCE_VIEWS: Record<string, string> = {
   'surfacewatch/admin-portal': 'Portal evidence',
 }
 
-/** Informational sub-modules: the table row says it all, rows do not open detail cards. */
-const PLAIN_ROWS = new Set(['mailshield/bimi-records'])
+/** Sub-modules whose table row says it all (BIMI Records, SSL Certificates): rows do not open detail cards. */
+const PLAIN_ROWS = new Set(['mailshield/bimi-records', 'surfacewatch/certpulse'])
 
 /** IP Tracking rows expand into the host's IP details and history instead of evidence cards. */
 const IP_TRACKING = 'assetscope/historic-ip'
@@ -602,8 +602,8 @@ const EMAIL_SPOOFING = 'mailshield/email-spoofing'
 /** Mail Security rows expand into one MX / STARTTLS / MTA-STS / TLS-RPT table. */
 const MAIL_SECURITY = 'mailshield/mail-security'
 
-/** Modules whose row details unfold smoothly: Asset Radar and Email Security. */
-const SMOOTH_DETAILS = new Set(['assetscope', 'mailshield'])
+/** Modules whose row details unfold smoothly: Asset Radar, Email Security and Surface Intelligence. */
+const SMOOTH_DETAILS = new Set(['assetscope', 'mailshield', 'surfacewatch'])
 
 /** Open Ports rows expand into every domain on the IP address and the other ports open on it. */
 const OPEN_PORTS = 'surfacewatch/open-ports'
