@@ -14,6 +14,7 @@ import { moduleAccent, moduleIcon } from '../../config/module-icons'
 import { findModulePage, useModuleRegistry } from '../../features/catalog/api'
 import type { ColumnDefinition } from '../../features/catalog/api'
 import { moduleExportUrl } from '../../features/modules/bulk-api'
+import { AppMisconfigDetails } from '../../features/modules/AppMisconfigDetails'
 import { EvidenceDetails } from '../../features/modules/EvidenceDetails'
 import { FindingBulkActions } from '../../features/modules/FindingBulkActions'
 import { FindingDrawer } from '../../features/modules/FindingDrawer'
@@ -416,6 +417,13 @@ function ModuleView({
                     ? (row) =>
                         !row.findingId ? null : ipTracking ? (
                           <IpTrackingDetails findingId={String(row.findingId)} />
+                        ) : viewKey === APP_MISCONFIG ? (
+                          <AppMisconfigDetails
+                            findingId={String(row.findingId)}
+                            title={
+                              typeof row.finding === 'string' ? row.finding : 'Misconfiguration'
+                            }
+                          />
                         ) : viewKey === TECH_STACK ? (
                           <TechStackDetails findingId={String(row.findingId)} />
                         ) : viewKey === MAIL_SECURITY ? (
@@ -585,6 +593,7 @@ const EVIDENCE_VIEWS: Record<string, string> = {
   'reputrac/domain-reputation': 'Reputation evidence',
   'vulnintel/library-scanner': 'Library evidence',
   'surfacewatch/admin-portal': 'Portal evidence',
+  'vulnintel/app-misconfig': 'Misconfiguration evidence',
 }
 
 /** Sub-modules whose table row says it all (BIMI Records, SSL Certificates): rows do not open detail cards. */
@@ -592,6 +601,9 @@ const PLAIN_ROWS = new Set(['mailshield/bimi-records', 'surfacewatch/certpulse']
 
 /** IP Tracking rows expand into the host's IP details and history instead of evidence cards. */
 const IP_TRACKING = 'assetscope/historic-ip'
+
+/** App Misconfiguration rows expand into the affected address, OWASP category, risk, fix and evidence. */
+const APP_MISCONFIG = 'vulnintel/app-misconfig'
 
 /** Tech Fingerprint rows expand into the Technology Breakdown table. */
 const TECH_STACK = 'assetscope/tech-stack'
@@ -602,8 +614,8 @@ const EMAIL_SPOOFING = 'mailshield/email-spoofing'
 /** Mail Security rows expand into one MX / STARTTLS / MTA-STS / TLS-RPT table. */
 const MAIL_SECURITY = 'mailshield/mail-security'
 
-/** Modules whose row details unfold smoothly: Asset Radar, Email Security and Surface Intelligence. */
-const SMOOTH_DETAILS = new Set(['assetscope', 'mailshield', 'surfacewatch'])
+/** Modules whose row details unfold smoothly: Asset Radar, Email Security, Surface Intelligence and Vulnerability Radar. */
+const SMOOTH_DETAILS = new Set(['assetscope', 'mailshield', 'surfacewatch', 'vulnintel'])
 
 /** Open Ports rows expand into every domain on the IP address and the other ports open on it. */
 const OPEN_PORTS = 'surfacewatch/open-ports'

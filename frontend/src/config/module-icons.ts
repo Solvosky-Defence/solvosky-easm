@@ -14,6 +14,7 @@ import {
   Gauge,
   Globe,
   HeartPulse,
+  SlidersHorizontal,
   History,
   IdCard,
   Image,
@@ -98,6 +99,7 @@ const subModuleIcons: Record<string, LucideIcon> = {
   vulnerabilities: TriangleAlert,
   'library-scanner': Package,
   'admin-portal': KeyRound,
+  'app-misconfig': SlidersHorizontal,
   // Dark Web
   'card-leak': CreditCard,
   'customer-leaks': UserX,

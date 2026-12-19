@@ -144,7 +144,10 @@ export function Cell({
   const main = renderMain()
 
   // Optional second line (description, full URL) under text-like values.
-  if (subText && ['text', 'domain', 'mono', 'monoStrong', 'muted', 'lookalike'].includes(kind)) {
+  if (
+    subText &&
+    ['text', 'strongText', 'domain', 'mono', 'monoStrong', 'muted', 'lookalike'].includes(kind)
+  ) {
     return (
       <span className="flex min-w-0 flex-col">
         {main}
@@ -695,6 +698,9 @@ export function Cell({
             )}
           </span>
         )
+      case 'strongText':
+        // A finding's title in bold (App Misconfiguration); its category is the line below.
+        return <span className="font-semibold text-foreground">{text}</span>
       case 'text':
       default:
         return <span>{text}</span>

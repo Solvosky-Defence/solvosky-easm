@@ -504,6 +504,49 @@ export const moduleViews: Record<string, ModuleViewSpec> = {
       ],
     },
   },
+  // App Misconfiguration (took over Security Headers): one row per site and misconfiguration; the row opens the details.
+  'vulnintel/app-misconfig': {
+    idPrefix: 'VR-AM',
+    kpis: [
+      total('Misconfigurations', 'Open configuration issues'),
+      criticalHigh('Critical & high', 'Fix these first'),
+      distinct('Sites affected', 'site', 'Web sites with an issue'),
+      fixed('Fixed', 'Resolved by your team'),
+    ],
+    charts: [
+      {
+        title: 'Categories',
+        subtitle: 'Where the issues are',
+        kind: 'bar',
+        groupBy: 'category',
+      },
+      {
+        title: 'OWASP Top 10:2025',
+        subtitle: 'Issues by OWASP category',
+        kind: 'donut',
+        groupBy: 'owasp',
+      },
+    ],
+    table: {
+      title: 'App Misconfiguration',
+      subtitle: 'Headers, cookies, CORS, exposed files, error pages and HTTPS on monitored sites',
+      searchPlaceholder: 'Search domain or finding…',
+      columns: [
+        alertId,
+        col('domain', 'Domain', 'domain'),
+        {
+          ...col('finding', 'Finding', 'text'),
+          look: 'strongText',
+          subKey: 'category',
+          sortable: false,
+        },
+        severity(),
+        detected('Detected at'),
+        status,
+        actions,
+      ],
+    },
+  },
   // Admin Exposure (Surface Intelligence, formerly VulnIntel Admin Portal): one row per admin page reachable from the internet; read-only checks.
   'surfacewatch/admin-portal': {
     idPrefix: 'SI-AE',

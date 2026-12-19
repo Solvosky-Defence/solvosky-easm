@@ -40,6 +40,7 @@ export const CELL_KINDS = [
   'techTags',
   'lifecycle',
   'portProtocol',
+  'strongText',
   'bimiLogo',
   'bimiCert',
   'masked',

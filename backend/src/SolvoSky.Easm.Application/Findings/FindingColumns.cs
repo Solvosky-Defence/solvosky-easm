@@ -113,6 +113,10 @@ public static class FindingColumns
                 AdminPortalColumns.Fill(data, row);
                 break;
 
+            case ScanModules.AppMisconfig:
+                AppMisconfigColumns.Fill(data, row);
+                break;
+
             case ScanModules.DomainImpersonation:
                 DomainImpersonationColumns.Fill(data, row);
                 break;

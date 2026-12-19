@@ -17,7 +17,7 @@ public sealed class LibraryScannerTests
     [Fact]
     public void LibraryScanner_IsAVulnIntelSubModule()
     {
-        ScanModules.SubModulesOf(ScanModules.VulnIntel).ShouldBe([ScanModules.Vulnerabilities, ScanModules.LibraryScanner]);
+        ScanModules.SubModulesOf(ScanModules.VulnIntel).ShouldBe([ScanModules.Vulnerabilities, ScanModules.LibraryScanner, ScanModules.AppMisconfig]);
         ScanModules.ReferencePrefix(ScanModules.LibraryScanner).ShouldBe("VR-VL");
         LibraryScannerColumns.Columns.ShouldBe(["library", "version", "risk", "fix"], ignoreOrder: true);
         JsLibraries.All.Select(l => l.Code).Distinct().Count().ShouldBe(JsLibraries.All.Count);
