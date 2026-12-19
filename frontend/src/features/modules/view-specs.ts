@@ -101,7 +101,7 @@ export const moduleViews: Record<string, ModuleViewSpec> = {
     ],
     table: {
       title: 'Subdomain Inventory',
-      subtitle: 'All subdomains discovered for your verified domains',
+      subtitle: 'All running subdomains of your verified domains',
       searchPlaceholder: 'Search subdomains…',
       columns: [
         alertId,
@@ -864,7 +864,8 @@ function emailSecurityViews(): Record<string, ModuleViewSpec> {
       ],
       table: {
         title: 'Email Spoofing',
-        subtitle: 'SPF, DMARC and DKIM of your verified domains – click a row for the DNS evidence',
+        subtitle:
+          'SPF, DMARC and DKIM of your verified domains – click a row for SPF, DMARC and DKIM details',
         searchPlaceholder: 'Search asset…',
         columns: [
           alertId,
@@ -906,7 +907,8 @@ function emailSecurityViews(): Record<string, ModuleViewSpec> {
       ],
       table: {
         title: 'Mail Security',
-        subtitle: 'MX, MTA-STS, TLS-RPT and STARTTLS – click a row for the DNS evidence',
+        subtitle:
+          'MX, MTA-STS, TLS-RPT and STARTTLS – click a row for the transport security details',
         searchPlaceholder: 'Search asset…',
         columns: [
           alertId,
@@ -948,8 +950,8 @@ function emailSecurityViews(): Record<string, ModuleViewSpec> {
           alertId,
           domain,
           check('bimiVersion', 'BIMI version'),
-          { ...col('logo', 'Logo URL', 'mono', true), sortable: false },
-          { ...col('certificate', 'Certificate URL', 'mono', true), sortable: false },
+          { ...col('logo', 'Logo', 'mono', true), look: 'bimiLogo', sortable: false }, // the logo image; click opens it
+          { ...col('certificate', 'Certificate', 'mono', true), look: 'bimiCert', sortable: false }, // medal; click downloads / opens the .pem
           severity(),
           status,
           detected(),

@@ -6,7 +6,7 @@ import { useFindingHistory } from './findings-api'
 import { evidenceLink } from './text'
 
 /** One evidence card as stored by the scanners (Mail Defense, Tech Fingerprint). */
-interface MailCheck {
+export interface MailCheck {
   name: string
   status: string
   tone: string

@@ -6,7 +6,7 @@ namespace SolvoSky.Easm.Application.Modules.MailShield;
 public static class BimiRecordsColumns
 {
     /// <summary>Columns this sub-module shows from its scan evidence.</summary>
-    public static readonly IReadOnlySet<string> Columns = new HashSet<string>(StringComparer.Ordinal) { "bimiVersion", "logo", "certificate" };
+    public static readonly IReadOnlySet<string> Columns = new HashSet<string>(StringComparer.Ordinal) { "bimiVersion", "logo", "logoImage", "certificate", "certificateKind" };
 
     /// <summary>Summary groups behind its KPI cards and charts (besides status, severity and the evidence summary).</summary>
     public static readonly IReadOnlySet<string> Groups = new HashSet<string>(StringComparer.Ordinal);
