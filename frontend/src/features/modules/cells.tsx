@@ -378,6 +378,26 @@ export function Cell({
           </span>
         )
       }
+      case 'bimiLogo': {
+        const href = /^https:\/\/[^\s]+$/i.test(text) ? text : null
+        const image =
+          typeof row.logoImage === 'string' &&
+          row.logoImage.startsWith('data:image/svg+xml;base64,')
+            ? row.logoImage
+            : null
+        if (!href && !image) return <span className="text-muted-foreground">—</span>
+        return <BimiLogo href={href} image={image} domain={String(row.domain ?? '')} />
+      }
+      case 'bimiCert': {
+        const href = /^https:\/\/[^\s]+$/i.test(text) ? text : null
+        if (!href) return <span className="text-muted-foreground">—</span>
+        const tone = typeof row.certificateTone === 'string' ? row.certificateTone : 'neutral'
+        const kind =
+          row.certificateKind === 'VMC' || row.certificateKind === 'CMC'
+            ? row.certificateKind
+            : null
+        return <CertificateMedal href={href} problem={tone === 'bad'} kind={kind} />
+      }
       case 'portalPath': {
         // Admin address in blue (opens the real login page) and the portal's name as a violet chip.
         const href = portalLink(row)
