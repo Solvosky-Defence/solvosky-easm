@@ -23,6 +23,12 @@ describe('scanReason', () => {
     )
   })
 
+  it('explains scanned CDN addresses', () => {
+    expect(scanReason('cdn_addresses_scanned_12')).toBe(
+      '12 CDN addresses scanned (shared CDN edge servers)',
+    )
+  })
+
   it('explains IP Reputation notes', () => {
     expect(scanReason('abuseipdb_off;blocklists_unavailable_1')).toBe(
       'AbuseIPDB key not set: blocklists only; 1 reputation source did not answer (skipped this scan)',

@@ -197,7 +197,8 @@ internal static class CatalogSeed
         [
             AlertId, new("asset", "Asset / IP", ColumnKind.Mono), new("hosts", "Domain", ColumnKind.Tags, Sortable: false),
             new("port", "Port", ColumnKind.MonoStrong, Sortable: false), new("service", "Service", ColumnKind.Text, Sortable: false),
-            new("protocol", "Protocol", ColumnKind.Muted, Sortable: false), Detected(), StatusCol, SeverityCol("Risk level"), ActionsCol,
+            new("protocol", "Protocol", ColumnKind.Muted, Sortable: false, Hidden: true), // shown with the port (3306 / TCP)
+            Detected(), StatusCol, SeverityCol("Risk level"), ActionsCol,
         ],
         ["surfacewatch/subdomain-takeover"] =
         [

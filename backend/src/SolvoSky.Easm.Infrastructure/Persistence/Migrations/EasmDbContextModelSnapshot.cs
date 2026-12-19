@@ -644,7 +644,7 @@ namespace SolvoSky.Easm.Infrastructure.Persistence.Migrations
                             Header = "Protocol",
                             IsOptional = false,
                             IsSortable = false,
-                            IsVisible = true,
+                            IsVisible = false,
                             Key = "protocol",
                             Kind = "Muted",
                             SubModuleDefinitionId = new Guid("a625d9bf-ada2-8f1e-bcac-008c9feefaba"),

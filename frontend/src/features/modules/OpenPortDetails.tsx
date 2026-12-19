@@ -1,5 +1,5 @@
 import { Network, Search } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { Fragment, type ReactNode, useMemo, useState } from 'react'
 import { Badge, severityTone } from '../../components/ui/Badge'
 import { Skeleton } from '../../components/ui/Skeleton'
 import { cn } from '../../lib/cn'
@@ -80,13 +80,6 @@ export function readOpenPortDetail(
   }
 }
 
-const riskText: Record<string, string> = {
-  Critical: 'text-critical',
-  High: 'text-high',
-  Medium: 'text-amber',
-  Low: 'text-muted-foreground',
-}
-
 /**
  * Open Ports: expanded row with the address and port, how the service was identified, every host name that
  * points to the address (one row each, searchable) and the other ports open on the same address.
@@ -140,18 +133,52 @@ export function OpenPortDetails({ findingId }: { findingId: string }) {
           </p>
         ) : (
           <div className="space-y-5">
-            <section aria-label="Port summary" className="grid grid-cols-2 gap-2.5 md:grid-cols-3">
-              <Stat label="IP address" value={detail.ip} mono />
-              <Stat label="Port / protocol" value={`${detail.port} / ${detail.protocol}`} mono />
-              <Stat label="Service" value={detail.service} />
-              <Stat
-                label="Identified"
-                value={
-                  detail.identified === 'Verified' ? 'Confirmed by the service' : 'By port number'
-                }
-              />
-              <Stat label="Risk level" value={detail.risk} className={riskText[detail.risk]} />
-              <Stat label="Domains on this IP" value={String(detail.totalHosts)} />
+            <section
+              aria-label="Port summary"
+              className="overflow-hidden rounded-lg border border-border shadow-sm"
+            >
+              <table className="w-full border-collapse text-left text-[12px]">
+                <tbody>
+                  <SummaryRow
+                    cells={[
+                      ['IP address', <span className="font-mono font-semibold">{detail.ip}</span>],
+                      [
+                        'Port / protocol',
+                        <span className="font-mono">
+                          <b className="text-[13px]">{detail.port}</b>
+                          <span className="text-muted-foreground">
+                            {' '}
+                            / {detail.protocol.toUpperCase()}
+                          </span>
+                        </span>,
+                      ],
+                      ['Service', <span className="font-semibold">{detail.service}</span>],
+                    ]}
+                  />
+                  <SummaryRow
+                    cells={[
+                      [
+                        'Identified',
+                        detail.identified === 'Verified' ? (
+                          <Badge tone="success">Confirmed by the service</Badge>
+                        ) : (
+                          <Badge tone="warning">By port number</Badge>
+                        ),
+                      ],
+                      [
+                        'Risk level',
+                        <Badge tone={severityTone(detail.risk)} dot>
+                          {detail.risk}
+                        </Badge>,
+                      ],
+                      [
+                        'Domains on this IP',
+                        <span className="font-semibold">{detail.totalHosts}</span>,
+                      ],
+                    ]}
+                  />
+                </tbody>
+              </table>
             </section>
 
             {detail.banner && (
@@ -164,24 +191,46 @@ export function OpenPortDetails({ findingId }: { findingId: string }) {
             {detail.openPorts.length > 1 && (
               <section aria-label="Open ports on this IP" className="space-y-2">
                 <SectionTitle>Open Ports on This IP</SectionTitle>
-                <div className="flex flex-wrap gap-1.5">
-                  {detail.openPorts.map((o) => (
-                    <span
-                      key={o.port}
-                      className={cn(
-                        'inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-[11.5px]',
-                        o.port === detail.port
-                          ? 'border-primary/50 bg-primary/10'
-                          : 'border-border bg-surface-2/60',
-                      )}
-                    >
-                      <span className="font-mono font-semibold text-foreground">{o.port}</span>
-                      <span className="text-muted-foreground">{o.service}</span>
-                      <span className={cn('text-[10px] font-semibold', riskText[o.risk])}>
-                        {o.risk}
-                      </span>
-                    </span>
-                  ))}
+                <div className="overflow-hidden rounded-lg border border-border shadow-sm">
+                  <table className="w-full border-collapse text-left text-[12px]">
+                    <thead>
+                      <tr className="border-b-2 border-border bg-surface-2">
+                        {['Port', 'Service', 'Risk level', ''].map((h) => (
+                          <th key={h || 'this'} scope="col" className={headCell}>
+                            {h}
+                          </th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {detail.openPorts.map((o) => (
+                        <tr
+                          key={o.port}
+                          className={cn(
+                            'border-b border-border/60 transition-colors last:border-b-0 hover:bg-primary/[0.03]',
+                            o.port === detail.port && 'bg-primary/[0.06]',
+                          )}
+                        >
+                          <td className="px-4 py-2 font-mono">
+                            <b className="text-[13px] text-foreground">{o.port}</b>
+                            <span className="text-muted-foreground">
+                              {' '}
+                              / {detail.protocol.toUpperCase()}
+                            </span>
+                          </td>
+                          <td className="px-4 py-2 text-foreground">{o.service}</td>
+                          <td className="px-4 py-2">
+                            <Badge tone={severityTone(o.risk)} dot>
+                              {o.risk}
+                            </Badge>
+                          </td>
+                          <td className="px-4 py-2 text-right text-[11px] font-semibold text-primary">
+                            {o.port === detail.port ? 'This finding' : ''}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
                 </div>
               </section>
             )}
@@ -213,19 +262,11 @@ export function OpenPortDetails({ findingId }: { findingId: string }) {
                 </p>
               ) : (
                 <div className="max-h-[420px] overflow-auto rounded-lg border border-border bg-surface">
-                  <table className="w-full min-w-[720px] text-left text-[13px]">
+                  <table className="w-full border-collapse text-left text-[12px]">
                     <thead className="sticky top-0 bg-surface-2">
-                      <tr className="border-b border-border text-[12px] text-muted-foreground">
-                        {[
-                          '#',
-                          'Domain',
-                          'IP address',
-                          'Port',
-                          'Service',
-                          'Protocol',
-                          'Risk level',
-                        ].map((h) => (
-                          <th key={h} scope="col" className="px-4 py-2.5 font-medium">
+                      <tr className="border-b-2 border-border bg-surface-2">
+                        {['#', 'Domain'].map((h) => (
+                          <th key={h} scope="col" className={cn(headCell, h === '#' && 'w-14')}>
                             {h}
                           </th>
                         ))}
@@ -233,32 +274,22 @@ export function OpenPortDetails({ findingId }: { findingId: string }) {
                     </thead>
                     <tbody>
                       {hosts.map((host) => (
-                        <tr key={host} className="border-b border-border/60 last:border-b-0">
+                        <tr
+                          key={host}
+                          className="border-b border-border/60 transition-colors last:border-b-0 hover:bg-primary/[0.03]"
+                        >
                           <td className="px-4 py-2.5 font-mono text-[11px] text-muted-foreground">
                             {detail.hosts.indexOf(host) + 1}
                           </td>
                           <td className="break-all px-4 py-2.5 font-mono text-foreground">
                             {host}
                           </td>
-                          <td className="whitespace-nowrap px-4 py-2.5 font-mono text-foreground">
-                            {detail.ip}
-                          </td>
-                          <td className="px-4 py-2.5 font-mono font-semibold text-foreground">
-                            {detail.port}
-                          </td>
-                          <td className="px-4 py-2.5 text-foreground">{detail.service}</td>
-                          <td className="px-4 py-2.5 text-muted-foreground">{detail.protocol}</td>
-                          <td className="px-4 py-2.5">
-                            <Badge tone={severityTone(detail.risk)} dot>
-                              {detail.risk}
-                            </Badge>
-                          </td>
                         </tr>
                       ))}
                       {hosts.length === 0 && (
                         <tr>
                           <td
-                            colSpan={7}
+                            colSpan={2}
                             className="px-4 py-6 text-center text-[12px] text-muted-foreground"
                           >
                             No domain matches “{query}”.
@@ -282,40 +313,31 @@ export function OpenPortDetails({ findingId }: { findingId: string }) {
   )
 }
 
+const headCell = 'px-4 py-2.5 text-[11px] font-bold uppercase tracking-wider text-foreground'
+
+/** One row of the summary table: label / value pairs side by side. */
+function SummaryRow({ cells }: { cells: [string, ReactNode][] }) {
+  return (
+    <tr className="border-b border-border last:border-b-0">
+      {cells.map(([label, value]) => (
+        <Fragment key={label}>
+          <th
+            scope="row"
+            className="w-[12%] whitespace-nowrap bg-surface-2/70 px-4 py-2.5 text-[11px] font-bold uppercase tracking-wider text-foreground"
+          >
+            {label}
+          </th>
+          <td className="w-[21%] px-4 py-2.5 text-foreground">{value}</td>
+        </Fragment>
+      ))}
+    </tr>
+  )
+}
+
 function SectionTitle({ children }: { children: string }) {
   return (
     <h3 className="flex items-center gap-2 text-[12px] font-semibold uppercase tracking-wider text-foreground before:h-3.5 before:w-1 before:rounded-full before:bg-primary">
       {children}
     </h3>
-  )
-}
-
-function Stat({
-  label,
-  value,
-  mono,
-  className,
-}: {
-  label: string
-  value: string
-  mono?: boolean
-  className?: string
-}) {
-  return (
-    <div className="min-w-0 rounded-lg border-l-2 border-primary/40 bg-surface-2/70 px-3.5 py-2.5">
-      <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-        {label}
-      </p>
-      <p
-        className={cn(
-          'mt-0.5 truncate text-[14px] font-semibold text-foreground',
-          mono && 'font-mono',
-          className,
-        )}
-        title={value}
-      >
-        {value}
-      </p>
-    </div>
   )
 }

@@ -111,7 +111,7 @@ public sealed class ScanningOptions
     public bool PortScan { get; set; } = true;
 
     /// <summary>Open Ports: new TCP connections per second for the whole scan (5–200).</summary>
-    public int PortProbesPerSecond { get; set; } = 50;
+    public int PortProbesPerSecond { get; set; } = 100;
 
     internal int SafePortProbeRate => Math.Clamp(PortProbesPerSecond, 5, 200);
 
